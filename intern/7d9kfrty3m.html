@@ -89,8 +89,10 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 <section id="logg-inn" class="midt" hidden>
   <h1>Logg inn</h1>
   <p class="hint">Logg inn med Frostline-kontoen din (@frostlinenorge.no) innen 30 minutter.</p>
-  <button class="knapp hoved" id="logg-inn-google" type="button" style="justify-self:center;padding:10px 22px">Logg inn med Google</button>
-  <p class="hint">Eller få en innloggingslenke på e-post:</p>
+  <div id="google-del" hidden style="display:grid;gap:14px">
+    <button class="knapp hoved" id="logg-inn-google" type="button" style="justify-self:center;padding:10px 22px">Logg inn med Google</button>
+    <p class="hint">Eller få en innloggingslenke på e-post:</p>
+  </div>
   <form id="logg-inn-skjema" class="rad" novalidate>
     <div class="felt"><input type="email" id="epost" autocomplete="email" placeholder="navn@frostlinenorge.no" aria-label="E-post"></div>
     <button class="knapp hoved" type="submit">Send lenke</button>
@@ -503,6 +505,9 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
   });
   // Google-kontoen i Frostlines Workspace. hd ber Google vise bare frostlinenorge.no-kontoer;
   // det er databasen (personale-listen) som avgjør tilgangen.
+  // Google-knappen vises bare når Google-innlogging er slått på i Supabase (offentlig innstilling).
+  fetch(SUPABASE.url + '/auth/v1/settings', { headers: { apikey: SUPABASE.nokkel } })
+    .then(r => r.json()).then(i => { $('google-del').hidden = !(i && i.external && i.external.google); }).catch(() => {});
   $('logg-inn-google').addEventListener('click', async () => {
     status('logg-inn-status', 'Sender deg til Google …');
     const { error } = await sb.auth.signInWithOAuth({
