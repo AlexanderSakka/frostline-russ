@@ -440,8 +440,12 @@ function lagSbApi(k) {
   var nokkel = function (r) { return [r.produkt, r.farge, r.logo, r.backprint].map(function (x) { return String(x || '').trim().toLowerCase(); }).join('|'); };
   return {
     hentGrupper: function () {
-      return sb.from('grupper').select('id, navn, kjonn').order('navn').then(sjekk).then(function (gr) {
-        if (!gr.length) throw new Error('Ingen grupper å vise. Logg inn på personalsiden først (kode og e-post), og prøv igjen.');
+      return sb.from('grupper').select('id, navn, kjonn').order('navn').then(function (r) {
+        // Uten innlogging sier databasen «permission denied»; med innlogging uten kode gir den ingen rader.
+        if (r.error && /permission denied|JWT/i.test(r.error.message)) return [];
+        return sjekk(r);
+      }).then(function (gr) {
+        if (!gr.length) throw new Error('logg inn på personalsiden først (tilgangskode og innlogging), og last denne siden på nytt.');
         return gr.map(function (g) { return { id: g.id, navn: g.navn, kjonn: String(g.kjonn || '').toUpperCase() }; });
       });
     },
