@@ -76,36 +76,26 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 
 <div id="laster" class="midt">Laster …</div>
 
+<section id="kode" class="midt" hidden>
+  <h1>Tilgangskode</h1>
+  <p class="hint">Skriv personalets tilgangskode.</p>
+  <form id="kode-skjema" class="rad" novalidate>
+    <div class="felt"><input type="password" id="kode-felt" autocomplete="off" aria-label="Tilgangskode"></div>
+    <button class="knapp hoved" type="submit">Fortsett</button>
+  </form>
+  <p class="status" id="kode-status"></p>
+</section>
+
 <section id="logg-inn" class="midt" hidden>
   <h1>Logg inn</h1>
-  <p class="hint">Skriv e-posten din. Du får en innloggingslenke på e-post.</p>
+  <p class="hint">Logg inn med Frostline-kontoen din (@frostlinenorge.no) innen 30 minutter.</p>
+  <button class="knapp hoved" id="logg-inn-google" type="button" style="justify-self:center;padding:10px 22px">Logg inn med Google</button>
+  <p class="hint">Eller få en innloggingslenke på e-post:</p>
   <form id="logg-inn-skjema" class="rad" novalidate>
     <div class="felt"><input type="email" id="epost" autocomplete="email" placeholder="navn@frostlinenorge.no" aria-label="E-post"></div>
     <button class="knapp hoved" type="submit">Send lenke</button>
   </form>
   <p class="status" id="logg-inn-status"></p>
-</section>
-
-<section id="tofaktor-ny" class="midt" hidden>
-  <h1>Sett opp tofaktor</h1>
-  <p class="hint">Første gang: åpne en autentiseringsapp på mobilen (Google Authenticator, Microsoft Authenticator eller 1Password), skann koden og skriv inn de seks sifrene appen viser.</p>
-  <img id="tofaktor-qr" alt="QR-kode for autentiseringsappen" style="width:200px;height:200px;justify-self:center;background:#fff">
-  <p class="hint">Får du ikke skannet: legg inn nøkkelen for hånd <code id="tofaktor-hemmelig" style="overflow-wrap:anywhere"></code></p>
-  <form id="tofaktor-ny-skjema" class="rad" novalidate>
-    <div class="felt"><input type="text" id="tofaktor-ny-kode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Kode fra appen"></div>
-    <button class="knapp hoved" type="submit">Bekreft</button>
-  </form>
-  <p class="status" id="tofaktor-ny-status"></p>
-</section>
-
-<section id="tofaktor-kode" class="midt" hidden>
-  <h1>Kode fra appen</h1>
-  <p class="hint">Skriv de seks sifrene autentiseringsappen viser for Frostline.</p>
-  <form id="tofaktor-skjema" class="rad" novalidate>
-    <div class="felt"><input type="text" id="tofaktor-kode-felt" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Kode fra appen"></div>
-    <button class="knapp hoved" type="submit">Logg inn</button>
-  </form>
-  <p class="status" id="tofaktor-status"></p>
 </section>
 
 <section id="ingen-tilgang" class="midt" hidden>
@@ -442,7 +432,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
   const S = { grupper: [], valgt: null, sideUrl: '' };
 
   function vis(id) {
-    ['laster', 'logg-inn', 'tofaktor-ny', 'tofaktor-kode', 'ingen-tilgang', 'oversikt', 'gruppe'].forEach(x => { $(x).hidden = x !== id; });
+    ['laster', 'kode', 'logg-inn', 'ingen-tilgang', 'oversikt', 'gruppe'].forEach(x => { $(x).hidden = x !== id; });
     window.scrollTo(0, 0);
   }
   function el(tag, attrs, ...barn) {
@@ -470,25 +460,57 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
   }
 
   /* ---------------- Innlogging ---------------- */
+  // Tilgang i to steg (2026-11-29): først personalets tilgangskode, så e-postlenken.
+  // Databasen sjekker koden (apne_med_kode gir en engangsbillett i 30 minutter) og knytter
+  // den til innloggingen (bekreft_tilgang); uten begge gir er_personale() nei og ingen data.
+  const BILLETT = 'frostline-billett';
+  const lesBillett = () => { try { const b = JSON.parse(localStorage.getItem(BILLETT) || 'null'); return b && b.utloper > Date.now() ? b.verdi : null; } catch (e) { return null; } };
+  const lagreBillett = v => { try { localStorage.setItem(BILLETT, JSON.stringify({ verdi: v, utloper: Date.now() + 29 * 60000 })); } catch (e) { /* privat vindu */ } };
+  const glemBillett = () => { try { localStorage.removeItem(BILLETT); } catch (e) { /* ingenting */ } };
+  let billettIMinne = null;
+
   async function start() {
     const { data } = await sb.auth.getSession();
-    if (!data.session) { vis('logg-inn'); return; }
+    if (!data.session) {
+      if (billettIMinne || lesBillett()) vis('logg-inn'); else { vis('kode'); $('kode-felt').focus(); }
+      return;
+    }
     $('meg-epost').textContent = data.session.user.email || '';
     $('meg').hidden = false;
     if (!sjekk(await sb.rpc('er_pa_personallisten'))) { vis('ingen-tilgang'); return; }
-    // Tofaktor: databasen viser ingenting før økten er bekreftet med kode fra appen (aal2).
-    const niva = sjekk(await sb.auth.mfa.getAuthenticatorAssuranceLevel());
-    if (niva.currentLevel !== 'aal2') {
-      if (niva.nextLevel === 'aal2') { vis('tofaktor-kode'); $('tofaktor-kode-felt').focus(); }
-      else await settOppTofaktor();
-      return;
+    let tilgang = sjekk(await sb.rpc('er_personale'));
+    const billett = billettIMinne || lesBillett();
+    if (!tilgang && billett) {
+      tilgang = sjekk(await sb.rpc('bekreft_tilgang', { billett }));
+      billettIMinne = null; glemBillett();
     }
-    const tilgang = sjekk(await sb.rpc('er_personale'));
-    if (!tilgang) { vis('ingen-tilgang'); return; }
+    if (!tilgang) { vis('kode'); $('kode-felt').focus(); return; }
     const inn = sjekk(await sb.from('innstillinger').select('verdi').eq('navn', 'Side-URL').maybeSingle());
     S.sideUrl = inn ? inn.verdi : '';
     await visOversikt();
   }
+  $('kode-skjema').addEventListener('submit', async e => {
+    e.preventDefault();
+    const kode = $('kode-felt').value;
+    if (!kode.trim()) return;
+    status('kode-status', 'Sjekker …');
+    const { data, error } = await sb.rpc('apne_med_kode', { kode });
+    if (error) { status('kode-status', error.message, 'feil'); return; }
+    if (!data) { status('kode-status', 'Feil kode.', 'feil'); $('kode-felt').select(); return; }
+    $('kode-felt').value = ''; status('kode-status', '');
+    billettIMinne = data; lagreBillett(data);
+    await start();
+  });
+  // Google-kontoen i Frostlines Workspace. hd ber Google vise bare frostlinenorge.no-kontoer;
+  // det er databasen (personale-listen) som avgjør tilgangen.
+  $('logg-inn-google').addEventListener('click', async () => {
+    status('logg-inn-status', 'Sender deg til Google …');
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: location.origin + location.pathname, queryParams: { hd: 'frostlinenorge.no', prompt: 'select_account' } }
+    });
+    if (error) status('logg-inn-status', 'Google-innlogging virker ikke ennå: ' + error.message, 'feil');
+  });
   $('logg-inn-skjema').addEventListener('submit', async e => {
     e.preventDefault();
     const epost = $('epost').value.trim().toLowerCase();
@@ -498,43 +520,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     if (error) status('logg-inn-status', 'Fikk ikke sendt lenken: ' + error.message, 'feil');
     else status('logg-inn-status', 'Sjekk e-posten din og trykk på lenken. Den virker i en time.', 'ok');
   });
-  $('logg-ut').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
-
-  /* ---------------- Tofaktor ---------------- */
-  let nyFaktor = null;
-  async function settOppTofaktor() {
-    vis('tofaktor-ny');
-    status('tofaktor-ny-status', 'Lager koden …');
-    try {
-      // Rydd bort påbegynte oppsett som aldri ble bekreftet.
-      const faktorer = sjekk(await sb.auth.mfa.listFactors());
-      for (const f of (faktorer.all || []).filter(f => f.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: f.id });
-      nyFaktor = sjekk(await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Frostline admin ' + new Date().toISOString().slice(0, 16) }));
-      $('tofaktor-qr').src = nyFaktor.totp.qr_code;
-      $('tofaktor-hemmelig').textContent = nyFaktor.totp.secret;
-      status('tofaktor-ny-status', '');
-      $('tofaktor-ny-kode').focus();
-    } catch (e) { status('tofaktor-ny-status', 'Fikk ikke laget koden: ' + e.message, 'feil'); }
-  }
-  async function bekreft(faktorId, kode, statusId) {
-    if (!/^\d{6}$/.test(kode)) { status(statusId, 'Skriv de seks sifrene fra appen.', 'feil'); return; }
-    status(statusId, 'Sjekker …');
-    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: faktorId, code: kode });
-    if (error) { status(statusId, /invalid|expired/i.test(error.message) ? 'Feil kode. Prøv den nye koden appen viser.' : error.message, 'feil'); return; }
-    status(statusId, '');
-    await start();
-  }
-  $('tofaktor-ny-skjema').addEventListener('submit', e => {
-    e.preventDefault();
-    if (nyFaktor) bekreft(nyFaktor.id, $('tofaktor-ny-kode').value.trim(), 'tofaktor-ny-status');
-  });
-  $('tofaktor-skjema').addEventListener('submit', async e => {
-    e.preventDefault();
-    const faktorer = sjekk(await sb.auth.mfa.listFactors());
-    const f = (faktorer.totp || []).find(x => x.status === 'verified');
-    if (!f) { await settOppTofaktor(); return; }
-    bekreft(f.id, $('tofaktor-kode-felt').value.trim(), 'tofaktor-status');
-  });
+  $('logg-ut').addEventListener('click', async () => { glemBillett(); await sb.auth.signOut(); location.reload(); });
 
   /* ---------------- Oversikt ---------------- */
   async function visOversikt() {
