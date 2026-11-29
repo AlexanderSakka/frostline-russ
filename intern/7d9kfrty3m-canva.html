@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canva-bilder</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+  :root { --ink: #111; --mute: #666; --line: #d6d6d6; --soft: #f4f4f4; --sel: #111; --box: #e0245e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: #fff; }
+  [hidden] { display: none !important; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; }
+  label.felt { display: flex; gap: 6px; align-items: center; }
+  select, input[type=text] { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  button { font: inherit; padding: 7px 12px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; cursor: pointer; }
+  button.hoved { background: var(--ink); color: #fff; }
+  button:disabled { opacity: .4; cursor: default; }
+  #hjelp { color: var(--mute); padding: 8px 16px; margin: 0; }
+  main { display: grid; grid-template-columns: 1fr 320px; gap: 0; min-height: 0; }
+  #arkfelt { position: relative; overflow: auto; border-right: 1px solid var(--line); background: var(--soft); max-height: calc(100vh - 120px); }
+  #arkinnhold { position: relative; margin: 12px; display: inline-block; }
+  #arkinnhold canvas { display: block; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+  .boks { position: absolute; border: 2px solid var(--box); cursor: pointer; }
+  .boks span { position: absolute; left: 0; top: 0; transform: translateY(-100%); background: var(--box); color: #fff; font-size: 11px; padding: 1px 4px; white-space: nowrap; }
+  .boks.valgt { border-color: var(--sel); border-width: 3px; background: rgba(0,0,0,.06); }
+  .boks.valgt span { background: var(--sel); }
+  #tegning { position: absolute; border: 2px dashed var(--ink); pointer-events: none; }
+  #arkinnhold.tegner { cursor: crosshair; }
+  aside { padding: 12px 16px; overflow: auto; max-height: calc(100vh - 120px); }
+  aside h2 { font-size: 14px; margin: 16px 0 8px; }
+  aside .rad { display: grid; grid-template-columns: 90px 1fr; gap: 6px; align-items: center; margin-bottom: 6px; }
+  aside .knapper { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  #liste { list-style: none; padding: 0; margin: 0; }
+  #liste li { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  #liste img { width: 64px; height: 48px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+  #liste small { color: var(--mute); display: block; }
+  #status { padding: 8px 16px; border-top: 1px solid var(--line); min-height: 36px; }
+  .feil { color: #b00020; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Canva-bilder</h1>
+  <label class="felt">Gruppe <select id="gruppe"><option value="">Velg gruppe …</option></select></label>
+  <label class="felt">Canva-PDF <input type="file" id="pdf" accept="application/pdf"></label>
+  <button id="tegn" disabled>Tegn ny boks</button>
+  <button id="lagre" class="hoved" disabled>Lagre bilder</button>
+</header>
+<p id="hjelp">I Canva: Del → Last ned → PDF. Velg gruppen og PDF-en. Hver boks blir ett bilde. Klikk en boks for å endre plagg, farge og design. Shift-klikk flere for å slå dem sammen. «Tegn ny boks» for et plagg som mangler.</p>
+<main>
+  <section id="arkfelt"><div id="arkinnhold"><canvas id="ark"></canvas></div></section>
+  <aside>
+    <div id="redigering" hidden>
+      <h2 id="redTittel">Valgt boks</h2>
+      <div class="rad"><span>Plagg</span><select id="fProdukt"></select></div>
+      <div class="rad"><span>Farge</span><select id="fFarge"></select></div>
+      <div class="rad"><span>Logo</span><input type="text" id="fLogo" placeholder="V1 – Rød logo"></div>
+      <div class="rad"><span>Backprint</span><input type="text" id="fBackprint" placeholder="(ingen)"></div>
+      <div class="knapper">
+        <button id="sammen" disabled>Slå sammen</button>
+        <button id="delLodd">Del loddrett</button>
+        <button id="delVann">Del vannrett</button>
+        <button id="slett">Slett</button>
+      </div>
+      <p style="color:var(--mute);font-size:12px">Et nytt navn på Logo eller Backprint gjelder alle bokser av samme plagg som hadde det gamle navnet.</p>
+    </div>
+    <h2>Bilder (<span id="antall">0</span>)</h2>
+    <ul id="liste"></ul>
+  </aside>
+</main>
+<div id="status"></div>
+
+<script id="kjerne">
+/* Kjernen: ren logikk uten DOM, så test.mjs kan kjøre den i node. */
+var PRODUKTER = ['Zip-hoodie', 'Hoodie', 'Crewneck', 'Longsleeve', 'T-skjorte', 'Singlet', 'Bukse herre', 'Bukse dame', 'Shorts herre', 'Shorts dame', 'Bokser', 'Truse', 'Pannebånd', 'Piqué'];
+var FARGER = ['Grey', 'Navy', 'Hvit', 'Svart'];
+
+// Overskriften på arket → produktnavnet i bestillingsarket. Samme nøkkelord
+// som ftmerch-importen (src/lib/canva-extract.js productForLabel). En Canva-PDF
+// mister av og til Å i «HODEBÅND» (blir �).
+function produktForTekst(raw) {
+  var t = String(raw || '').replace(/�/g, 'Å').toUpperCase();
+  if (t.length > 30) return null;
+  var dame = t.indexOf('DAME') >= 0 || t.indexOf('JENTE') >= 0;
+  if (/PANNEBÅND|HODEBÅND|HEADBAND/.test(t)) return 'Pannebånd';
+  if (t.indexOf('ZIP') >= 0) return 'Zip-hoodie';
+  if (/HOOD|HETTEGENSER/.test(t)) return 'Hoodie';
+  if (/PIQUE|PIQUÉ|POLO/.test(t)) return 'Piqué';
+  if (t.indexOf('CREW') >= 0) return 'Crewneck';
+  if (t.indexOf('LONGSLEEVE') >= 0) return 'Longsleeve';
+  if (/SKJORTE|SHIRT/.test(t)) return 'T-skjorte';
+  if (/SINGLET|TANKTOP/.test(t)) return 'Singlet';
+  if (t.indexOf('SHORTS') >= 0) return dame ? 'Shorts dame' : 'Shorts herre';
+  if (t.indexOf('BUKSE') >= 0) return dame ? 'Bukse dame' : 'Bukse herre';
+  if (/BOKSER|BOXER/.test(t)) return 'Bokser';
+  if (/TRUSE|BRIEFS/.test(t)) return 'Truse';
+  return null;
+}
+
+// Blekk: alt som ikke er (nesten) hvitt. Lys grå stoff er ca. 220.
+function blekk(img) {
+  var n = img.width * img.height, m = new Uint8Array(n), d = img.data, k = d.length / n;
+  for (var i = 0; i < n; i++) {
+    var j = i * k;
+    if (d[j] < 236 || d[j + 1] < 236 || d[j + 2] < 236) m[i] = 1;
+  }
+  return m;
+}
+
+// Sammenhengende blekkflater → bokser i bildets piksler.
+function flater(m, w, h) {
+  var lab = new Int32Array(w * h).fill(-1), ut = [], stabel = [];
+  for (var i = 0; i < w * h; i++) {
+    if (!m[i] || lab[i] >= 0) continue;
+    var b = { x0: w, y0: h, x1: 0, y1: 0, n: 0 };
+    lab[i] = ut.length; stabel.push(i);
+    while (stabel.length) {
+      var j = stabel.pop(), x = j % w, y = (j / w) | 0;
+      b.n++;
+      if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
+      if (x > 0 && m[j - 1] && lab[j - 1] < 0) { lab[j - 1] = lab[i]; stabel.push(j - 1); }
+      if (x < w - 1 && m[j + 1] && lab[j + 1] < 0) { lab[j + 1] = lab[i]; stabel.push(j + 1); }
+      if (y > 0 && m[j - w] && lab[j - w] < 0) { lab[j - w] = lab[i]; stabel.push(j - w); }
+      if (y < h - 1 && m[j + w] && lab[j + w] < 0) { lab[j + w] = lab[i]; stabel.push(j + w); }
+    }
+    ut.push({ x: b.x0, y: b.y0, w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1, n: b.n });
+  }
+  return ut;
+}
+
+function areal(b) { return b.w * b.h; }
+function inni(a, b) { // hvor stor del av a som ligger i b
+  var ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  var iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  return areal(a) ? (ix * iy) / areal(a) : 0;
+}
+function union(a, b) {
+  var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+  return { x: x, y: y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+}
+
+// Forslag: flater, småbiter som ligger inni et plagg slått sammen med det,
+// overskrifter og løse biter fjernet. Bokser i bildets piksler.
+// tekster: [{ tekst, x, y, w, h }] i samme piksler.
+function foreslaBokser(img, tekster) {
+  var w = img.width, h = img.height;
+  var min = Math.max(6, Math.round(w / 250));
+  var b = flater(blekk(img), w, h).filter(function (f) { return f.w >= min && f.h >= min; })
+    .map(function (f) { return { x: f.x, y: f.y, w: f.w, h: f.h }; });
+  // Det som stort sett ligger inni en større boks, hører til den (trykk på
+  // et plagg, deler av et hvitt plagg som bare har omriss).
+  var endret = true;
+  while (endret) {
+    endret = false;
+    b.sort(function (p, q) { return areal(q) - areal(p); });
+    for (var i = 0; i < b.length && !endret; i++) {
+      for (var j = i + 1; j < b.length; j++) {
+        if (inni(b[j], b[i]) >= 0.6) { b[i] = union(b[i], b[j]); b.splice(j, 1); endret = true; break; }
+      }
+    }
+  }
+  // Overskrifter og annen tekst.
+  b = b.filter(function (f) {
+    return !(tekster || []).some(function (t) { return inni(t, f) > 0.5 && areal(f) < areal(t) * 4; });
+  });
+  // Løse småbiter: under en sjettedel av medianplagget.
+  var arealer = b.map(areal).sort(function (p, q) { return p - q; });
+  var median = arealer[Math.floor(arealer.length / 2)] || 0;
+  b = b.filter(function (f) { return areal(f) >= median / 6; });
+  b = smaleTilNabo(b);
+  return delHoye(img, b);
+}
+
+function median_(tall) {
+  var s = tall.slice().sort(function (p, q) { return p - q; });
+  return s[Math.floor(s.length / 2)] || 0;
+}
+
+// En smal stripe (ermet på en zip-hoodie, en bit av et hvitt plagg) hører til
+// plagget rett ved siden av, på samme rad.
+function smaleTilNabo(b) {
+  var endret = true;
+  while (endret) {
+    endret = false;
+    for (var i = 0; i < b.length && !endret; i++) {
+      var s = b[i];
+      if (s.w / s.h >= 0.55) continue;
+      var best = -1, bestGap = Infinity;
+      for (var j = 0; j < b.length; j++) {
+        if (j === i) continue;
+        var o = b[j];
+        // Bare til et klart større plagg: to bukseben på rad er to plagg.
+        if (areal(o) < areal(s) * 2) continue;
+        // Et erme er like høyt som plagget sitt; et bukseben ved siden av en
+        // longsleeve er det ikke.
+        if (o.h < s.h * 0.8 || o.h > s.h * 1.3) continue;
+        var iy = Math.min(s.y + s.h, o.y + o.h) - Math.max(s.y, o.y);
+        if (iy < Math.min(s.h, o.h) * 0.5) continue;
+        var gap = Math.max(o.x - (s.x + s.w), s.x - (o.x + o.w), 0);
+        if (gap < o.w * 0.12 && gap < bestGap) { bestGap = gap; best = j; }
+      }
+      if (best >= 0) { b[best] = union(b[best], s); b.splice(i, 1); endret = true; }
+    }
+  }
+  return b;
+}
+
+// To plagg i forskjellig farge som berører hverandre over/under (grå crew
+// rett over navy crew) blir én høy flate. En boks som er mye høyere enn de
+// andre deles der fargen skifter mest.
+function delHoye(img, b) {
+  var mh = median_(b.map(function (f) { return f.h; }));
+  var ut = [];
+  b.forEach(function (f) {
+    if (!(mh && f.h > mh * 1.6)) { ut.push(f); return; }
+    var k = img.data.length / (img.width * img.height), rader = [];
+    for (var y = f.y; y < f.y + f.h; y++) {
+      var sum = 0, n = 0;
+      for (var x = f.x; x < f.x + f.w; x += 2) {
+        var j = (y * img.width + x) * k;
+        sum += 0.299 * img.data[j] + 0.587 * img.data[j + 1] + 0.114 * img.data[j + 2]; n++;
+      }
+      rader.push(sum / Math.max(n, 1));
+    }
+    var vind = Math.max(3, Math.round(f.h * 0.05)), best = -1, bestD = 0;
+    for (var r = Math.round(f.h * 0.3); r < Math.round(f.h * 0.7); r++) {
+      var a = 0, c = 0;
+      for (var t = 1; t <= vind; t++) { a += rader[r - t] || 0; c += rader[r + t] || 0; }
+      var d = Math.abs(a - c) / vind;
+      if (d > bestD) { bestD = d; best = r; }
+    }
+    if (best < 0 || bestD < 25) { ut.push(f); return; }
+    ut.push({ x: f.x, y: f.y, w: f.w, h: best });
+    ut.push({ x: f.x, y: f.y + best, w: f.w, h: f.h - best });
+  });
+  return ut;
+}
+
+// Omrisset til en boks: 10 x 10 felt med blekk eller ikke, pluss formatet.
+// Plagg tegnet med samme tegning (alle buksene, alle crewene) får nesten likt
+// omriss, uansett farge og trykk.
+function omriss(img, f) {
+  var k = img.data.length / (img.width * img.height), v = [];
+  for (var gy = 0; gy < 10; gy++) for (var gx = 0; gx < 10; gx++) {
+    var x0 = f.x + Math.floor(f.w * gx / 10), x1 = f.x + Math.floor(f.w * (gx + 1) / 10);
+    var y0 = f.y + Math.floor(f.h * gy / 10), y1 = f.y + Math.floor(f.h * (gy + 1) / 10);
+    var n = 0, ink = 0;
+    for (var y = y0; y < y1; y += 2) for (var x = x0; x < x1; x += 2) {
+      var j = (y * img.width + x) * k; n++;
+      if (img.data[j] < 236 || img.data[j + 1] < 236 || img.data[j + 2] < 236) ink++;
+    }
+    v.push(n ? ink / n : 0);
+  }
+  v.push(Math.log(f.w / f.h));
+  return v;
+}
+function likhet(a, b) {
+  var d = 0;
+  for (var i = 0; i < 100; i++) d += Math.abs(a[i] - b[i]);
+  return d / 100 + Math.abs(a[100] - b[100]) * 0.5;
+}
+
+// Plagget for en boks: nærmeste overskrift over den som ligger i samme kolonne,
+// ellers nærmeste overskrift over i det hele tatt. null = ingen overskrift over
+// (logoen øverst på arket).
+function plaggFor(boks, overskrifter) {
+  var cx = boks.x + boks.w / 2, best = null, bestD = Infinity;
+  overskrifter.forEach(function (o) {
+    if (o.y > boks.y + boks.h * 0.25) return;
+    var ox = o.x + o.w / 2;
+    var dy = Math.max(0, boks.y - (o.y + o.h));
+    var dx = Math.abs(cx - ox);
+    var d = dy + dx * 1.5;
+    if (d < bestD) { bestD = d; best = o; }
+  });
+  return best ? best.produkt : null;
+}
+
+// Stoffargen: mørke piksler = Navy, nesten bare hvitt = Hvit, ellers Grey.
+// Svart skilles fra Navy på blått.
+function fargeFor(img, boks) {
+  var d = img.data, k = d.length / (img.width * img.height), n = 0, mork = 0, stoff = 0, bla = 0;
+  var x0 = Math.round(boks.x + boks.w * 0.1), x1 = Math.round(boks.x + boks.w * 0.9);
+  var y0 = Math.round(boks.y + boks.h * 0.1), y1 = Math.round(boks.y + boks.h * 0.9);
+  for (var y = y0; y < y1; y += 2) for (var x = x0; x < x1; x += 2) {
+    var j = (y * img.width + x) * k, r = d[j], g = d[j + 1], bl = d[j + 2];
+    var L = 0.299 * r + 0.587 * g + 0.114 * bl;
+    n++;
+    if (L < 90) { mork++; if (bl - r > 15) bla++; }
+    if (L < 236) stoff++;
+  }
+  if (!n) return 'Hvit';
+  if (mork / n > 0.2) return bla / Math.max(mork, 1) > 0.3 ? 'Navy' : 'Svart';
+  if (stoff / n < 0.35) return 'Hvit';
+  return 'Grey';
+}
+
+// Lesrekkefølge: ned arket, så bortover (topper innen et halvt plagg er like).
+function lesefolge(a, b) {
+  var tol = Math.min(a.h, b.h) * 0.5;
+  if (Math.abs(a.y - b.y) > tol) return a.y - b.y;
+  return a.x - b.x;
+}
+
+// Hele forslaget: bokser med plagg, farge og logo V1, V2 … nummerert i
+// lesrekkefølge innen plagg og farge, så grå V1 og navy V1 er samme design når
+// designeren har tegnet fargene i samme rekkefølge.
+function lesArk(img, tekster) {
+  var overskrifter = (tekster || []).map(function (t) { return { x: t.x, y: t.y, w: t.w, h: t.h, produkt: produktForTekst(t.tekst) }; })
+    .filter(function (o) { return o.produkt; });
+  var bokser = foreslaBokser(img, tekster).map(function (b) {
+    return { x: b.x, y: b.y, w: b.w, h: b.h, produkt: plaggFor(b, overskrifter), farge: fargeFor(img, b), _o: omriss(img, b) };
+  });
+  // Like omriss stemmer sammen: et plagg som står under feil overskrift (en
+  // longsleeve borte ved t-skjortene) får plagget de fleste like har.
+  bokser.forEach(function (b) {
+    var stemmer = {};
+    bokser.forEach(function (o) {
+      if (!o.produkt || likhet(b._o, o._o) > 0.12) return;
+      stemmer[o.produkt] = (stemmer[o.produkt] || 0) + 1;
+    });
+    var best = null, n = 0;
+    Object.keys(stemmer).forEach(function (p) { if (stemmer[p] > n) { n = stemmer[p]; best = p; } });
+    // Bare et klart flertall overstyrer boksens egen overskrift: en hoodie og
+    // en zip-hoodie har nesten samme omriss.
+    var egne = b.produkt ? (stemmer[b.produkt] || 0) : 0;
+    if (best && n >= 2 && n >= 2 * egne) b.nyttProdukt = best;
+  });
+  bokser.forEach(function (b) {
+    if (b.nyttProdukt) b.produkt = b.nyttProdukt;
+    delete b.nyttProdukt;
+  });
+  bokser = bokser.filter(function (b) { delete b._o; return b.produkt; });
+  bokser = slaSammenVisninger(bokser);
+  bokser.sort(lesefolge);
+  nummerer(bokser);
+  return bokser;
+}
+
+// Forside, bakside og erme av samme plagg står rett ved siden av hverandre med
+// en smal glippe (pdf.js tegner den, en zip-hoodie blir tre bokser). Samme
+// plagg og farge, samme rad, glippe under 8 % av den smaleste, og ikke bredere
+// enn 2,5 ganger høyden til sammen: ett plagg.
+function slaSammenVisninger(b) {
+  var endret = true;
+  while (endret) {
+    endret = false;
+    for (var i = 0; i < b.length && !endret; i++) {
+      for (var j = i + 1; j < b.length; j++) {
+        var p = b[i], q = b[j];
+        if (p.produkt !== q.produkt || p.farge !== q.farge) continue;
+        var iy = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y);
+        if (iy < Math.min(p.h, q.h) * 0.7) continue;
+        var gap = Math.max(q.x - (p.x + p.w), p.x - (q.x + q.w));
+        if (gap > Math.min(p.w, q.w) * 0.08) continue;
+        var u = union(p, q);
+        // Et plagg med forside, bakside og erme er rundt 2,2 ganger så bredt
+        // som høyt; to par ved siden av hverandre (crew, t-skjorte) er bredere.
+        if (u.w > u.h * 2.5) continue;
+        b[i] = { x: u.x, y: u.y, w: u.w, h: u.h, produkt: p.produkt, farge: p.farge };
+        b.splice(j, 1); endret = true; break;
+      }
+    }
+  }
+  return b;
+}
+
+function nummerer(bokser) {
+  var teller = {};
+  bokser.forEach(function (b) {
+    var k = b.produkt + '|' + b.farge;
+    teller[k] = (teller[k] || 0) + 1;
+    b.logo = 'V' + teller[k];
+    b.backprint = '';
+  });
+  // Ett design av et plagg er ikke noe valg.
+  var per = {};
+  bokser.forEach(function (b) { per[b.produkt] = (per[b.produkt] || 0) + (b.logo === 'V1' ? 0 : 1); });
+  bokser.forEach(function (b) { if (!per[b.produkt]) b.logo = ''; });
+  return bokser;
+}
+
+function slug(s) {
+  return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[æÆ]/g, 'ae').replace(/[øØ]/g, 'o').replace(/[åÅ]/g, 'a')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+// Filnavn per boks; like navn får -2, -3 …
+function filnavn(bokser) {
+  var brukt = {};
+  return bokser.map(function (b) {
+    var navn = [slug(b.produkt), slug(b.logo), slug(b.backprint), slug(b.farge)].filter(Boolean).join('-') || 'bilde';
+    var n = brukt[navn] = (brukt[navn] || 0) + 1;
+    return (n > 1 ? navn + '-' + n : navn) + '.jpg';
+  });
+}
+</script>
+
+<script>
+// pdf.js tegner tynne omriss brutt opp i lav oppløsning (1500 px ga dobbelt
+// så mange biter som 3200 på BS), så forslaget lages på full bredde.
+var BREDDE_ANALYSE = 3200;   // piksler bredde for forslaget
+var BREDDE_ARK = 6400;       // piksler bredde for bildene som klippes ut (skarpere enn forslaget)
+var BREDDE_BILDE = 1600;     // største bredde på et lagret bilde
+var S = { bokser: [], valgt: [], tegner: false, hoy: null, vis: 1 };
+var $ = function (id) { return document.getElementById(id); };
+// Supabase-modus (personalsiden, frostlinenorge.no/intern/...-canva): lag-admin.mjs bytter
+// linjen under med prosjektets adresse og offentlige nøkkel og legger til supabase-js.
+var SB_KONFIG = {"url":"https://qgkjmbhqcxdppxnzehti.supabase.co","nokkel":"sb_publishable_yuqEq50eErg7tW5tjwWn3A_TcMNDU5M"};
+var API = SB_KONFIG ? 'sb' : (typeof google !== 'undefined' && google.script && google.script.run) ? 'gs' : 'demo';
+var SBAPI = API === 'sb' ? lagSbApi(SB_KONFIG) : null;
+
+function kall(navn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (API === 'sb') return SBAPI[navn].apply(null, args);
+  if (API === 'demo') return Promise.resolve(DEMO[navn].apply(null, args));
+  return new Promise(function (ok, feil) {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { feil(e && e.message ? e : new Error(String(e))); });
+    r[navn].apply(r, args);
+  });
+}
+var DEMO = {
+  hentGrupper: function () { return [{ id: 'bs', navn: 'Oslo jenter, BS', kjonn: 'DAME' }, { id: 'bavaria', navn: 'Bavaria', kjonn: 'HERRE' }]; },
+  lagreBilde: function (g, navn, b64) { (window.__lagret = window.__lagret || []).push({ g: g, navn: navn, bytes: b64.length }); return navn; },
+  leggTilProdukter: function (g, bilder) { window.__rader = bilder; return { nye: bilder.length, fantesFra: 0 }; }
+};
+// Supabase: grupper, bilder og plaggrader for personalet (samme innlogging og kode som
+// personalsiden; databasen viser ingenting uten). Bildene får tilfeldige navn under
+// produktbilder/<gruppe>/. En variant gruppen har fra før (plagg, farge, logo,
+// backprint) får bare nytt bilde, ingen ny rad.
+function lagSbApi(k) {
+  var sb = window.supabase.createClient(k.url, k.nokkel, { auth: { persistSession: true, detectSessionInUrl: false } });
+  var sjekk = function (r) { if (r.error) throw new Error(r.error.message); return r.data; };
+  var kjonn = function (p) { return /herre$|^bokser$/i.test(p) ? 'herre' : /dame$|^truse$/i.test(p) ? 'dame' : ''; };
+  var nokkel = function (r) { return [r.produkt, r.farge, r.logo, r.backprint].map(function (x) { return String(x || '').trim().toLowerCase(); }).join('|'); };
+  return {
+    hentGrupper: function () {
+      return sb.from('grupper').select('id, navn, kjonn').order('navn').then(sjekk).then(function (gr) {
+        if (!gr.length) throw new Error('Ingen grupper å vise. Logg inn på personalsiden først (kode og e-post), og prøv igjen.');
+        return gr.map(function (g) { return { id: g.id, navn: g.navn, kjonn: String(g.kjonn || '').toUpperCase() }; });
+      });
+    },
+    lagreBilde: function (gruppe, navn, b64) {
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var tilfeldig = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/-/g, '').slice(0, 20);
+      var sti = gruppe + '/' + tilfeldig + '.jpg';
+      return sb.storage.from('produktbilder').upload(sti, new Blob([bytes], { type: 'image/jpeg' }), { contentType: 'image/jpeg', upsert: false })
+        .then(sjekk).then(function () { return sti; });
+    },
+    leggTilProdukter: function (gruppe, bilder) {
+      return sb.from('produkter').select('id, produkt, farge, logo, backprint, sortering').eq('gruppe_id', gruppe).then(sjekk).then(function (fra) {
+        var finnes = {}, maks = 0;
+        fra.forEach(function (r) { finnes[nokkel(r)] = r.id; maks = Math.max(maks, r.sortering || 0); });
+        var nye = [], oppdater = [];
+        bilder.forEach(function (b) {
+          var id = finnes[nokkel(b)];
+          if (id) { oppdater.push({ id: id, bilde: b.bilde }); return; }
+          var p = String(b.produkt || '').trim();
+          nye.push({ gruppe_id: gruppe, produkt: p, kjonn: kjonn(p), vis_for: p === 'Shorts dame' ? 'dame' : '',
+            farge: String(b.farge || '').trim(), backprint: String(b.backprint || '').trim(), logo: String(b.logo || '').trim(),
+            storrelser: p === 'Pannebånd' ? ['One size'] : ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+            egennavn: p === 'Zip-hoodie' || p === 'Hoodie', bilde: b.bilde, sortering: ++maks });
+        });
+        var kjede = nye.length ? sb.from('produkter').insert(nye).then(sjekk) : Promise.resolve();
+        oppdater.forEach(function (o) { kjede = kjede.then(function () { return sb.from('produkter').update({ bilde: o.bilde }).eq('id', o.id).then(sjekk); }); });
+        return kjede.then(function () { return { nye: nye.length, fantesFra: oppdater.length }; });
+      });
+    }
+  };
+}
+
+function status(t, feil) { $('status').textContent = t || ''; $('status').className = feil ? 'feil' : ''; }
+
+// Nedtrekkslistene.
+PRODUKTER.forEach(function (p) { var o = document.createElement('option'); o.value = o.textContent = p; $('fProdukt').appendChild(o); });
+FARGER.forEach(function (p) { var o = document.createElement('option'); o.value = o.textContent = p; $('fFarge').appendChild(o); });
+kall('hentGrupper').then(function (gr) {
+  gr.forEach(function (g) { var o = document.createElement('option'); o.value = g.id; o.textContent = g.navn ? g.navn + ' (' + g.id + ')' : g.id; $('gruppe').appendChild(o); });
+  var forvalgt = /[?&]gruppe=([^&]+)/.exec(location.search);
+  if (forvalgt && gr.some(function (g) { return g.id === decodeURIComponent(forvalgt[1]); })) $('gruppe').value = decodeURIComponent(forvalgt[1]);
+}).catch(function (e) { status('Fant ikke gruppene: ' + e.message, true); });
+
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+$('pdf').addEventListener('change', function () {
+  var fil = this.files && this.files[0];
+  if (!fil) return;
+  fil.arrayBuffer().then(lesPdf).catch(function (e) { status('Kunne ikke lese PDF-en: ' + e.message, true); });
+});
+
+// PDF → ett høyoppløst lerret (sidene under hverandre) + overskriftene.
+function lesPdf(buf) {
+  status('Leser PDF …');
+  return pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise.then(function (doc) {
+    var sider = [];
+    var kjede = Promise.resolve();
+    for (var i = 1; i <= doc.numPages; i++) (function (n) {
+      kjede = kjede.then(function () { return doc.getPage(n); }).then(function (side) {
+        var vp0 = side.getViewport({ scale: 1 });
+        var vp = side.getViewport({ scale: BREDDE_ARK / vp0.width });
+        var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        var cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+        // Forslaget lages på en egen tegning i analysebredden: en nedskalert
+        // kopi av den store mister de tynne omrissene på hvite plagg.
+        var va = side.getViewport({ scale: BREDDE_ANALYSE / vp0.width });
+        var a = document.createElement('canvas'); a.width = Math.round(va.width); a.height = Math.round(va.height);
+        var ax = a.getContext('2d'); ax.fillStyle = '#fff'; ax.fillRect(0, 0, a.width, a.height);
+        var samme = BREDDE_ANALYSE === BREDDE_ARK;
+        if (samme) a = c;
+        return side.render({ canvasContext: cx, viewport: vp }).promise
+          .then(function () { return samme ? null : side.render({ canvasContext: ax, viewport: va }).promise; })
+          .then(function () { return side.getTextContent(); })
+          .then(function (tc) {
+            var tekster = tc.items.filter(function (it) { return it.str && it.str.trim(); }).map(function (it) {
+              var r = vp.convertToViewportRectangle([it.transform[4], it.transform[5], it.transform[4] + it.width, it.transform[5] + (it.height || Math.abs(it.transform[3]))]);
+              return { tekst: it.str, x: Math.min(r[0], r[2]), y: Math.min(r[1], r[3]), w: Math.abs(r[2] - r[0]), h: Math.abs(r[3] - r[1]) };
+            });
+            sider.push({ c: c, a: a, tekster: tekster });
+          });
+      });
+    })(i);
+    return kjede.then(function () { return sider; });
+  }).then(function (sider) {
+    var gap = 40, H = 0;
+    sider.forEach(function (s) { H += s.c.height; });
+    H += gap * (sider.length - 1);
+    var hoy = document.createElement('canvas'); hoy.width = BREDDE_ARK; hoy.height = H;
+    var hx = hoy.getContext('2d'); hx.fillStyle = '#fff'; hx.fillRect(0, 0, hoy.width, hoy.height);
+    var f = BREDDE_ANALYSE / BREDDE_ARK;
+    var liten = document.createElement('canvas'); liten.width = BREDDE_ANALYSE; liten.height = Math.round(H * f);
+    var lx = liten.getContext('2d'); lx.fillStyle = '#fff'; lx.fillRect(0, 0, liten.width, liten.height);
+    var y = 0, tekster = [];
+    sider.forEach(function (s) {
+      hx.drawImage(s.c, 0, y);
+      lx.drawImage(s.a, 0, Math.round(y * f));
+      s.tekster.forEach(function (t) { tekster.push({ tekst: t.tekst, x: t.x, y: t.y + y, w: t.w, h: t.h }); });
+      y += s.c.height + gap;
+    });
+    visArk(hoy, liten, tekster);
+  });
+}
+
+// Forslaget lages på den lille tegningen; boksene lagres i det store lerretets piksler.
+function visArk(hoy, liten, tekster) {
+  S.hoy = hoy;
+  var f = liten.width / hoy.width;
+  var img = liten.getContext('2d').getImageData(0, 0, liten.width, liten.height);
+  var smaa = tekster.map(function (t) { return { tekst: t.tekst, x: t.x * f, y: t.y * f, w: t.w * f, h: t.h * f }; });
+  S.bokser = lesArk(img, smaa).map(function (b) {
+    return { x: b.x / f, y: b.y / f, w: b.w / f, h: b.h / f, produkt: b.produkt, farge: b.farge, logo: b.logo, backprint: b.backprint };
+  });
+  S.valgt = [];
+  var vis = $('ark'), maks = Math.max(600, $('arkfelt').clientWidth - 24);
+  S.vis = Math.min(1, maks / hoy.width);
+  vis.width = Math.round(hoy.width * S.vis); vis.height = Math.round(hoy.height * S.vis);
+  vis.getContext('2d').drawImage(hoy, 0, 0, vis.width, vis.height);
+  $('tegn').disabled = false;
+  tegnAlt();
+  status(S.bokser.length + ' plagg funnet. Sjekk boksene, rett det som er feil, og lagre.');
+}
+
+function tegnAlt() {
+  var inn = $('arkinnhold');
+  Array.prototype.slice.call(inn.querySelectorAll('.boks')).forEach(function (e) { e.remove(); });
+  S.bokser.forEach(function (b, i) {
+    var d = document.createElement('div');
+    d.className = 'boks' + (S.valgt.indexOf(i) >= 0 ? ' valgt' : '');
+    d.style.left = (b.x * S.vis) + 'px'; d.style.top = (b.y * S.vis) + 'px';
+    d.style.width = (b.w * S.vis) + 'px'; d.style.height = (b.h * S.vis) + 'px';
+    var s = document.createElement('span');
+    s.textContent = (i + 1) + ' ' + b.produkt + ' · ' + b.farge + (b.logo ? ' · ' + b.logo : '') + (b.backprint ? ' · ' + b.backprint : '');
+    d.appendChild(s);
+    d.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    d.addEventListener('click', function (e) { if (!S.tegner) velg(i, e.shiftKey || e.metaKey || e.ctrlKey); });
+    inn.appendChild(d);
+  });
+  tegnListe();
+  tegnRedigering();
+  $('lagre').disabled = !S.bokser.length || !$('gruppe').value;
+  $('antall').textContent = S.bokser.length;
+}
+
+function utsnitt(b, bredde) {
+  var w = Math.round(b.w), h = Math.round(b.h), sk = Math.min(1, bredde / w);
+  var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * sk)); c.height = Math.max(1, Math.round(h * sk));
+  var cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+  cx.drawImage(S.hoy, Math.round(b.x), Math.round(b.y), w, h, 0, 0, c.width, c.height);
+  return c;
+}
+
+function tegnListe() {
+  var ul = $('liste'); ul.innerHTML = '';
+  var navn = filnavn(S.bokser);
+  S.bokser.forEach(function (b, i) {
+    var li = document.createElement('li');
+    var img = document.createElement('img'); img.src = utsnitt(b, 160).toDataURL('image/jpeg', 0.7);
+    var t = document.createElement('div');
+    t.textContent = (i + 1) + '. ' + b.produkt + ' · ' + b.farge;
+    var sm = document.createElement('small'); sm.textContent = [b.logo, b.backprint].filter(Boolean).join(' · ') || 'ingen valg';
+    var fn = document.createElement('small'); fn.textContent = navn[i];
+    t.appendChild(sm); t.appendChild(fn);
+    li.appendChild(img); li.appendChild(t);
+    li.addEventListener('click', function (e) { velg(i, e.shiftKey || e.metaKey || e.ctrlKey); });
+    ul.appendChild(li);
+  });
+}
+
+function velg(i, legg) {
+  if (legg) { var p = S.valgt.indexOf(i); if (p >= 0) S.valgt.splice(p, 1); else S.valgt.push(i); }
+  else S.valgt = [i];
+  tegnAlt();
+}
+
+function tegnRedigering() {
+  var r = $('redigering');
+  if (!S.valgt.length) { r.hidden = true; return; }
+  r.hidden = false;
+  var b = S.bokser[S.valgt[0]];
+  $('redTittel').textContent = S.valgt.length > 1 ? S.valgt.length + ' bokser valgt' : 'Boks ' + (S.valgt[0] + 1);
+  $('fProdukt').value = b.produkt; $('fFarge').value = b.farge;
+  $('fLogo').value = b.logo || ''; $('fBackprint').value = b.backprint || '';
+  $('sammen').disabled = S.valgt.length < 2;
+}
+
+function endre(felt, verdi) {
+  S.valgt.forEach(function (i) {
+    var b = S.bokser[i], gammel = b[felt];
+    // Nytt navn på et design gjelder alle bokser av plagget med det gamle navnet.
+    if ((felt === 'logo' || felt === 'backprint') && gammel) {
+      S.bokser.forEach(function (o) { if (o.produkt === b.produkt && o[felt] === gammel) o[felt] = verdi; });
+    }
+    b[felt] = verdi;
+  });
+  tegnAlt();
+}
+$('fProdukt').addEventListener('change', function () { endre('produkt', this.value); });
+$('fFarge').addEventListener('change', function () { endre('farge', this.value); });
+$('fLogo').addEventListener('change', function () { endre('logo', this.value.trim()); });
+$('fBackprint').addEventListener('change', function () { endre('backprint', this.value.trim()); });
+$('slett').addEventListener('click', function () {
+  S.bokser = S.bokser.filter(function (b, i) { return S.valgt.indexOf(i) < 0; });
+  S.valgt = []; tegnAlt();
+});
+$('sammen').addEventListener('click', function () {
+  var v = S.valgt.slice().sort(function (a, b) { return a - b; });
+  var forste = S.bokser[v[0]], u = forste;
+  v.slice(1).forEach(function (i) { u = union(u, S.bokser[i]); });
+  var ny = { x: u.x, y: u.y, w: u.w, h: u.h, produkt: forste.produkt, farge: forste.farge, logo: forste.logo, backprint: forste.backprint };
+  S.bokser = S.bokser.filter(function (b, i) { return v.indexOf(i) < 0; });
+  S.bokser.push(ny); S.bokser.sort(lesefolge);
+  S.valgt = [S.bokser.indexOf(ny)]; tegnAlt();
+});
+// Del en boks i to like halvdeler (to bukser som ble én boks, grå over navy).
+function del(loddrett) {
+  if (S.valgt.length !== 1) { status('Velg én boks å dele.', true); return; }
+  var b = S.bokser[S.valgt[0]], a, c;
+  if (loddrett) { a = { x: b.x, y: b.y, w: b.w / 2, h: b.h }; c = { x: b.x + b.w / 2, y: b.y, w: b.w / 2, h: b.h }; }
+  else { a = { x: b.x, y: b.y, w: b.w, h: b.h / 2 }; c = { x: b.x, y: b.y + b.h / 2, w: b.w, h: b.h / 2 }; }
+  [a, c].forEach(function (n) { n.produkt = b.produkt; n.farge = b.farge; n.logo = b.logo; n.backprint = b.backprint; });
+  S.bokser.splice(S.valgt[0], 1, a, c);
+  S.bokser.sort(lesefolge);
+  S.valgt = [S.bokser.indexOf(a)];
+  tegnAlt();
+}
+$('delLodd').addEventListener('click', function () { del(true); });
+$('delVann').addEventListener('click', function () { del(false); });
+$('gruppe').addEventListener('change', function () { $('lagre').disabled = !S.bokser.length || !this.value; });
+
+// Tegn ny boks: dra over arket.
+$('tegn').addEventListener('click', function () {
+  S.tegner = !S.tegner;
+  this.textContent = S.tegner ? 'Avbryt tegning' : 'Tegn ny boks';
+  $('arkinnhold').classList.toggle('tegner', S.tegner);
+});
+(function () {
+  var start = null, ramme = null;
+  var inn = $('arkinnhold');
+  var pos = function (e) { var r = inn.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  inn.addEventListener('mousedown', function (e) {
+    if (!S.tegner || !S.hoy) return;
+    start = pos(e); ramme = document.createElement('div'); ramme.id = 'tegning'; inn.appendChild(ramme);
+  });
+  window.addEventListener('mousemove', function (e) {
+    if (!start) return;
+    var p = pos(e);
+    ramme.style.left = Math.min(p.x, start.x) + 'px'; ramme.style.top = Math.min(p.y, start.y) + 'px';
+    ramme.style.width = Math.abs(p.x - start.x) + 'px'; ramme.style.height = Math.abs(p.y - start.y) + 'px';
+  });
+  window.addEventListener('mouseup', function (e) {
+    if (!start) return;
+    var p = pos(e), x = Math.min(p.x, start.x) / S.vis, y = Math.min(p.y, start.y) / S.vis;
+    var w = Math.abs(p.x - start.x) / S.vis, h = Math.abs(p.y - start.y) / S.vis;
+    ramme.remove(); start = null;
+    if (w < 20 || h < 20) return;
+    var ny = { x: x, y: y, w: w, h: h, produkt: PRODUKTER[0], farge: 'Grey', logo: '', backprint: '' };
+    var img = $('ark').getContext('2d').getImageData(0, 0, $('ark').width, $('ark').height);
+    ny.farge = fargeFor(img, { x: x * S.vis, y: y * S.vis, w: w * S.vis, h: h * S.vis });
+    S.bokser.push(ny); S.bokser.sort(lesefolge);
+    S.valgt = [S.bokser.indexOf(ny)];
+    S.tegner = false; $('tegn').textContent = 'Tegn ny boks'; inn.classList.remove('tegner');
+    tegnAlt();
+  });
+})();
+
+// Lagre: ett bilde om gangen til Disk, så radene til Produkter.
+$('lagre').addEventListener('click', function () {
+  var gruppe = $('gruppe').value;
+  if (!gruppe) { status('Velg gruppe først.', true); return; }
+  var navn = filnavn(S.bokser), knapp = this;
+  knapp.disabled = true;
+  var kjede = Promise.resolve(), lagret = [];
+  S.bokser.forEach(function (b, i) {
+    kjede = kjede.then(function () {
+      status('Lagrer bilde ' + (i + 1) + ' av ' + S.bokser.length + ' …');
+      var b64 = utsnitt(b, BREDDE_BILDE).toDataURL('image/jpeg', 0.88).split(',')[1];
+      return kall('lagreBilde', gruppe, navn[i], b64).then(function (r) { lagret[i] = r || navn[i]; });
+    });
+  });
+  kjede.then(function () {
+    var rader = S.bokser.map(function (b, i) { return { produkt: b.produkt, farge: b.farge, logo: b.logo, backprint: b.backprint, bilde: lagret[i] }; });
+    return kall('leggTilProdukter', gruppe, rader);
+  }).then(function (r) {
+    status(API === 'sb'
+      ? S.bokser.length + ' bilder lagret. ' + r.nye + ' nye plagg i gruppen' + (r.fantesFra ? ', ' + r.fantesFra + ' fikk nytt bilde' : '') + '. Gå tilbake til personalsiden for priser og størrelser.'
+      : S.bokser.length + ' bilder lagret i bildemappen (' + gruppe + '). ' + r.nye + ' nye rader i Produkter' + (r.fantesFra ? ', ' + r.fantesFra + ' fantes fra før' : '') + '. Legg inn priser i Priser.');
+    window.__ferdig = true;
+  }).catch(function (e) {
+    status('Lagring stoppet: ' + e.message, true);
+  }).then(function () { knapp.disabled = false; });
+});
+
+// For testen: ?demo laster en PDF-adresse direkte.
+(function () {
+  var m = /[?&]pdf=([^&]+)/.exec(location.search);
+  if (m && API === 'demo') fetch(decodeURIComponent(m[1])).then(function (r) { return r.arrayBuffer(); }).then(lesPdf)
+    .then(function () { window.__lest = S.bokser.map(function (b) { return { produkt: b.produkt, farge: b.farge, logo: b.logo, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) }; }); })
+    .catch(function (e) { window.__lest = { feil: String(e && e.message || e) }; });
+})();
+</script>
+</body>
+</html>
