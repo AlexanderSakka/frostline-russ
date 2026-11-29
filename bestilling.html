@@ -512,13 +512,41 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   }
 
   /* ---------------- Tilkobling ----------------
-     Tre måter, valgt automatisk:
-     1. frostlinenorge.no/bestilling: API_URL er web-appens /exec-adresse (skrevet inn av lag-nettside.mjs).
-     2. Åpnet direkte fra Apps Script: google.script.run.
-     3. Ingen av dem (forhåndsvisning): demo med oppdiktede data. */
+     Måtene, valgt automatisk:
+     1. Både Supabase og Apps Script (frostlinenorge.no/bestilling siden 2026-11-29): gruppene i
+        Google-arket (GOOGLE_KODER, sha256 av lenkekoden, så kodene ikke står i kildekoden)
+        går til Apps Script, alle andre til Supabase.
+     2. Bare Supabase: SUPABASE har adresse og offentlig nøkkel (lag-nettside.mjs --supabase).
+     3. Bare Apps Script: API_URL er web-appens /exec-adresse (lag-nettside.mjs --api).
+     4. Åpnet direkte fra Apps Script: google.script.run.
+     5. Ingen av dem (forhåndsvisning): demo med oppdiktede data. */
+  const SUPABASE = { url: "https://qgkjmbhqcxdppxnzehti.supabase.co", nokkel: "sb_publishable_yuqEq50eErg7tW5tjwWn3A_TcMNDU5M" };
   const API_URL = "https://script.google.com/macros/s/AKfycbwm148jNpLfmUWGaFp22zspT_Y_d4cDUUTJi8vSRL-mhRIJRvocZkDNnI0QJWY5JPDohQ/exec";
+  const GOOGLE_KODER = ["861e7b53db6ff5d260a593f0a7e7ea4680e8d4fdf2a845ca080fbaa7b8f1384e","2e33fc7a876846e293aa42a817fe41fa950f34dbc41497916f8c4a07e46b03bb"];
   const harGas = typeof google !== 'undefined' && google.script && google.script.run;
-  const api = API_URL ? fetchApi() : harGas ? gasApi() : demoApi();
+  const api = SUPABASE.url && API_URL ? delteApi() : SUPABASE.url ? supabaseApi() : API_URL ? fetchApi() : harGas ? gasApi() : demoApi();
+
+  function delteApi() {
+    const sb = supabaseApi(), gas = fetchApi();
+    const hash = async kode => {
+      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(kode || '').trim().toLowerCase()));
+      return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+    };
+    const velg = async kode => GOOGLE_KODER.includes(await hash(kode)) ? gas : sb;
+    return {
+      demo: false,
+      parametre: sb.parametre,
+      side: async (g, pw) => (await velg(g)).side(g, pw),
+      bilde: async (g, ref, pw) => (await velg(g)).bilde(g, ref, pw),
+      bilder: async (g, pw) => (await velg(g)).bilder(g, pw),
+      send: async data => (await velg(data && data.gruppe)).send(data),
+      cr: async (g, k) => (await velg(g)).cr(g, k),
+      betalt: async (g, k, id, b) => (await velg(g)).betalt(g, k, id, b),
+      slett: async (g, k, id) => (await velg(g)).slett(g, k, id),
+      apen: async (g, k, a) => (await velg(g)).apen(g, k, a),
+      rekkefolge: async (g, k, t) => (await velg(g)).rekkefolge(g, k, t)
+    };
+  }
 
   function apiMetoder(kall, parametre) {
     return {
@@ -557,6 +585,42 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       return svar.data;
     };
     return apiMetoder(kall, async () => Object.fromEntries(new URLSearchParams(location.search)));
+  }
+
+  // Supabase: funksjonene i russeklaer/supabase/migrations, kalt som /rest/v1/rpc/<navn>.
+  // Svarene har samme form som fra Apps Script. Bildene ligger i bøtta produktbilder
+  // og hentes rett fra Supabase, så bilde/bilder bygger bare adressene.
+  function supabaseApi() {
+    const rpc = async (navn, args) => {
+      let r, svar;
+      try {
+        r = await fetch(SUPABASE.url + '/rest/v1/rpc/' + navn, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: SUPABASE.nokkel, Authorization: 'Bearer ' + SUPABASE.nokkel },
+          body: JSON.stringify(args)
+        });
+        svar = await r.json();
+      } catch (e) {
+        throw new Error('Får ikke kontakt. Sjekk nettet og prøv igjen.');
+      }
+      if (!r.ok) throw new Error((svar && svar.message) || 'Noe gikk galt.');
+      return svar;
+    };
+    const bildeUrl = ref => !ref ? '' : /^https?:\/\//i.test(ref) ? ref
+      : SUPABASE.url + '/storage/v1/object/public/produktbilder/' + String(ref).split('/').map(encodeURIComponent).join('/');
+    return {
+      demo: false,
+      parametre: async () => Object.fromEntries(new URLSearchParams(location.search)),
+      side: (g, pw) => rpc('hent_bestillingsside', { lenke: g, passord: pw || '' }),
+      bilde: async (g, ref) => bildeUrl(ref),
+      bilder: async () => new Proxy({}, { get: (_, ref) => typeof ref === 'string' ? bildeUrl(ref) : undefined }),
+      send: data => rpc('send_bestilling', { inn: data }),
+      cr: (g, k) => rpc('hent_cr_data', { lenke: g, kode: k }),
+      betalt: (g, k, id, b) => rpc('sett_betalt', { lenke: g, kode: k, ordre: id, betalt: !!b }),
+      slett: (g, k, id) => rpc('slett_bestilling', { lenke: g, kode: k, ordre: id }),
+      apen: (g, k, a) => rpc('sett_apen', { lenke: g, kode: k, apen: !!a }),
+      rekkefolge: (g, k, t) => rpc('sett_navnerekkefolge', { lenke: g, kode: k, tekst: t })
+    };
   }
 
   function demoApi() {
