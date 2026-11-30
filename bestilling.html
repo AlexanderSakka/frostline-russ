@@ -204,6 +204,10 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .flis .under { font-size: 13px; color: var(--dempet); }
 .varsel { background: var(--varsel-bg); color: var(--varsel-fg); border-radius: 6px; padding: 10px 12px; font-size: 14px; }
 .varsel.navnsjekk { margin-top: 10px; }
+.varsel.cr-endrer { margin-bottom: 16px; }
+.varsel.cr-endrer p { margin: 0 0 8px; }
+.person .mellomlegg { margin: 6px 0 0; font-size: 14px; font-weight: 600; }
+.person .endret { margin: 4px 0 0; font-size: 13px; color: var(--dempet); }
 .varsel ul.navn-flagg { margin: 6px 0 0; padding-left: 18px; }
 .faner { display: flex; gap: 2px; border-bottom: 1px solid var(--linje); overflow-x: auto; }
 .fane { border: 0; background: transparent; padding: 10px 12px; cursor: pointer; font-weight: 600; color: var(--dempet); border-bottom: 2px solid transparent; white-space: nowrap; }
@@ -329,6 +333,10 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
 
 <!-- Deltaker -->
 <main id="bestill" class="indre" hidden>
+  <div class="varsel cr-endrer" id="cr-endrer" hidden>
+    <p id="cr-endrer-tekst"></p>
+    <button type="button" class="knapp" id="cr-endrer-avbryt">Avbryt, tilbake til oversikten</button>
+  </div>
   <section aria-labelledby="t-deg" id="seksjon-deg">
     <h2 id="t-deg">1. Navn og mobil</h2>
     <div class="felter">
@@ -560,7 +568,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       slett: async (g, k, id) => (await velg(g)).slett(g, k, id),
       apen: async (g, k, a) => (await velg(g)).apen(g, k, a),
       rekkefolge: async (g, k, t) => (await velg(g)).rekkefolge(g, k, t),
-      min: async (g, pw, mobil, navn) => (await velg(g)).min(g, pw, mobil, navn)
+      min: async (g, pw, mobil, navn) => (await velg(g)).min(g, pw, mobil, navn),
+      crEndre: async (g, k, id, inn) => (await velg(g)).crEndre(g, k, id, inn)
     };
   }
 
@@ -577,7 +586,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       slett: (g, k, id) => kall('slettBestilling', g, k, id),
       apen: (g, k, a) => kall('settApen', g, k, a),
       rekkefolge: (g, k, t) => kall('settNavnerekkefolge', g, k, t),
-      min: (g, pw, mobil, navn) => kall('hentMinBestilling', g, pw, mobil, navn)
+      min: (g, pw, mobil, navn) => kall('hentMinBestilling', g, pw, mobil, navn),
+      crEndre: (g, k, id, inn) => kall('crEndreBestilling', g, k, id, inn)
     };
   }
 
@@ -637,7 +647,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       slett: (g, k, id) => rpc('slett_bestilling', { lenke: g, kode: k, ordre: id }),
       apen: (g, k, a) => rpc('sett_apen', { lenke: g, kode: k, apen: !!a }),
       rekkefolge: (g, k, t) => rpc('sett_navnerekkefolge', { lenke: g, kode: k, tekst: t }),
-      min: (g, pw, mobil, navn) => rpc('hent_min_bestilling', { lenke: g, passord: pw || '', mobil, navn })
+      min: (g, pw, mobil, navn) => rpc('hent_min_bestilling', { lenke: g, passord: pw || '', mobil, navn }),
+      crEndre: (g, k, id, inn) => rpc('cr_endre_bestilling', { lenke: g, kode: k, ordre: id, inn })
     };
   }
 
@@ -709,7 +720,17 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
         return vent({ ok: true, ordreId: ny.ordreId, erstattet: tidligere.length > 0, gruppe: lagGruppe(demoKjonn()) });
       },
       cr: () => vent({ ok: true, navnerekkefolge: demoRekkefolge, gruppe: lagGruppe(demoKjonn()), apenFlagg: true, deltakerlenke: 'https://frostlinenorge.no/bestilling?g=3f9a1c7e02bd', passord: DEMO_PASSORD, produkter: produkterFor(demoKjonn()), bestillinger: ordre.filter(x => x.status === 'AKTIV') }),
-      betalt: (g, k, id, b) => { const x = ordre.find(y => y.ordreId === id); if (x) x.betalt = b; lagre(); return vent({ ok: true }); },
+      betalt: (g, k, id, b) => { const x = ordre.find(y => y.ordreId === id); if (x) { x.betalt = b; x.betaltBelop = b ? x.sum : 0; } lagre(); return vent({ ok: true }); },
+      crEndre: (g, k, id, inn) => {
+        const x = ordre.find(y => y.ordreId === id && y.status === 'AKTIV');
+        if (!x) return vent({ ok: false, feil: 'Fant ikke bestillingen. Trykk «Oppdater».' });
+        const belop = x.betalt ? (x.betaltBelop || x.sum) : 0;
+        x.status = 'ERSTATTET';
+        const ny = o('D-' + (200 + ordre.length), x.navn, x.mobil, x.betalt, inn.linjer.map(y => l(y.key, y.storrelse, (y.egennavn || '').toUpperCase(), y.antall)), inn.kommentar);
+        ny.betaltBelop = belop; ny.endret = new Date().toISOString();
+        ordre.push(ny); lagre();
+        return vent({ ok: true, ordreId: ny.ordreId, sum: ny.sum, betalt: ny.betalt, betaltBelop: belop, differanse: ny.betalt ? ny.sum - belop : 0 });
+      },
       slett: (g, k, id) => { const x = ordre.find(y => y.ordreId === id); if (x) x.status = 'SLETTET'; lagre(); return vent({ ok: true }); },
       apen: () => vent({ ok: true }),
       rekkefolge: (g, k, t) => { demoRekkefolge = String(t || ''); return vent({ ok: true, navnerekkefolge: demoRekkefolge }); },
@@ -792,15 +813,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     settTopp(g.navn, g.frist ? 'Frist ' + datoTekst(g.frist) : '');
     if (!g.apen) { visFeil(g.fristUte ? 'Fristen for å bestille er ute. Ta kontakt med klesansvarlig.' : 'Bestillingen er stengt. Ta kontakt med klesansvarlig.'); return; }
 
-    const per = new Map();
-    S.produkter.forEach(p => { if (!per.has(p.produkt)) per.set(p.produkt, []); per.get(p.produkt).push(p); });
-    S.plagg = [...per.entries()].map(([navn, varianter], i) => {
-      const dims = DIMS.map(([k, etikett, tom]) => ({ k, etikett, tom, verdier: [...new Set(varianter.map(v => v[k]).filter(Boolean))] }))
-        .filter(d => d.verdier.length > 0);
-      const pl = { i, navn, varianter, dims, valg: {}, valgt: null, str: '', antall: 1, egennavn: '' };
-      nullstillValg(pl);
-      return pl;
-    });
+    byggPlagg();
 
     S.kurv = [];
     const utkast = lager.les('frostline-utkast:' + S.gruppeId);
@@ -813,7 +826,20 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     tegnVarer(); tegnKurv(); visKun('bestill'); hentBilder();
   }
 
+  function byggPlagg() {
+    const per = new Map();
+    S.produkter.forEach(p => { if (!per.has(p.produkt)) per.set(p.produkt, []); per.get(p.produkt).push(p); });
+    S.plagg = [...per.entries()].map(([navn, varianter], i) => {
+      const dims = DIMS.map(([k, etikett, tom]) => ({ k, etikett, tom, verdier: [...new Set(varianter.map(v => v[k]).filter(Boolean))] }))
+        .filter(d => d.verdier.length > 0);
+      const pl = { i, navn, varianter, dims, valg: {}, valgt: null, str: '', antall: 1, egennavn: '' };
+      nullstillValg(pl);
+      return pl;
+    });
+  }
+
   function lagreUtkast() {
+    if (S.crEndrer) return; // klesansvarlig endrer: ikke rør deltakerens utkast i denne nettleseren
     lager.skriv('frostline-utkast:' + S.gruppeId, { kurv: S.kurv, navn: $('navn').value, mobil: $('mobil').value, kommentar: $('kommentar').value });
   }
 
@@ -1022,7 +1048,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       ul.append(linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall, () => { S.kurv.splice(i, 1); tegnKurv(); lagreUtkast(); }));
     });
     const n = kurvAntall();
-    const sendTekst = S.erstatt ? 'Send endret bestilling' : 'Send bestilling';
+    const sendTekst = S.crEndrer ? 'Lagre endringen' : S.erstatt ? 'Send endret bestilling' : 'Send bestilling';
+    if (S.crEndrer) tegnCrEndrer();
     $('send-knapp').textContent = n ? sendTekst + ' (' + n + ' plagg)' : sendTekst;
     S.plagg.forEach(pl => oppdaterLagtTil(pl, false));
     oppdaterKurvlinje();
@@ -1055,6 +1082,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   $('send-knapp').addEventListener('click', () => sendInn(S.erstatt));
 
   async function sendInn(erstatt) {
+    if (S.crEndrer) return lagreCrEndring();
     const feil = $('skjema-feil'); feil.textContent = '';
     const navn = $('navn').value.trim();
     const mobil = normMobil($('mobil').value);
@@ -1137,6 +1165,65 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     tegnKurv(); lagreUtkast(); visKun('bestill');
   });
 
+  /* ---- Klesansvarlig endrer en bestilling (også en betalt) i bestillingsvisningen ---- */
+  // Betalt forblir betalt; serveren tar vare på beløpet som er betalt, så oversikten viser
+  // mellomlegget til klesansvarlig merker det som gjort opp.
+  function betaltBelop(x) { return x.betalt ? (Number(x.betaltBelop) > 0 ? Number(x.betaltBelop) : x.sum) : 0; }
+
+  function crEndre(x) {
+    const d = S.cr;
+    S.crEndrer = x;
+    S.passord = d.passord || S.passord;
+    S.gruppe = d.gruppe; S.produkter = d.produkter; S.bilder = S.bilder || {};
+    S.trykk = d.trykk || []; S.minTrykk = Number(d.minimumPerTrykk) || 0;
+    S.prisFor = new Map(d.produkter.map(p => [p.key, Number(p.pris) || 0]));
+    byggPlagg();
+    const kjente = x.linjer.map(l => ({ key: l.produkt + ' | ' + l.variant, storrelse: l.storrelse, egennavn: l.egennavn || '', antall: l.antall }))
+      .filter(l => produktFor(l.key));
+    S.crBorte = x.linjer.length - kjente.length;
+    S.kurv = kjente;
+    $('navn').value = x.navn; $('mobil').value = mobilTekst(x.mobil); $('kommentar').value = x.kommentar || '';
+    $('navn').readOnly = true; $('mobil').readOnly = true;
+    $('hent-min').hidden = true; $('endrer').hidden = true; $('hent-min-feil').textContent = ''; $('skjema-feil').textContent = '';
+    $('cr-endrer').hidden = false;
+    tegnVarer(); tegnKurv(); visKun('bestill'); hentBilder();
+  }
+
+  function tegnCrEndrer() {
+    const x = S.crEndrer; if (!x) return;
+    const ny = S.kurv.reduce((a, l) => a + (S.prisFor.get(l.key) || 0) * l.antall, 0);
+    let t = 'Du endrer bestillingen til ' + x.navn + ' (nr. ' + x.ordreId + ') som klesansvarlig. Ny sum: ' + kr(ny) + '.';
+    if (x.betalt) {
+      const belop = betaltBelop(x), diff = ny - belop;
+      t += ' Betalt: ' + kr(belop) + (diff > 0 ? '. Skylder ' + kr(diff) + ' i mellomlegg.' : diff < 0 ? '. Skal ha tilbake ' + kr(-diff) + '.' : ', ingenting å gjøre opp.');
+    } else t += ' Ikke betalt ennå.';
+    if (S.crBorte) t += ' ' + S.crBorte + ' plagg finnes ikke lenger og er tatt ut.';
+    $('cr-endrer-tekst').textContent = t;
+  }
+
+  async function lagreCrEndring() {
+    const feil = $('skjema-feil'); feil.textContent = '';
+    if (!S.kurv.length) { feil.textContent = 'Bestillingen må ha minst ett plagg. Skal den bort helt, bruk Slett i oversikten.'; return; }
+    const knapp = $('send-knapp'); knapp.disabled = true; knapp.textContent = 'Lagrer …';
+    let svar;
+    try { svar = await api.crEndre(S.gruppeId, S.kode, S.crEndrer.ordreId, { linjer: S.kurv, kommentar: $('kommentar').value }); }
+    catch (err) { svar = { ok: false, feil: err.message }; }
+    knapp.disabled = false; tegnKurv();
+    if (!svar.ok) { feil.textContent = 'Kunne ikke lagre: ' + (svar.feil || 'noe gikk galt.'); return; }
+    const navn = S.crEndrer.navn;
+    avsluttCrEndring();
+    toast('Bestillingen til ' + navn + ' er endret.' + (svar.differanse > 0 ? ' Skylder ' + kr(svar.differanse) + ' i mellomlegg.' : svar.differanse < 0 ? ' Skal ha tilbake ' + kr(-svar.differanse) + '.' : ''), 6000);
+    await lastCr();
+  }
+
+  function avsluttCrEndring() {
+    S.crEndrer = null; S.kurv = [];
+    $('navn').readOnly = false; $('mobil').readOnly = false; $('hent-min').hidden = false; $('cr-endrer').hidden = true;
+    $('navn').value = ''; $('mobil').value = ''; $('kommentar').value = ''; $('skjema-feil').textContent = '';
+    visKun('cr');
+  }
+  $('cr-endrer-avbryt').addEventListener('click', avsluttCrEndring);
+
   /* ================= KLESANSVARLIG ================= */
   async function lastCr() {
     if ($('cr').hidden) visKun('laster');
@@ -1162,7 +1249,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
 
     const total = b.reduce((a, x) => a + x.sum, 0);
     const betalt = b.filter(x => x.betalt);
-    const betaltSum = betalt.reduce((a, x) => a + x.sum, 0);
+    const betaltSum = b.reduce((a, x) => a + betaltBelop(x), 0);
     const plagg = b.reduce((a, x) => a + x.linjer.reduce((s, l) => s + l.antall, 0), 0);
     const flis = (etikett, verdi, under) => el('div', { class: 'flis' }, el('div', { class: 'etikett', text: etikett }), el('div', { class: 'verdi', text: verdi }), el('div', { class: 'under', text: under }));
     const f = $('cr-fliser'); f.textContent = '';
@@ -1215,9 +1302,12 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     if (!vis.length) liste.append(el('p', { class: 'hint' }, b.length ? 'Ingen i denne listen.' : 'Ingen har bestilt ennå. Del deltakerlenken i gruppechatten.'));
     vis.forEach(x => {
       const antall = x.linjer.reduce((s, l) => s + l.antall, 0);
+      const diff = x.betalt ? x.sum - betaltBelop(x) : 0;
       const knapper = el('div', { class: 'knapperad' });
+      if (diff) knapper.append(el('button', { type: 'button', class: 'knapp hoved', onclick: e => markerBetalt(x, true, e.currentTarget) }, diff > 0 ? 'Merk mellomlegg betalt' : 'Merk som tilbakebetalt'));
       knapper.append(
         el('button', { type: 'button', class: 'knapp' + (x.betalt ? '' : ' hoved'), onclick: e => markerBetalt(x, !x.betalt, e.currentTarget) }, x.betalt ? 'Angre betalt' : 'Merk som betalt'),
+        S.cr.anonymisert ? null : el('button', { type: 'button', class: 'knapp', onclick: () => crEndre(x) }, 'Endre'),
         el('button', { type: 'button', class: 'knapp fare', onclick: () => slett(x) }, 'Slett')
       );
       liste.append(el('article', { class: 'person' + (x.betalt ? ' betalt' : '') },
@@ -1229,6 +1319,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
           el('summary', null, antall + ' plagg'),
           el('ul', null, x.linjer.map(l => el('li', null, l.produkt + ', ' + l.variant + ', ' + l.storrelse + (l.egennavn ? ', «' + l.egennavn + '»' : '') + (l.antall > 1 ? ' × ' + l.antall : ''))))
         ),
+        diff ? el('p', { class: 'mellomlegg', text: diff > 0 ? 'Betalt ' + kr(betaltBelop(x)) + ', skylder ' + kr(diff) + ' i mellomlegg.' : 'Betalt ' + kr(betaltBelop(x)) + ', skal ha tilbake ' + kr(-diff) + '.' }) : null,
+        x.endret ? el('p', { class: 'endret', text: 'Endret av klesansvarlig ' + datoTekst(x.endret) + '.' }) : null,
         x.kommentar ? el('p', { class: 'kommentar', text: '«' + x.kommentar + '»' }) : null,
         knapper
       ));
@@ -1238,7 +1330,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
 
   async function markerBetalt(x, verdi, knapp) {
     knapp.disabled = true;
-    try { await api.betalt(S.gruppeId, S.kode, x.ordreId, verdi); x.betalt = verdi; toast(verdi ? x.navn + ' er merket som betalt.' : x.navn + ' er merket som ikke betalt.'); tegnCr(); }
+    try { await api.betalt(S.gruppeId, S.kode, x.ordreId, verdi); x.betalt = verdi; x.betaltBelop = verdi ? x.sum : 0; toast(verdi ? x.navn + ' er merket som betalt.' : x.navn + ' er merket som ikke betalt.'); tegnCr(); }
     catch (e) { knapp.disabled = false; toast('Kunne ikke lagre: ' + e.message); }
   }
 
@@ -1274,7 +1366,12 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   $('cr-oppdater').addEventListener('click', async e => { const k = e.currentTarget; k.disabled = true; await lastCr(); k.disabled = false; toast('Oppdatert.'); });
   $('kopier-betaling').addEventListener('click', () => {
     const tekst = S.cr.bestillinger.slice().sort((a, c) => a.navn.localeCompare(c.navn, 'nb'))
-      .map(x => x.navn + ' – ' + kr(x.sum) + ' – ' + (x.betalt ? 'betalt' : 'ikke betalt')).join('\n');
+      .map(x => {
+        const diff = x.betalt ? x.sum - betaltBelop(x) : 0;
+        return x.navn + ' – ' + kr(x.sum) + ' – ' + (!x.betalt ? 'ikke betalt'
+          : diff > 0 ? 'betalt ' + kr(betaltBelop(x)) + ', skylder ' + kr(diff)
+          : diff < 0 ? 'betalt ' + kr(betaltBelop(x)) + ', skal ha tilbake ' + kr(-diff) : 'betalt');
+      }).join('\n');
     kopier(tekst).then(ok => ok && toast('Betalingslisten er kopiert.'));
   });
 
