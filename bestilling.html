@@ -129,6 +129,9 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 }
 @media (prefers-reduced-motion: reduce) { .flyt { display: none; } }
 .valgt-tekst { font-size: 15px; font-weight: 700; margin: 0; }
+.trykk-info { display: block; font-size: 13px; font-weight: 500; color: var(--dempet); margin-top: 2px; }
+.trykk-info.nok { color: var(--tekst); }
+.trykk-liste { margin: 6px 0 0; padding-left: 18px; }
 .kjonn-merke {
   justify-self: center; margin-top: -8px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; border: 1px solid #111111; border-radius: 999px; padding: 2px 10px;
@@ -397,6 +400,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   </div>
   <div class="fliser" id="cr-fliser"></div>
   <div class="varsel" id="cr-varsel" hidden></div>
+  <div class="varsel" id="cr-trykk" hidden></div>
   <div>
     <div class="faner" role="tablist">
       <button type="button" class="fane" role="tab" id="fane-betaling" aria-selected="true" aria-controls="panel-betaling">Betaling</button>
@@ -762,6 +766,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     if (!svar.ok) { settTopp('Fant ikke gruppen', ''); visFeil(svar.feil); return; }
     if (S.passord) lager.skriv(PW_NOKKEL(), S.passord);
     S.gruppe = svar.gruppe; S.produkter = svar.produkter; S.bilder = S.bilder || {};
+    S.trykk = svar.trykk || []; S.minTrykk = Number(svar.minimumPerTrykk) || 0;
     const g = S.gruppe;
     settTopp(g.navn, g.frist ? 'Frist ' + datoTekst(g.frist) : '');
     if (!g.apen) { visFeil(g.fristUte ? 'Fristen for å bestille er ute. Ta kontakt med klesansvarlig.' : 'Bestillingen er stengt. Ta kontakt med klesansvarlig.'); return; }
@@ -910,6 +915,11 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     boks.append(flater);
   }
 
+  // Trykket en variant hører til: plagg + logo + backprint (fargen teller ikke).
+  function trykkFor(v) {
+    return (S.trykk || []).find(t => t.produkt === v.produkt && (t.logo || '') === (v.logo || '') && (t.backprint || '') === (v.backprint || '')) || null;
+  }
+
   function oppdaterVare(pl) {
     const v = pl.valgt;
     if (pl.varianter.some(x => x.bilde && S.bilder[x.bilde] === undefined)) hentBilder();
@@ -920,6 +930,11 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     const vis = pl.dims.some(d => d.verdier.length > 1);
     pl.dom.valgtTekst.textContent = v && vis ? 'Valgt: ' + v.variant : '';
     if (v && v.lenke) pl.dom.valgtTekst.append(' ', el('a', { href: v.lenke, target: '_blank', rel: 'noopener' }, 'Se produktet ↗'));
+    // Minimum per trykk (plagg + logo + backprint, alle farger): hvor langt gruppen har kommet.
+    const t = v && S.minTrykk > 0 ? trykkFor(v) : null;
+    if (t) pl.dom.valgtTekst.append(el('span', { class: 'trykk-info' + (t.antall >= S.minTrykk ? ' nok' : '') },
+      t.antall >= S.minTrykk ? 'Dette trykket: ' + t.antall + ' bestilt i gruppen'
+        : 'Dette trykket: ' + t.antall + ' av minst ' + S.minTrykk + ' bestilt i gruppen (alle farger teller)'));
     const storrelser = v ? v.storrelser : pl.varianter[0].storrelser;
     if (pl.str && !storrelser.includes(pl.str)) pl.str = '';
     const sc = pl.dom.strChips; sc.textContent = '';
@@ -1094,6 +1109,15 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     const uten = d.produkter.filter(p => !(p.pris > 0)).length;
     $('cr-varsel').hidden = !uten;
     $('cr-varsel').textContent = uten ? uten + ' varianter mangler pris i arket. Beløpene stemmer ikke før prisene er lagt inn.' : '';
+    // Minimum per trykk: trykk med 1 til minimum-1 bestilt. Bestillingen kan ikke stenges før de er fylt opp (eller fjernet).
+    const min = Number(d.minimumPerTrykk) || 0;
+    const under = min > 0 ? (d.trykk || []).filter(t => t.antall > 0 && t.antall < min) : [];
+    const ct = $('cr-trykk'); ct.textContent = ''; ct.hidden = !under.length;
+    if (under.length) ct.append(
+      el('b', { text: under.length === 1 ? 'Ett trykk er under minimum.' : under.length + ' trykk er under minimum.' }),
+      ' Hvert trykk må bestilles minst ' + min + ' ganger til sammen (alle farger teller). Bestillingen kan ikke stenges før disse er fylt opp, eller de som har bestilt dem bytter trykk.',
+      el('ul', { class: 'trykk-liste' }, under.map(t => el('li', null, t.navn + ': ' + t.antall + ' bestilt, mangler ' + (min - t.antall))))
+    );
     tegnPersoner(); tegnLeverandor(); tegnNavn();
   }
 
@@ -1153,7 +1177,10 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   $('cr-apen').addEventListener('click', async e => {
     const ny = !S.cr.apenFlagg; const k = e.currentTarget; k.disabled = true;
     try { await api.apen(S.gruppeId, S.kode, ny); await lastCr(); toast(ny ? 'Bestillingen er åpnet.' : 'Bestillingen er stengt.'); }
-    catch (err) { toast('Kunne ikke endre: ' + err.message); }
+    catch (err) {
+      if (/under minimum/i.test(err.message)) dialog({ tittel: 'Kan ikke stenge ennå', tekst: err.message, knapper: [{ tekst: 'OK', hoved: true }] });
+      else toast('Kunne ikke endre: ' + err.message);
+    }
     k.disabled = false;
   });
   $('kopier-lenke').addEventListener('click', () => {
