@@ -203,6 +203,8 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .flis .verdi { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .flis .under { font-size: 13px; color: var(--dempet); }
 .varsel { background: var(--varsel-bg); color: var(--varsel-fg); border-radius: 6px; padding: 10px 12px; font-size: 14px; }
+.varsel.navnsjekk { margin-top: 10px; }
+.varsel ul.navn-flagg { margin: 6px 0 0; padding-left: 18px; }
 .faner { display: flex; gap: 2px; border-bottom: 1px solid var(--linje); overflow-x: auto; }
 .fane { border: 0; background: transparent; padding: 10px 12px; cursor: pointer; font-weight: 600; color: var(--dempet); border-bottom: 2px solid transparent; white-space: nowrap; }
 .fane[aria-selected="true"] { color: var(--tekst); border-bottom-color: var(--tekst); }
@@ -354,6 +356,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   <section aria-labelledby="t-kurv" id="kurv-seksjon">
     <h2 id="t-kurv">3. Din bestilling</h2>
     <div class="kurv"><ul id="kurv"></ul></div>
+    <div class="varsel navnsjekk" id="kurv-navnsjekk" hidden></div>
     <div class="send-del">
       <div class="felt">
         <label for="kommentar">Kommentar (valgfritt)</label>
@@ -408,6 +411,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   <div class="fliser" id="cr-fliser"></div>
   <div class="varsel" id="cr-varsel" hidden></div>
   <div class="varsel" id="cr-trykk" hidden></div>
+  <div class="varsel" id="cr-navnsjekk" hidden></div>
   <div>
     <div class="faner" role="tablist">
       <button type="button" class="fane" role="tab" id="fane-betaling" aria-selected="true" aria-controls="panel-betaling">Betaling</button>
@@ -430,7 +434,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     </section>
     <section id="panel-navn" role="tabpanel" aria-labelledby="fane-navn" hidden>
       <div class="verktoy">
-        <span class="hint" style="margin:0">Alle egennavn som skal trykkes.</span>
+        <span class="hint" style="margin:0">Alle egennavn som skal trykkes. Bare navn som er likt etternavnet til den som bestilte, kommer på navnelisten.</span>
         <button type="button" class="knapp" id="kopier-navn">Kopier listen</button>
       </div>
       <div class="tabell-boks"><table id="navn-tabell"></table></div>
@@ -1022,6 +1026,20 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     $('send-knapp').textContent = n ? sendTekst + ' (' + n + ' plagg)' : sendTekst;
     S.plagg.forEach(pl => oppdaterLagtTil(pl, false));
     oppdaterKurvlinje();
+    navnsjekkKurv();
+  }
+
+  // Navnelisten: si fra i kurven når et egennavn nesten er etternavnet (skrivefeil), eller når
+  // ingen av egennavnene er etternavnet (da kommer personen ikke på navnelisten).
+  function navnsjekkKurv() {
+    const boks = $('kurv-navnsjekk');
+    const navn = $('navn').value.trim();
+    const s = navnelisteSjekk_(navn, S.kurv);
+    let tekst = '';
+    if (s.skrivefeil.length) tekst = 'Sjekk stavingen: ' + s.skrivefeil.map(x => '«' + x.egennavn + '» ligner etternavnet ditt (' + x.etternavn + '), men er ikke skrevet likt').join('; ') + '. Bare et egennavn som er skrevet helt likt etternavnet ditt kommer på navnelisten.';
+    else if (navn.length >= 2 && s.status === 'uten-etternavn') tekst = 'Skriv fullt navn med etternavn øverst. Navnelisten bruker egennavnet som er likt etternavnet ditt.';
+    else if (navn.length >= 2 && s.status === 'utenfor') tekst = 'Ingen av egennavnene er likt etternavnet ditt, så du kommer ikke på navnelisten. Det er greit hvis det er meningen.';
+    boks.textContent = tekst; boks.hidden = !tekst;
   }
 
   function oppdaterKurvlinje() {
@@ -1033,6 +1051,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
 
   $('kl-knapp').addEventListener('click', () => $('kurv-seksjon').scrollIntoView({ behavior: 'smooth', block: 'start' }));
   ['navn', 'mobil', 'kommentar'].forEach(id => $(id).addEventListener('input', lagreUtkast));
+  $('navn').addEventListener('input', navnsjekkKurv);
   $('send-knapp').addEventListener('click', () => sendInn(S.erstatt));
 
   async function sendInn(erstatt) {
@@ -1165,7 +1184,22 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       ' Hvert trykk må bestilles minst ' + min + ' ganger til sammen (alle farger teller). Bestillingen kan ikke stenges før disse er fylt opp, eller de som har bestilt dem bytter trykk.',
       el('ul', { class: 'trykk-liste' }, under.map(t => el('li', null, t.navn + ': ' + t.antall + ' bestilt, mangler ' + (min - t.antall))))
     );
+    // Navnelisten: egennavn som nesten er etternavnet, og personer uten etternavn.
+    S.navnSjekk = new Map(d.bestillinger.map(x => [x.ordreId, navnelisteSjekk_(x.navn, x.linjer)]));
+    const flagg = d.bestillinger.filter(x => { const s = S.navnSjekk.get(x.ordreId); return s.skrivefeil.length || s.status === 'uten-etternavn'; });
+    const cn = $('cr-navnsjekk'); cn.textContent = ''; cn.hidden = !flagg.length;
+    if (flagg.length) cn.append(
+      el('b', { text: flagg.length === 1 ? 'Ett navn bør sjekkes før navnelisten lages.' : flagg.length + ' navn bør sjekkes før navnelisten lages.' }),
+      ' Bare et egennavn som er skrevet likt etternavnet kommer på navnelisten.',
+      el('ul', { class: 'navn-flagg' }, flagg.map(x => el('li', null, navnFlaggTekst(x.navn, S.navnSjekk.get(x.ordreId)))))
+    );
     tegnPersoner(); tegnLeverandor(); tegnNavn();
+  }
+
+  function navnFlaggTekst(navn, s) {
+    const ikke = s.status === 'ok' ? '' : ', og står derfor ikke på navnelisten nå';
+    if (s.skrivefeil.length) return navn + ': ' + s.skrivefeil.map(f => '«' + f.egennavn + '» ligner etternavnet ' + f.etternavn).join(', ') + ikke + '.';
+    return navn + ': oppga ikke etternavn' + ikke + '.';
   }
 
   function tegnPersoner() {
@@ -1292,9 +1326,75 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     kopier(linjer.join('\n')).then(ok => ok && toast('Tabellene er kopiert. Lim dem inn i Excel.'));
   });
 
+/* navnelisteSjekk_ START (lik tekst i Code.gs, Index.html og skjema/bestillingsskjema.js; test.mjs sjekker) */
+/**
+ * Navnelisten: bare et egennavn som er skrevet likt etternavnet (eller ett av etternavnene)
+ * kommer med. Tullenavn og ekstra plagg med et annet navn trykkes, men kommer ikke på listen.
+ * fulltNavn: navnet personen oppga («Kari Andresen Kristensen»); linjer: [{egennavn, antall}].
+ * Etternavn er alle ord etter det første, hver for seg og sammenhengende («ANDRESEN»,
+ * «KRISTENSEN», «ANDRESEN KRISTENSEN»); store/små bokstaver, mellomrom, bindestrek og aksenter
+ * (é, ü) teller ikke, Æ Ø Å gjør. Et egennavn som nesten er et etternavn (én bokstav feil,
+ * to for etternavn på 8+ bokstaver) flagges som mulig skrivefeil.
+ * Gir { navn, status, skrivefeil: [{egennavn, etternavn}], utenfor: [egennavn] }, der status er
+ * 'ok' (navn går på listen), 'skrivefeil', 'uten-etternavn', 'utenfor' eller 'ingen'.
+ */
+function navnelisteSjekk_(fulltNavn, linjer) {
+  function ren(s) {
+    return String(s || '').normalize('NFD').replace(/[̀-̉̋-ͯ]/g, '').normalize('NFC')
+      .toUpperCase().replace(/[^\p{L}\s-]+/gu, '').trim();
+  }
+  function kompakt(s) { return ren(s).replace(/[\s-]+/g, ''); }
+  function avstand(a, b) {
+    const d = [];
+    for (let i = 0; i <= a.length; i++) { d.push([i]); for (let j = 1; j <= b.length; j++) d[i].push(i ? 0 : j); }
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      const k = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + k);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  const ord = ren(fulltNavn).split(/[\s-]+/).filter(Boolean);
+  const etternavn = [];
+  for (let i = 1; i < ord.length; i++) for (let j = i; j < ord.length; j++) {
+    const k = ord.slice(i, j + 1).join('');
+    if (!etternavn.some(function (t) { return t.k === k; })) etternavn.push({ k: k, vis: ord.slice(i, j + 1).join(' ') });
+  }
+  const antall = {}, forst = {}, rekke = [];
+  (linjer || []).forEach(function (l) {
+    const e = String((l && l.egennavn) || '').trim(), k = kompakt(e);
+    if (!k) return;
+    if (!antall.hasOwnProperty(k)) { antall[k] = 0; forst[k] = e; rekke.push(k); }
+    antall[k] += Math.max(1, Math.floor(Number(l.antall) || 1));
+  });
+  const svar = { navn: '', status: 'ingen', skrivefeil: [], utenfor: [] };
+  if (!rekke.length) return svar;
+  let best = '';
+  rekke.forEach(function (k) {
+    if (etternavn.some(function (t) { return t.k === k; })) { if (!best || antall[k] > antall[best]) best = k; return; }
+    const naer = etternavn.filter(function (t) {
+      return t.k.length >= 3 && k.length >= 3 && avstand(k, t.k) <= (t.k.length >= 8 ? 2 : 1);
+    })[0];
+    if (naer) svar.skrivefeil.push({ egennavn: forst[k], etternavn: naer.vis });
+    else svar.utenfor.push(forst[k]);
+  });
+  svar.navn = best ? forst[best] : '';
+  svar.status = best ? 'ok' : svar.skrivefeil.length ? 'skrivefeil' : !etternavn.length ? 'uten-etternavn' : 'utenfor';
+  return svar;
+}
+/* navnelisteSjekk_ SLUTT */
+
   function navneliste() {
     const rader = [];
-    S.cr.bestillinger.forEach(x => x.linjer.forEach(l => { if (l.egennavn) rader.push({ produkt: l.produkt, variant: l.variant, str: l.storrelse, egennavn: l.egennavn, antall: l.antall, navn: x.navn }); }));
+    const nokkel = n => String(n || '').toUpperCase().replace(/[s-]+/g, '');
+    S.cr.bestillinger.forEach(x => {
+      const s = (S.navnSjekk && S.navnSjekk.get(x.ordreId)) || navnelisteSjekk_(x.navn, x.linjer);
+      x.linjer.forEach(l => {
+        if (!l.egennavn) return;
+        const liste = s.navn && nokkel(l.egennavn) === nokkel(s.navn) ? 'Ja' : s.skrivefeil.some(f => f.egennavn === l.egennavn) ? 'Sjekk stavingen' : 'Nei';
+        rader.push({ produkt: l.produkt, variant: l.variant, str: l.storrelse, egennavn: l.egennavn, antall: l.antall, navn: x.navn, liste });
+      });
+    });
     const rekke = new Map(S.cr.produkter.map((p, i) => [p.key, i]));
     return rader.sort((a, b) => ((rekke.get(a.produkt + ' | ' + a.variant) ?? 999) - (rekke.get(b.produkt + ' | ' + b.variant) ?? 999)) || a.str.localeCompare(b.str) || a.egennavn.localeCompare(b.egennavn, 'nb'));
   }
@@ -1303,11 +1403,12 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     const t = $('navn-tabell'); t.textContent = '';
     const rader = navneliste();
     t.append(
-      el('thead', null, el('tr', null, ['Plagg', 'Variant', 'Str.', 'Egennavn', 'Antall', 'Bestilt av'].map((h, i) => el('th', { class: i === 4 ? 'n' : null, text: h })))),
+      el('thead', null, el('tr', null, ['Plagg', 'Variant', 'Str.', 'Egennavn', 'Antall', 'Bestilt av', 'Navnelisten'].map((h, i) => el('th', { class: i === 4 ? 'n' : null, text: h })))),
       el('tbody', null, rader.length ? rader.map(r => el('tr', null,
         el('td', { text: r.produkt }), el('td', { text: r.variant }), el('td', { text: r.str }),
-        el('td', null, el('b', { text: r.egennavn })), el('td', { class: 'n', text: String(r.antall) }), el('td', { text: r.navn })
-      )) : el('tr', null, el('td', { colspan: '6', class: 'null', text: 'Ingen egennavn ennå.' })))
+        el('td', null, el('b', { text: r.egennavn })), el('td', { class: 'n', text: String(r.antall) }), el('td', { text: r.navn }),
+        el('td', { class: r.liste === 'Ja' ? null : 'null', text: r.liste === 'Sjekk stavingen' ? '⚠ Sjekk stavingen' : r.liste })
+      )) : el('tr', null, el('td', { colspan: '7', class: 'null', text: 'Ingen egennavn ennå.' })))
     );
   }
 
@@ -1318,7 +1419,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     const har = felt.value.split('\n').map(x => x.trim()).filter(Boolean);
     const kjent = new Set(har.map(x => x.toLowerCase()));
     const perPerson = new Map();
-    S.cr.bestillinger.forEach(b => { const l = b.linjer.find(x => x.egennavn); if (l && !perPerson.has(b.ordreId)) perPerson.set(b.ordreId, l.egennavn); });
+    S.cr.bestillinger.forEach(b => { const n = navnelisteSjekk_(b.navn, b.linjer).navn; if (n && !perPerson.has(b.ordreId)) perPerson.set(b.ordreId, n); });
     const nye = [...new Set(perPerson.values())].filter(n => !kjent.has(n.toLowerCase())).sort((a, c) => a.localeCompare(c, 'nb'));
     if (!nye.length) { toast(har.length ? 'Alle navnene står allerede i listen.' : 'Ingen har bestilt med navn ennå.'); return; }
     felt.value = har.concat(nye).join('\n');
@@ -1338,8 +1439,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   });
 
   $('kopier-navn').addEventListener('click', () => {
-    const tekst = [['Plagg', 'Variant', 'Str.', 'Egennavn', 'Antall', 'Bestilt av'].join('\t')]
-      .concat(navneliste().map(r => [r.produkt, r.variant, r.str, r.egennavn, r.antall, r.navn].join('\t'))).join('\n');
+    const tekst = [['Plagg', 'Variant', 'Str.', 'Egennavn', 'Antall', 'Bestilt av', 'Navnelisten'].join('\t')]
+      .concat(navneliste().map(r => [r.produkt, r.variant, r.str, r.egennavn, r.antall, r.navn, r.liste].join('\t'))).join('\n');
     kopier(tekst).then(ok => ok && toast('Navnelisten er kopiert.'));
   });
 
