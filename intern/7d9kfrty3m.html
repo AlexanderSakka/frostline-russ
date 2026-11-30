@@ -201,8 +201,9 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     <h2>Bestillinger</h2>
     <p id="g-best-tekst"></p>
     <div id="g-trykk"></div>
+    <div id="g-navnsjekk"></div>
     <div class="rad"><button class="knapp hoved" id="g-skjema-last">Last ned bestillingsskjema</button></div>
-    <p class="hint">Excel-fil i Macan-formatet: totaloversikt, navneblokker for plagg med egennavn og navnelisten i klesansvarligs rekkefølge. Lages av de aktive bestillingene akkurat nå. Hele oversikten og betaling ligger på klesansvarlig-siden.</p>
+    <p class="hint">Excel-fil i Macan-formatet: totaloversikt, navneblokker for plagg med egennavn og navnelisten i klesansvarligs rekkefølge (bare egennavn som er likt etternavnet). Lages av de aktive bestillingene akkurat nå. Hele oversikten og betaling ligger på klesansvarlig-siden.</p>
     <p class="status" id="g-skjema-status"></p>
   </div>
 
@@ -247,6 +248,64 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     if (f === 'svart' || f === 'black') return 'Black';
     return f ? String(farge).trim() : 'White';
   }
+/* navnelisteSjekk_ START (lik tekst i Code.gs, Index.html og skjema/bestillingsskjema.js; test.mjs sjekker) */
+/**
+ * Navnelisten: bare et egennavn som er skrevet likt etternavnet (eller ett av etternavnene)
+ * kommer med. Tullenavn og ekstra plagg med et annet navn trykkes, men kommer ikke på listen.
+ * fulltNavn: navnet personen oppga («Kari Andresen Kristensen»); linjer: [{egennavn, antall}].
+ * Etternavn er alle ord etter det første, hver for seg og sammenhengende («ANDRESEN»,
+ * «KRISTENSEN», «ANDRESEN KRISTENSEN»); store/små bokstaver, mellomrom, bindestrek og aksenter
+ * (é, ü) teller ikke, Æ Ø Å gjør. Et egennavn som nesten er et etternavn (én bokstav feil,
+ * to for etternavn på 8+ bokstaver) flagges som mulig skrivefeil.
+ * Gir { navn, status, skrivefeil: [{egennavn, etternavn}], utenfor: [egennavn] }, der status er
+ * 'ok' (navn går på listen), 'skrivefeil', 'uten-etternavn', 'utenfor' eller 'ingen'.
+ */
+function navnelisteSjekk_(fulltNavn, linjer) {
+  function ren(s) {
+    return String(s || '').normalize('NFD').replace(/[̀-̉̋-ͯ]/g, '').normalize('NFC')
+      .toUpperCase().replace(/[^\p{L}\s-]+/gu, '').trim();
+  }
+  function kompakt(s) { return ren(s).replace(/[\s-]+/g, ''); }
+  function avstand(a, b) {
+    const d = [];
+    for (let i = 0; i <= a.length; i++) { d.push([i]); for (let j = 1; j <= b.length; j++) d[i].push(i ? 0 : j); }
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      const k = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + k);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  const ord = ren(fulltNavn).split(/[\s-]+/).filter(Boolean);
+  const etternavn = [];
+  for (let i = 1; i < ord.length; i++) for (let j = i; j < ord.length; j++) {
+    const k = ord.slice(i, j + 1).join('');
+    if (!etternavn.some(function (t) { return t.k === k; })) etternavn.push({ k: k, vis: ord.slice(i, j + 1).join(' ') });
+  }
+  const antall = {}, forst = {}, rekke = [];
+  (linjer || []).forEach(function (l) {
+    const e = String((l && l.egennavn) || '').trim(), k = kompakt(e);
+    if (!k) return;
+    if (!antall.hasOwnProperty(k)) { antall[k] = 0; forst[k] = e; rekke.push(k); }
+    antall[k] += Math.max(1, Math.floor(Number(l.antall) || 1));
+  });
+  const svar = { navn: '', status: 'ingen', skrivefeil: [], utenfor: [] };
+  if (!rekke.length) return svar;
+  let best = '';
+  rekke.forEach(function (k) {
+    if (etternavn.some(function (t) { return t.k === k; })) { if (!best || antall[k] > antall[best]) best = k; return; }
+    const naer = etternavn.filter(function (t) {
+      return t.k.length >= 3 && k.length >= 3 && avstand(k, t.k) <= (t.k.length >= 8 ? 2 : 1);
+    })[0];
+    if (naer) svar.skrivefeil.push({ egennavn: forst[k], etternavn: naer.vis });
+    else svar.utenfor.push(forst[k]);
+  });
+  svar.navn = best ? forst[best] : '';
+  svar.status = best ? 'ok' : svar.skrivefeil.length ? 'skrivefeil' : !etternavn.length ? 'uten-etternavn' : 'utenfor';
+  return svar;
+}
+/* navnelisteSjekk_ SLUTT */
+
   function kolBokstav(c) {
     let s = '';
     for (; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + ((c - 1) % 26)) + s;
@@ -397,11 +456,14 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     for (let i = 10; i < totalRad; i++) totalSum += Number((formler[i + ',12'] || {}).v || 0);
     formel(totalRad, 12, '=SUM(L10:L' + (totalRad - 1) + ')', totalSum);
 
-    // 2 - NAVNELISTE: klesansvarligs rekkefølge, så resten (ett navn per person) alfabetisk
+    // 2 - NAVNELISTE: klesansvarligs rekkefølge, så resten (ett navn per person) alfabetisk.
+    // Per person bare egennavnet som er likt etternavnet (navnelisteSjekk_).
     sett(totalRad + 1, 2, '2 - NAVNELISTE'); sammenslatt.push('B' + (totalRad + 1) + ':C' + (totalRad + 1));
     sett(totalRad + 2, 2, 'Navneliste i ønsket rekkeføge'); sammenslatt.push('B' + (totalRad + 2) + ':C' + (totalRad + 2));
+    const perOrdre = {};
+    linjer.forEach(l => { (perOrdre[l.ordre] = perOrdre[l.ordre] || { person: l.person, linjer: [] }).linjer.push(l); });
     const perPerson = {};
-    linjer.forEach(l => { if (l.egennavn && !perPerson[l.ordre]) perPerson[l.ordre] = l.egennavn; });
+    Object.keys(perOrdre).forEach(k => { const n = navnelisteSjekk_(perOrdre[k].person, perOrdre[k].linjer).navn; if (n) perPerson[k] = n; });
     const onsket = String(cr.navnerekkefolge || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     const brukt = {};
     onsket.forEach(n => { brukt[n.toLowerCase()] = true; });
@@ -437,7 +499,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
   /** Filnavn som Google-arket gir ved nedlasting: «Bestillingsskjema, <gruppe>.xlsx». */
   const filnavn = gruppenavn => ('Bestillingsskjema, ' + gruppenavn).slice(0, 99).replace(/[\\/:*?"<>|]/g, '-') + '.xlsx';
 
-  rot.FrostlineSkjema = { lagRutenett, tilExcel, filnavn };
+  rot.FrostlineSkjema = { lagRutenett, tilExcel, filnavn, navnelisteSjekk: navnelisteSjekk_ };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
@@ -668,6 +730,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
   async function visTrykk(g) {
     const rot = $('g-trykk'); rot.textContent = '';
     const cr = sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode }));
+    visNavnsjekk(cr);
     const min = Number(cr.minimumPerTrykk) || 0;
     if (!min) { rot.append(el('p', { class: 'hint', text: 'Ingen minimum per trykk for denne gruppen.' })); return; }
     const trykk = cr.trykk || [];
@@ -680,6 +743,29 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
       el('tbody', {}, trykk.map(t => el('tr', {},
         el('td', { text: t.navn }), el('td', { text: t.antall }),
         el('td', { class: t.antall > 0 && t.antall < min ? 'status feil' : 'hint', text: t.antall === 0 ? 'ingen' : t.antall < min ? 'mangler ' + (min - t.antall) : 'ok' })
+      ))))));
+  }
+  // Navnelisten: bare egennavn likt etternavnet kommer med (FrostlineSkjema.navnelisteSjekk).
+  // Viser hvem som får hvilket navn, og flagger mulige skrivefeil og personer uten etternavn.
+  function visNavnsjekk(cr) {
+    const rot = $('g-navnsjekk'); rot.textContent = '';
+    const sjekkNavn = window.FrostlineSkjema.navnelisteSjekk;
+    const rader = (cr.bestillinger || []).map(b => ({ b, s: sjekkNavn(b.navn, b.linjer) })).filter(x => x.s.status !== 'ingen');
+    if (!rader.length) return;
+    const flagg = rader.filter(x => x.s.skrivefeil.length || x.s.status === 'uten-etternavn');
+    const paa = rader.filter(x => x.s.navn).length;
+    rot.append(el('p', { class: flagg.length ? 'status feil' : 'hint',
+      text: paa + ' av ' + rader.length + ' med egennavn står på navnelisten (bare egennavn likt etternavnet).' + (flagg.length ? ' ' + flagg.length + ' bør sjekkes.' : '') }));
+    const vis = rader.filter(x => x.s.status !== 'ok' || x.s.skrivefeil.length || x.s.utenfor.length);
+    if (!vis.length) return;
+    const merknad = s => s.skrivefeil.length ? 'Sjekk stavingen: ' + s.skrivefeil.map(f => f.egennavn + ' / ' + f.etternavn).join(', ')
+      : s.status === 'uten-etternavn' ? 'Oppga ikke etternavn' : s.status === 'utenfor' ? 'Ikke på navnelisten' : 'Ekstra navn, ikke på listen';
+    rot.append(el('div', { class: 'tabell' }, el('table', {},
+      el('thead', {}, el('tr', {}, el('th', { text: 'Bestilt av' }), el('th', { text: 'På navnelisten' }), el('th', { text: 'Andre egennavn' }), el('th', { text: '' }))),
+      el('tbody', {}, vis.map(x => el('tr', {},
+        el('td', { text: x.b.navn }), el('td', { text: x.s.navn || '–' }),
+        el('td', { text: x.s.utenfor.concat(x.s.skrivefeil.map(f => f.egennavn)).join(', ') || '–' }),
+        el('td', { class: x.s.skrivefeil.length || x.s.status === 'uten-etternavn' ? 'status feil' : 'hint', text: merknad(x.s) })
       ))))));
   }
   $('til-oversikt').addEventListener('click', visOversikt);
