@@ -51,6 +51,7 @@
   <button id="tegn" disabled>Tegn ny boks</button>
   <button id="lagre" class="hoved" disabled>Lagre bilder</button>
 </header>
+<p id="canvaInfo" hidden style="padding:8px 16px;margin:0;border-bottom:1px solid var(--line)"></p>
 <p id="hjelp">I Canva: Del → Last ned → PDF. Velg gruppen og PDF-en. Hver boks blir ett bilde. Klikk en boks for å endre plagg, farge og design. Shift-klikk flere for å slå dem sammen. «Tegn ny boks» for et plagg som mangler.</p>
 <main>
   <section id="arkfelt"><div id="arkinnhold"><canvas id="ark"></canvas></div></section>
@@ -457,6 +458,23 @@ function lagSbApi(k) {
       return sb.storage.from('produktbilder').upload(sti, new Blob([bytes], { type: 'image/jpeg' }), { contentType: 'image/jpeg', upsert: false })
         .then(sjekk).then(function () { return sti; });
     },
+    // Gruppens Canva-design og tittelen på forrige PDF, så siden kan vise dem og varsle om feil gruppe.
+    canvaInfo: function (gruppe) {
+      return Promise.all([
+        sb.from('grupper').select('canva_lenke').eq('id', gruppe).maybeSingle().then(sjekk),
+        sb.from('canva_importer').select('pdf_tittel, tid').eq('gruppe_id', gruppe).neq('pdf_tittel', '').order('tid', { ascending: false }).limit(1).then(sjekk)
+      ]).then(function (r) { return { lenke: (r[0] && r[0].canva_lenke) || '', forrigeTittel: (r[1][0] && r[1][0].pdf_tittel) || '' }; });
+    },
+    // PDF-en i den lukkede bøtta canva-pdf og en rad i canva_importer.
+    loggImport: function (gruppe, fil, tittel, antall, svar) {
+      var tid = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+      var sti = gruppe + '/' + tid + '-' + String(Math.random()).slice(2, 8) + '.pdf';
+      var opp = fil ? sb.storage.from('canva-pdf').upload(sti, fil, { contentType: 'application/pdf', upsert: false }).then(sjekk) : Promise.resolve();
+      return opp.then(function () {
+        return sb.from('canva_importer').insert({ gruppe_id: gruppe, pdf_tittel: tittel || '', pdf_filnavn: fil ? fil.name : '', pdf_sti: fil ? sti : '',
+          antall_bilder: antall, nye: svar.nye || 0, oppdatert: svar.fantesFra || 0 }).then(sjekk);
+      });
+    },
     leggTilProdukter: function (gruppe, bilder) {
       return sb.from('produkter').select('id, produkt, farge, logo, backprint, sortering').eq('gruppe_id', gruppe).then(sjekk).then(function (fra) {
         var finnes = {}, maks = 0;
@@ -486,6 +504,7 @@ PRODUKTER.forEach(function (p) { var o = document.createElement('option'); o.val
 FARGER.forEach(function (p) { var o = document.createElement('option'); o.value = o.textContent = p; $('fFarge').appendChild(o); });
 kall('hentGrupper').then(function (gr) {
   gr.forEach(function (g) { var o = document.createElement('option'); o.value = g.id; o.textContent = g.navn ? g.navn + ' (' + g.id + ')' : g.id; $('gruppe').appendChild(o); });
+  setTimeout(hentCanvaInfo, 0);
   var forvalgt = /[?&]gruppe=([^&]+)/.exec(location.search);
   if (forvalgt && gr.some(function (g) { return g.id === decodeURIComponent(forvalgt[1]); })) $('gruppe').value = decodeURIComponent(forvalgt[1]);
 }).catch(function (e) { status('Fant ikke gruppene: ' + e.message, true); });
@@ -497,6 +516,7 @@ if (window.pdfjsLib) {
 $('pdf').addEventListener('change', function () {
   var fil = this.files && this.files[0];
   if (!fil) return;
+  S.pdfFil = fil; S.pdfTittel = '';
   fil.arrayBuffer().then(lesPdf).catch(function (e) { status('Kunne ikke lese PDF-en: ' + e.message, true); });
 });
 
@@ -504,6 +524,8 @@ $('pdf').addEventListener('change', function () {
 function lesPdf(buf) {
   status('Leser PDF …');
   return pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise.then(function (doc) {
+    // Canva setter designets navn som PDF-tittel: brukes til å sjekke at arket hører til gruppen.
+    doc.getMetadata().then(function (m) { S.pdfTittel = String((m && m.info && m.info.Title) || '').trim(); visCanvaInfo(); }).catch(function () {});
     var sider = [];
     var kjede = Promise.resolve();
     for (var i = 1; i <= doc.numPages; i++) (function (n) {
@@ -676,7 +698,29 @@ function del(loddrett) {
 }
 $('delLodd').addEventListener('click', function () { del(true); });
 $('delVann').addEventListener('click', function () { del(false); });
-$('gruppe').addEventListener('change', function () { $('lagre').disabled = !S.bokser.length || !this.value; });
+$('gruppe').addEventListener('change', function () { $('lagre').disabled = !S.bokser.length || !this.value; hentCanvaInfo(); });
+
+// Supabase: gruppens Canva-design og forrige PDF-tittel, vist under overskriften.
+S.canva = null;
+function hentCanvaInfo() {
+  S.canva = null; visCanvaInfo();
+  var g = $('gruppe').value;
+  if (API !== 'sb' || !g) return;
+  kall('canvaInfo', g).then(function (info) { if ($('gruppe').value === g) { S.canva = info; visCanvaInfo(); } }).catch(function () {});
+}
+function visCanvaInfo() {
+  var p = $('canvaInfo');
+  if (!p) return;
+  p.textContent = '';
+  if (API !== 'sb' || !S.canva) { p.hidden = true; return; }
+  p.hidden = false;
+  if (S.canva.lenke) {
+    var a = document.createElement('a'); a.href = S.canva.lenke; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Åpne gruppens design i Canva';
+    p.appendChild(a);
+  } else p.appendChild(document.createTextNode('Gruppen har ingen Canva-lenke ennå (legg den inn på personalsiden).'));
+  if (S.canva.forrigeTittel) p.appendChild(document.createTextNode(' · Forrige PDF: «' + S.canva.forrigeTittel + '»'));
+  if (S.pdfTittel) p.appendChild(document.createTextNode(' · Denne PDF-en: «' + S.pdfTittel + '»'));
+}
 
 // Tegn ny boks: dra over arket.
 $('tegn').addEventListener('click', function () {
@@ -718,6 +762,8 @@ $('tegn').addEventListener('click', function () {
 $('lagre').addEventListener('click', function () {
   var gruppe = $('gruppe').value;
   if (!gruppe) { status('Velg gruppe først.', true); return; }
+  if (API === 'sb' && S.canva && S.canva.forrigeTittel && S.pdfTittel && S.canva.forrigeTittel.toLowerCase() !== S.pdfTittel.toLowerCase()
+      && !confirm('Denne PDF-en heter «' + S.pdfTittel + '», men forrige import til ' + $('gruppe').selectedOptions[0].textContent + ' het «' + S.canva.forrigeTittel + '». Lagre likevel i denne gruppen?')) return;
   var navn = filnavn(S.bokser), knapp = this;
   knapp.disabled = true;
   var kjede = Promise.resolve(), lagret = [];
@@ -731,6 +777,10 @@ $('lagre').addEventListener('click', function () {
   kjede.then(function () {
     var rader = S.bokser.map(function (b, i) { return { produkt: b.produkt, farge: b.farge, logo: b.logo, backprint: b.backprint, bilde: lagret[i] }; });
     return kall('leggTilProdukter', gruppe, rader);
+  }).then(function (r) {
+    if (API !== 'sb') return r;
+    status('Lagrer PDF-en på gruppen …');
+    return kall('loggImport', gruppe, S.pdfFil || null, S.pdfTittel, S.bokser.length, r).then(function () { hentCanvaInfo(); return r; });
   }).then(function (r) {
     status(API === 'sb'
       ? S.bokser.length + ' bilder lagret. ' + r.nye + ' nye plagg i gruppen' + (r.fantesFra ? ', ' + r.fantesFra + ' fikk nytt bilde' : '') + '. Gå tilbake til personalsiden for priser og størrelser.'

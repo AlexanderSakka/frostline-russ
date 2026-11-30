@@ -116,6 +116,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
       <div class="felt"><label for="ny-cr">Klesansvarlig</label><input type="text" id="ny-cr"></div>
       <div class="felt smal"><label for="ny-mobil">Mobil</label><input type="tel" id="ny-mobil"></div>
       <div class="felt smal"><label for="ny-frist">Frist</label><input type="date" id="ny-frist"></div>
+      <div class="felt" style="flex-basis:100%"><label for="ny-canva">Canva-design (lenke, kan legges inn senere)</label><input type="text" id="ny-canva" placeholder="https://www.canva.com/design/..."></div>
       <button class="knapp hoved" type="submit">Lag gruppen</button>
     </form>
     <p class="hint">Kortnavnet er gruppens interne ID (små bokstaver, tall og bindestrek). Lenkekode, passord og klesansvarlig-kode lages automatisk.</p>
@@ -156,6 +157,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
       <div class="felt smal"><label for="g-mobil">Mobil</label><input type="tel" id="g-mobil"></div>
       <div class="felt smal"><label for="g-frist">Frist</label><input type="date" id="g-frist"></div>
       <div class="felt smal"><label for="g-apen">Bestilling</label><select id="g-apen"><option value="true">Åpen</option><option value="false">Stengt</option></select></div>
+      <div class="felt" style="flex-basis:100%"><label for="g-canva-lenke">Canva-design</label><input type="text" id="g-canva-lenke" placeholder="https://www.canva.com/design/..."></div>
       <button class="knapp hoved" type="submit">Lagre</button>
     </form>
     <p class="status" id="g-status-tekst"></p>
@@ -182,6 +184,16 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     <p class="hint">Gruppens egen pris per plagg. Står ingen her, brukes standardprisen. En pris på selve plaggraden går foran begge.</p>
     <div class="tabell"><table><thead><tr><th>Plagg</th><th>Pris</th><th></th></tr></thead><tbody id="g-priser"></tbody></table></div>
     <div class="rad"><button class="knapp" id="g-ny-pris">Legg til pris</button></div>
+  </div>
+
+  <div class="kort">
+    <h2>Canva</h2>
+    <div class="rad">
+      <a class="knapp" id="g-canva-apne" target="_blank" rel="noopener">Åpne designet i Canva</a>
+      <a class="knapp hoved" id="g-canva-import" target="_blank" rel="noopener">Importer fra Canva</a>
+    </div>
+    <p class="hint" id="g-canva-hint"></p>
+    <div class="tabell"><table><thead><tr><th>Når</th><th>Av</th><th>PDF</th><th>Bilder</th><th>Nye</th><th>Oppdatert</th><th></th></tr></thead><tbody id="g-canva-logg"></tbody></table></div>
   </div>
 
   <div class="kort">
@@ -570,12 +582,13 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     try {
       const g = sjekk(await sb.from('grupper').insert({
         id, navn, kjonn: $('ny-kjonn').value, cr_navn: $('ny-cr').value.trim(),
-        cr_mobil: $('ny-mobil').value.trim(), frist: $('ny-frist').value || null
+        cr_mobil: $('ny-mobil').value.trim(), frist: $('ny-frist').value || null, canva_lenke: $('ny-canva').value.trim()
       }).select().single());
       $('ny-skjema').reset(); idRort = false; $('ny-gruppe').hidden = true; status('ny-status', '');
       await visGruppe(g.id);
     } catch (err) {
-      status('ny-status', /duplicate|unique/i.test(err.message) ? 'Kortnavnet «' + id + '» er brukt. Velg et annet.' : err.message, 'feil');
+      status('ny-status', /grupper_canva_design/i.test(err.message) ? 'Det Canva-designet hører allerede til en annen gruppe.'
+        : /duplicate|unique/i.test(err.message) ? 'Kortnavnet «' + id + '» er brukt. Velg et annet.' : err.message, 'feil');
     }
   });
 
@@ -630,7 +643,12 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     // Canva-verktøyet ligger ved siden av denne siden (lag-admin.mjs bygger begge).
     $('g-canva').href = location.pathname.replace(/\.html$/, '') + '-canva?gruppe=' + encodeURIComponent(g.id);
     $('g-navn').value = g.navn; $('g-kjonn').value = g.kjonn; $('g-cr').value = g.cr_navn; $('g-mobil').value = g.cr_mobil;
-    $('g-frist').value = g.frist || ''; $('g-apen').value = String(g.apen);
+    $('g-frist').value = g.frist || ''; $('g-apen').value = String(g.apen); $('g-canva-lenke').value = g.canva_lenke || '';
+    $('g-canva-apne').hidden = !g.canva_lenke; $('g-canva-apne').href = g.canva_lenke || '#';
+    $('g-canva-import').href = $('g-canva').href;
+    $('g-canva-hint').textContent = g.canva_lenke
+      ? 'I Canva: Del, Last ned, PDF. Trykk så «Importer fra Canva» og velg PDF-en.'
+      : 'Legg inn lenken til gruppens Canva-design under Gruppen, så hører designet til denne gruppen.';
     status('g-status-tekst', ''); status('g-plagg-status', '');
     const fra = $('g-kopier-fra'); fra.length = 1;
     (S.grupper.length ? S.grupper : sjekk(await sb.from('grupper').select('id, navn'))).filter(x => x.id !== g.id)
@@ -640,7 +658,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     $('g-best-tekst').textContent = best.length
       ? best.length + ' bestillinger, ' + best.filter(b => b.betalt).length + ' betalt, til sammen ' + sum.toLocaleString('nb-NO') + ' kr.'
       : 'Ingen bestillinger ennå.';
-    await Promise.all([visPlagg(), visPriser(g.id, $('g-priser'))]);
+    await Promise.all([visPlagg(), visPriser(g.id, $('g-priser')), visCanvaLogg(g.id)]);
   }
   $('til-oversikt').addEventListener('click', visOversikt);
   document.querySelectorAll('[data-kopier]').forEach(b => b.addEventListener('click', async () => {
@@ -660,11 +678,11 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     try {
       sjekk(await sb.from('grupper').update({
         navn, kjonn: $('g-kjonn').value, cr_navn: $('g-cr').value.trim(), cr_mobil: $('g-mobil').value.trim(),
-        frist: $('g-frist').value || null, apen: $('g-apen').value === 'true'
+        frist: $('g-frist').value || null, apen: $('g-apen').value === 'true', canva_lenke: $('g-canva-lenke').value.trim()
       }).eq('id', S.valgt.id));
       await visGruppe(S.valgt.id);
       status('g-status-tekst', 'Lagret.', 'ok');
-    } catch (err) { status('g-status-tekst', err.message, 'feil'); }
+    } catch (err) { status('g-status-tekst', /grupper_canva_design|duplicate/i.test(err.message) ? 'Det Canva-designet hører allerede til en annen gruppe.' : err.message, 'feil'); }
   });
   $('g-slett').addEventListener('click', async () => {
     const g = S.valgt;
@@ -709,6 +727,26 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     } catch (e) { status('g-skjema-status', e.message, 'feil'); }
     knapp.disabled = false;
   });
+
+  /* ---------------- Canva-importer ---------------- */
+  // Hver import fra Canva-verktøyet: hvem, når, PDF-ens tittel og antall, og PDF-en selv
+  // (lukket bøtte, hentes med en lenke som varer ett minutt).
+  async function visCanvaLogg(gruppeId) {
+    const rot = $('g-canva-logg'); rot.textContent = '';
+    const rader = sjekk(await sb.from('canva_importer').select('*').eq('gruppe_id', gruppeId).order('tid', { ascending: false }).limit(20));
+    rader.forEach(r => rot.append(el('tr', {},
+      el('td', { text: new Date(r.tid).toLocaleString('nb-NO', { dateStyle: 'short', timeStyle: 'short' }) }),
+      el('td', { text: r.epost.split('@')[0] }),
+      el('td', { text: r.pdf_tittel || r.pdf_filnavn || '' }),
+      el('td', { text: r.antall_bilder }), el('td', { text: r.nye }), el('td', { text: r.oppdatert }),
+      el('td', {}, r.pdf_sti ? el('button', { class: 'knapp liten', text: 'Last ned PDF', onclick: async () => {
+        const { data, error } = await sb.storage.from('canva-pdf').createSignedUrl(r.pdf_sti, 60, { download: r.pdf_filnavn || 'canva.pdf' });
+        if (error) { alert('Fikk ikke hentet PDF-en: ' + error.message); return; }
+        location.href = data.signedUrl;
+      } }) : '')
+    )));
+    if (!rader.length) rot.append(el('tr', {}, el('td', { colspan: 7, class: 'hint', text: 'Ingen importer fra Canva ennå.' })));
+  }
 
   /* ---------------- Plagg ---------------- */
   const PLAGGFELT = ['produkt', 'kjonn', 'vis_for', 'farge', 'backprint', 'logo', 'pris', 'storrelser', 'egennavn', 'aktiv', 'sortering'];
