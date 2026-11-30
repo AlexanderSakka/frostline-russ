@@ -132,6 +132,8 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .trykk-info { display: block; font-size: 13px; font-weight: 500; color: var(--dempet); margin-top: 2px; }
 .trykk-info.nok { color: var(--tekst); }
 .trykk-liste { margin: 6px 0 0; padding-left: 18px; }
+.endre-del { display: grid; gap: 8px; margin-top: 12px; }
+.endre-del .knapp { justify-self: start; }
 .kjonn-merke {
   justify-self: center; margin-top: -8px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; border: 1px solid #111111; border-radius: 999px; padding: 2px 10px;
@@ -336,6 +338,11 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
         <label for="mobil">Mobilnummer</label>
         <input type="tel" id="mobil" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="912 34 567">
       </div>
+    </div>
+    <div class="endre-del">
+      <button type="button" class="knapp" id="hent-min">Har du bestilt før? Hent bestillingen din og endre den</button>
+      <p class="feil" id="hent-min-feil" role="alert"></p>
+      <div class="varsel" id="endrer" hidden></div>
     </div>
   </section>
 
@@ -548,7 +555,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       betalt: async (g, k, id, b) => (await velg(g)).betalt(g, k, id, b),
       slett: async (g, k, id) => (await velg(g)).slett(g, k, id),
       apen: async (g, k, a) => (await velg(g)).apen(g, k, a),
-      rekkefolge: async (g, k, t) => (await velg(g)).rekkefolge(g, k, t)
+      rekkefolge: async (g, k, t) => (await velg(g)).rekkefolge(g, k, t),
+      min: async (g, pw, mobil, navn) => (await velg(g)).min(g, pw, mobil, navn)
     };
   }
 
@@ -564,7 +572,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       betalt: (g, k, id, b) => kall('settBetalt', g, k, id, b),
       slett: (g, k, id) => kall('slettBestilling', g, k, id),
       apen: (g, k, a) => kall('settApen', g, k, a),
-      rekkefolge: (g, k, t) => kall('settNavnerekkefolge', g, k, t)
+      rekkefolge: (g, k, t) => kall('settNavnerekkefolge', g, k, t),
+      min: (g, pw, mobil, navn) => kall('hentMinBestilling', g, pw, mobil, navn)
     };
   }
 
@@ -623,7 +632,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       betalt: (g, k, id, b) => rpc('sett_betalt', { lenke: g, kode: k, ordre: id, betalt: !!b }),
       slett: (g, k, id) => rpc('slett_bestilling', { lenke: g, kode: k, ordre: id }),
       apen: (g, k, a) => rpc('sett_apen', { lenke: g, kode: k, apen: !!a }),
-      rekkefolge: (g, k, t) => rpc('sett_navnerekkefolge', { lenke: g, kode: k, tekst: t })
+      rekkefolge: (g, k, t) => rpc('sett_navnerekkefolge', { lenke: g, kode: k, tekst: t }),
+      min: (g, pw, mobil, navn) => rpc('hent_min_bestilling', { lenke: g, passord: pw || '', mobil, navn })
     };
   }
 
@@ -699,6 +709,13 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       slett: (g, k, id) => { const x = ordre.find(y => y.ordreId === id); if (x) x.status = 'SLETTET'; lagre(); return vent({ ok: true }); },
       apen: () => vent({ ok: true }),
       rekkefolge: (g, k, t) => { demoRekkefolge = String(t || ''); return vent({ ok: true, navnerekkefolge: demoRekkefolge }); },
+      min: (g, pw, mobil, navn) => {
+        const lik = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        const x = ordre.find(y => y.status === 'AKTIV' && y.mobil === normMobil(mobil) && lik(y.navn) === lik(navn));
+        if (!x) return vent({ ok: false, feil: 'Fant ingen bestilling med det navnet og mobilnummeret. Skriv navnet slik du skrev det da du bestilte.' });
+        if (x.betalt) return vent({ ok: false, feil: 'Bestillingen din er allerede betalt. Ta kontakt med klesansvarlig hvis du vil endre den.' });
+        return vent({ ok: true, ordreId: x.ordreId, navn: x.navn, mobil: x.mobil, kommentar: x.kommentar || '', linjer: x.linjer.map(l => ({ key: l.produkt + ' | ' + l.variant, storrelse: l.storrelse, egennavn: l.egennavn, antall: l.antall })) });
+      },
     };
   }
 
@@ -1001,7 +1018,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       ul.append(linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall, () => { S.kurv.splice(i, 1); tegnKurv(); lagreUtkast(); }));
     });
     const n = kurvAntall();
-    $('send-knapp').textContent = n ? 'Send bestilling (' + n + ' plagg)' : 'Send bestilling';
+    const sendTekst = S.erstatt ? 'Send endret bestilling' : 'Send bestilling';
+    $('send-knapp').textContent = n ? sendTekst + ' (' + n + ' plagg)' : sendTekst;
     S.plagg.forEach(pl => oppdaterLagtTil(pl, false));
     oppdaterKurvlinje();
   }
@@ -1037,8 +1055,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     if (svar.finnes) {
       dialog({
         tittel: 'Du har allerede bestilt',
-        tekst: 'Det finnes en bestilling på ' + mobilTekst(mobil) + '. Vil du erstatte den med denne? Den gamle bestillingen slettes.',
-        knapper: [{ tekst: 'Avbryt' }, { tekst: 'Erstatt', hoved: true, handling: () => sendInn(true) }]
+        tekst: 'Det finnes en bestilling på ' + mobilTekst(mobil) + '. Vil du hente den gamle og endre den, eller erstatte den med det du har valgt nå? Erstatter du, slettes den gamle.',
+        knapper: [{ tekst: 'Avbryt' }, { tekst: 'Hent den gamle og endre', handling: () => hentMin() }, { tekst: 'Erstatt med denne', hoved: true, handling: () => sendInn(true) }]
       });
       return;
     }
@@ -1050,6 +1068,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
 
   function visTakk() {
     const b = S.sisteBestilling, g = b.gruppe;
+    $('endrer').hidden = true;
     $('takk-tittel').textContent = 'Takk, ' + fornavn(b.navn) + '!';
     $('takk-tekst').textContent = (b.erstattet ? 'Bestillingen din er oppdatert' : 'Bestillingen din er registrert') + ' (nr. ' + b.ordreId + '). Ta gjerne et skjermbilde.';
     const ul = $('takk-linjer'); ul.textContent = '';
@@ -1057,6 +1076,34 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     $('takk-betaling').textContent = (g.crNavn || 'Klesansvarlig') + ' gir beskjed om beløp og betaling.';
     visKun('takk');
   }
+
+  // Hent egen bestilling (navn + mobil, som på bestillingen) inn i kurven for å endre den.
+  // Sendes den igjen, erstattes den gamle (S.erstatt).
+  async function hentMin() {
+    const f = $('hent-min-feil'); f.textContent = '';
+    const navn = $('navn').value.trim(), mobil = normMobil($('mobil').value);
+    if (navn.length < 2 || !mobil) {
+      f.textContent = 'Skriv navnet og mobilnummeret du bestilte med i feltene over, og trykk igjen.';
+      (navn.length < 2 ? $('navn') : $('mobil')).focus(); return;
+    }
+    const knapp = $('hent-min'); knapp.disabled = true;
+    let svar;
+    try { svar = await api.min(S.gruppeId, S.passord, mobil, navn); } catch (e) { svar = { ok: false, feil: 'Får ikke kontakt. Prøv igjen.' }; }
+    knapp.disabled = false;
+    if (svar.krevPassord) { visPassord(svar.feil || 'Skriv inn passordet på nytt.'); return; }
+    if (!svar.ok) { f.textContent = svar.feil || 'Fant ikke bestillingen.'; return; }
+    const kjente = svar.linjer.filter(l => produktFor(l.key));
+    const borte = svar.linjer.length - kjente.length;
+    S.kurv = kjente.map(l => ({ key: l.key, storrelse: l.storrelse, egennavn: l.egennavn || '', antall: l.antall }));
+    S.erstatt = true;
+    $('navn').value = svar.navn; $('mobil').value = mobilTekst(svar.mobil); $('kommentar').value = svar.kommentar || '';
+    const e = $('endrer'); e.hidden = false;
+    e.textContent = 'Du endrer bestilling nr. ' + svar.ordreId + '. Legg til, fjern eller bytt plagg, og trykk «Send endret bestilling». Da erstattes den gamle.' +
+      (borte ? ' ' + borte + ' plagg finnes ikke lenger og er tatt ut. Velg dem på nytt.' : '');
+    tegnKurv(); lagreUtkast();
+    $('kurv-seksjon').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('hent-min').addEventListener('click', hentMin);
 
   $('endre-knapp').addEventListener('click', () => {
     const b = S.sisteBestilling;
@@ -1066,7 +1113,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     $('kurv-seksjon').scrollIntoView({ block: 'start' });
   });
   $('ny-knapp').addEventListener('click', () => {
-    S.kurv = []; S.erstatt = false;
+    S.kurv = []; S.erstatt = false; $('endrer').hidden = true; $('hent-min-feil').textContent = '';
     $('navn').value = ''; $('mobil').value = ''; $('kommentar').value = '';
     tegnKurv(); lagreUtkast(); visKun('bestill');
   });
