@@ -157,6 +157,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
       <div class="felt smal"><label for="g-mobil">Mobil</label><input type="tel" id="g-mobil"></div>
       <div class="felt smal"><label for="g-frist">Frist</label><input type="date" id="g-frist"></div>
       <div class="felt smal"><label for="g-apen">Bestilling</label><select id="g-apen"><option value="true">Åpen</option><option value="false">Stengt</option></select></div>
+      <div class="felt smal"><label for="g-min-trykk">Min. per trykk</label><input type="number" id="g-min-trykk" min="0" step="1" title="Minst så mange av hvert trykk (plagg + logo + backprint, alle farger). 0 = av."></div>
       <div class="felt" style="flex-basis:100%"><label for="g-canva-lenke">Canva-design</label><input type="text" id="g-canva-lenke" placeholder="https://www.canva.com/design/..."></div>
       <button class="knapp hoved" type="submit">Lagre</button>
     </form>
@@ -199,6 +200,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
   <div class="kort">
     <h2>Bestillinger</h2>
     <p id="g-best-tekst"></p>
+    <div id="g-trykk"></div>
     <div class="rad"><button class="knapp hoved" id="g-skjema-last">Last ned bestillingsskjema</button></div>
     <p class="hint">Excel-fil i Macan-formatet: totaloversikt, navneblokker for plagg med egennavn og navnelisten i klesansvarligs rekkefølge. Lages av de aktive bestillingene akkurat nå. Hele oversikten og betaling ligger på klesansvarlig-siden.</p>
     <p class="status" id="g-skjema-status"></p>
@@ -643,7 +645,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     // Canva-verktøyet ligger ved siden av denne siden (lag-admin.mjs bygger begge).
     $('g-canva').href = location.pathname.replace(/\.html$/, '') + '-canva?gruppe=' + encodeURIComponent(g.id);
     $('g-navn').value = g.navn; $('g-kjonn').value = g.kjonn; $('g-cr').value = g.cr_navn; $('g-mobil').value = g.cr_mobil;
-    $('g-frist').value = g.frist || ''; $('g-apen').value = String(g.apen); $('g-canva-lenke').value = g.canva_lenke || '';
+    $('g-frist').value = g.frist || ''; $('g-apen').value = String(g.apen); $('g-canva-lenke').value = g.canva_lenke || ''; $('g-min-trykk').value = g.min_per_trykk == null ? 5 : g.min_per_trykk;
     $('g-canva-apne').hidden = !g.canva_lenke; $('g-canva-apne').href = g.canva_lenke || '#';
     $('g-canva-import').href = $('g-canva').href;
     $('g-canva-hint').textContent = g.canva_lenke
@@ -658,7 +660,27 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     $('g-best-tekst').textContent = best.length
       ? best.length + ' bestillinger, ' + best.filter(b => b.betalt).length + ' betalt, til sammen ' + sum.toLocaleString('nb-NO') + ' kr.'
       : 'Ingen bestillinger ennå.';
-    await Promise.all([visPlagg(), visPriser(g.id, $('g-priser')), visCanvaLogg(g.id)]);
+    await Promise.all([visPlagg(), visPriser(g.id, $('g-priser')), visCanvaLogg(g.id), visTrykk(g)]);
+  }
+
+  // Minimum per trykk: tellingen fra klesansvarlig-dataene. Personalet kan stenge likevel
+  // (Bestilling: Stengt under Gruppen); klesansvarlig kan ikke før alle trykk er 0 eller nok.
+  async function visTrykk(g) {
+    const rot = $('g-trykk'); rot.textContent = '';
+    const cr = sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode }));
+    const min = Number(cr.minimumPerTrykk) || 0;
+    if (!min) { rot.append(el('p', { class: 'hint', text: 'Ingen minimum per trykk for denne gruppen.' })); return; }
+    const trykk = cr.trykk || [];
+    const under = trykk.filter(t => t.antall > 0 && t.antall < min);
+    rot.append(el('p', { class: under.length ? 'status feil' : 'hint',
+      text: under.length ? under.length + ' trykk er under minimum (' + min + '). Klesansvarlig kan ikke stenge bestillingen før de er fylt opp.'
+        : 'Alle trykk med bestillinger har minst ' + min + ' (alle farger telles sammen).' }));
+    rot.append(el('div', { class: 'tabell' }, el('table', {},
+      el('thead', {}, el('tr', {}, el('th', { text: 'Trykk' }), el('th', { text: 'Bestilt' }), el('th', { text: '' }))),
+      el('tbody', {}, trykk.map(t => el('tr', {},
+        el('td', { text: t.navn }), el('td', { text: t.antall }),
+        el('td', { class: t.antall > 0 && t.antall < min ? 'status feil' : 'hint', text: t.antall === 0 ? 'ingen' : t.antall < min ? 'mangler ' + (min - t.antall) : 'ok' })
+      ))))));
   }
   $('til-oversikt').addEventListener('click', visOversikt);
   document.querySelectorAll('[data-kopier]').forEach(b => b.addEventListener('click', async () => {
@@ -678,7 +700,8 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     try {
       sjekk(await sb.from('grupper').update({
         navn, kjonn: $('g-kjonn').value, cr_navn: $('g-cr').value.trim(), cr_mobil: $('g-mobil').value.trim(),
-        frist: $('g-frist').value || null, apen: $('g-apen').value === 'true', canva_lenke: $('g-canva-lenke').value.trim()
+        frist: $('g-frist').value || null, apen: $('g-apen').value === 'true', canva_lenke: $('g-canva-lenke').value.trim(),
+        min_per_trykk: Math.max(0, Math.round(Number($('g-min-trykk').value) || 0))
       }).eq('id', S.valgt.id));
       await visGruppe(S.valgt.id);
       status('g-status-tekst', 'Lagret.', 'ok');
