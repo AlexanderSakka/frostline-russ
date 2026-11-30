@@ -253,14 +253,36 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
  * Navnelisten: bare et egennavn som er skrevet likt etternavnet (eller ett av etternavnene)
  * kommer med. Tullenavn og ekstra plagg med et annet navn trykkes, men kommer ikke på listen.
  * fulltNavn: navnet personen oppga («Kari Andresen Kristensen»); linjer: [{egennavn, antall}].
- * Etternavn er alle ord etter det første, hver for seg og sammenhengende («ANDRESEN»,
- * «KRISTENSEN», «ANDRESEN KRISTENSEN»); store/små bokstaver, mellomrom, bindestrek og aksenter
+ * Etternavn er siste ord, og ord imellom som ikke er kjente fornavn (mellomnavn som Marie
+ * teller ikke), hver for seg og sammenhengende («ANDRESEN», «KRISTENSEN», «ANDRESEN
+ * KRISTENSEN»); store/små bokstaver, mellomrom, bindestrek og aksenter
  * (é, ü) teller ikke, Æ Ø Å gjør. Et egennavn som nesten er et etternavn (én bokstav feil,
  * to for etternavn på 8+ bokstaver) flagges som mulig skrivefeil.
  * Gir { navn, status, skrivefeil: [{egennavn, etternavn}], utenfor: [egennavn] }, der status er
  * 'ok' (navn går på listen), 'skrivefeil', 'uten-etternavn', 'utenfor' eller 'ingen'.
  */
 function navnelisteSjekk_(fulltNavn, linjer) {
+  // Vanlige fornavn (store bokstaver, uten aksenter): et ord imellom som står her er et mellomnavn.
+  const FORNAVN = ' ' + ('ADA ADELE AGNES ALBA ALICE ALINE ALMA AMALIE AMANDA AMELIA ANDREA ANE ANETTE ANGELICA ANJA ANN ANNA ANNE ANNETTE ANNIE ' +
+    'ASTA ASTRID AUD AUDHILD AURORA AASE ÅSE BEATE BENEDICTE BENEDIKTE BENTE BERIT BIRGITTE BJØRG BRITA CAMILLA CAROLINE CATHRINE ' +
+    'CECILIE CELINE CHARLOTTE CHRISTIN CHRISTINA CHRISTINE CLARA DAGNY DINA EDEL ELIDA ELIN ELINE ELISABETH ELISE ELLA ELLEN ELLINOR ' +
+    'EMBLA EMILIA EMILIE EMMA ERLE EVA EVELYN FRIDA FRØYA GRETE GRO GUNHILD GUNN GURO HANNA HANNAH HANNE HEDDA HEDVIG HEGE HEIDI ' +
+    'HELENA HELENE HELGA HELLE HENNY HILDE IDA INE INGEBORG INGER INGRID IRENE IRIS ISABEL ISABELLA ISABELLE JENNY JOHANNA JOHANNE ' +
+    'JOSEFINE JULIA JULIANE JULIE JUNE KAJA KAMILLA KARI KARIANNE KARIN KAREN KAROLINE KATHRINE KATRINE KIRSTEN KJERSTI KLARA ' +
+    'KORNELIA KRISTIN KRISTINA KRISTINE LAILA LEA LEAH LENA LENE LILLY LINDA LINE LINN LINNEA LIV LIVE LOTTE LOUISE LOVISE LYKKE ' +
+    'MADELEINE MADELEN MAIA MAJA MALENE MALIN MAREN MARGRETHE MARGRETE MARI MARIA MARIANNE MARIE MARIT MARTHE MARTINE MATHILDE ' +
+    'MATILDE MIA MILLE MINA MIRA MOLLY MONA MONICA NATALIE NATHALIE NIKOLINE NORA ODA OLIVIA OTHILIE PERNILLE RAGNHILD REBECCA ' +
+    'REBEKKA RONJA RUNA RUTH SARA SARAH SELMA SIGNE SIGRID SILJE SIRI SOFIA SOFIE SOLVEIG SOPHIA SOPHIE STINE SUNNIVA SYNNE SYNNØVE ' +
+    'TEA THEA TIRIL TINA TONE TONJE TORA TORILL TRINE TURID TUVA UNA UNNI VIBEKE VICTORIA VIGDIS VIKTORIA VILDE VILMA VÅR WENCHE ' +
+    'WILMA YASMIN ZARA ' +
+    'ADAM ADRIAN AKSEL ALEKSANDER ALEXANDER ALF ANDERS ANDRE ANDREAS ARNE ARVID ASBJØRN ASLAK AUDUN AXEL BENJAMIN BJØRN BRAGE BROR ' +
+    'CARL CHRISTIAN CHRISTOFFER DANIEL DAVID EDVARD EGIL EINAR EIRIK ELIAS EMIL ERIC ERIK ERLEND ESPEN EVEN FILIP FINN FREDRIK ' +
+    'FRODE GABRIEL GEIR GUNNAR GUSTAV HAAKON HÅKON HALVOR HANS HARALD HENRIK HERMAN IVAR IVER JACOB JAKOB JAN JENS JO JOAKIM JOHAN ' +
+    'JOHANNES JOHN JON JONAS JONATHAN JØRGEN KARL KASPER KEVIN KJELL KNUT KRISTIAN KRISTOFFER LARS LEO LEON LIAM LUCAS LUDVIG LUKAS ' +
+    'MAGNUS MARKUS MARIUS MARTIN MATHIAS MATIAS MATS MAX MIKAEL MIKKEL MORTEN NIKOLAI NICOLAI NILS NOAH ODIN OLA OLAV OLE OLIVER ' +
+    'OSCAR OSKAR PAUL PEDER PER PETTER PHILIP RASMUS ROAR ROBERT RUNE SANDER SEBASTIAN SIGURD SIMEN SIMON SINDRE SNORRE STEFFEN ' +
+    'STIAN SVEIN SVERRE SYVER SØREN THEO THOMAS TOBIAS TOR TORBJØRN TORE TROND TRULS ULRIK VEGARD VETLE VICTOR VIKTOR WILLIAM ' +
+    'ØYSTEIN ØYVIND') + ' ';
   function ren(s) {
     return String(s || '').normalize('NFD').replace(/[̀-̉̋-ͯ]/g, '').normalize('NFC')
       .toUpperCase().replace(/[^\p{L}\s-]+/gu, '').trim();
@@ -276,11 +298,23 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     }
     return d[a.length][b.length];
   }
-  const ord = ren(fulltNavn).split(/[\s-]+/).filter(Boolean);
+  // Ordene i navnet (mellomrom skiller; bindestrek holder et ord sammen, «Anne-Marie»).
+  // Første ord er fornavnet. Siste ord er alltid etternavn. Et ord imellom er etternavn
+  // bare hvis det ikke er et kjent fornavn: «Kari Marie Andresen» har ett etternavn,
+  // «Kari Andresen Kristensen» to.
+  const ord = ren(fulltNavn).split(/\s+/).filter(Boolean);
+  const erEtternavn = ord.map(function (w, i) {
+    return i > 0 && (i === ord.length - 1 || w.split('-').some(function (del) { return FORNAVN.indexOf(' ' + del + ' ') < 0; }));
+  });
   const etternavn = [];
-  for (let i = 1; i < ord.length; i++) for (let j = i; j < ord.length; j++) {
-    const k = ord.slice(i, j + 1).join('');
-    if (!etternavn.some(function (t) { return t.k === k; })) etternavn.push({ k: k, vis: ord.slice(i, j + 1).join(' ') });
+  function leggTil(deler) {
+    const k = deler.join('').replace(/-/g, '');
+    if (k && !etternavn.some(function (t) { return t.k === k; })) etternavn.push({ k: k, vis: deler.join(' ') });
+  }
+  for (let i = 1; i < ord.length; i++) {
+    if (!erEtternavn[i]) continue;
+    ord[i].split('-').filter(Boolean).forEach(function (del) { leggTil([del]); });
+    for (let j = i; j < ord.length && erEtternavn[j]; j++) leggTil(ord.slice(i, j + 1));
   }
   const antall = {}, forst = {}, rekke = [];
   (linjer || []).forEach(function (l) {
