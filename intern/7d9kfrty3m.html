@@ -208,6 +208,13 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
   </div>
 
   <div class="kort">
+    <h2>Personvern</h2>
+    <p class="hint">Når gruppen har fått klærne og russetiden er over, trengs ikke navn og mobilnummer lenger. Anbefalt: anonymiser 6 måneder etter fristen. Navn blir «Person 1», «Person 2» …, mobilnummer, kommentarer og klesansvarligs navn og mobil fjernes, og bestillingen stenges. Plagg, størrelser, egennavn og beløp blir stående, så omtrykk og regnskap fortsatt virker. Kan ikke angres.</p>
+    <p id="g-personvern-status"></p>
+    <div class="rad"><button class="knapp" id="g-anonymiser">Anonymiser bestillingene</button></div>
+  </div>
+
+  <div class="kort">
     <h2>Slett gruppen</h2>
     <p class="hint">Sletter gruppen med plagg, priser og alle bestillinger. Kan ikke angres.</p>
     <div class="rad"><button class="knapp fare" id="g-slett">Slett gruppen</button></div>
@@ -639,6 +646,11 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   $('logg-ut').addEventListener('click', async () => { glemBillett(); await sb.auth.signOut(); location.reload(); });
 
   /* ---------------- Oversikt ---------------- */
+  // Personvern: anbefalt å anonymisere 6 måneder etter fristen (uten frist: ett år etter at gruppen ble laget).
+  const borAnonymiseres = g => !g.anonymisert && (g.frist
+    ? Date.now() - new Date(g.frist + 'T12:00').getTime() > 182 * 864e5
+    : Date.now() - new Date(g.opprettet).getTime() > 365 * 864e5);
+
   async function visOversikt() {
     vis('oversikt');
     status('oversikt-status', 'Henter …');
@@ -655,7 +667,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       grupper.forEach(g => rot.append(el('tr', { class: 'klikkbar', onclick: () => visGruppe(g.id) },
         el('td', {}, el('strong', { text: g.navn }), el('div', { class: 'hint', text: g.id })),
         el('td', { text: kjonnNavn(g.kjonn) }),
-        el('td', {}, el('span', { class: 'pill' + (g.apen ? ' apen' : ''), text: g.apen ? 'Åpen' : 'Stengt' })),
+        el('td', {}, el('span', { class: 'pill' + (g.apen ? ' apen' : ''), text: g.anonymisert ? 'Anonymisert' : g.apen ? 'Åpen' : 'Stengt' }),
+          borAnonymiseres(g) ? el('div', { class: 'status feil', text: 'Bør anonymiseres' }) : null),
         el('td', { text: g.frist ? new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') : '' }),
         el('td', { text: antB[g.id] || 0 }),
         el('td', { text: antBetalt[g.id] || 0 }),
@@ -732,8 +745,9 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const g = sjekk(await sb.from('grupper').select('*').eq('id', id).single());
     S.valgt = g;
     $('g-tittel').textContent = g.navn;
-    $('g-status').textContent = g.apen ? 'Åpen' : 'Stengt';
+    $('g-status').textContent = g.anonymisert ? 'Anonymisert' : g.apen ? 'Åpen' : 'Stengt';
     $('g-status').className = 'pill' + (g.apen ? ' apen' : '');
+    visPersonvern(g);
     $('g-lenke').textContent = lenke(g);
     $('g-passord').textContent = g.passord || '(ingen)';
     $('g-crlenke').textContent = crLenke(g);
@@ -826,6 +840,23 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       await visGruppe(S.valgt.id);
       status('g-status-tekst', 'Lagret.', 'ok');
     } catch (err) { status('g-status-tekst', /grupper_canva_design|duplicate/i.test(err.message) ? 'Det Canva-designet hører allerede til en annen gruppe.' : err.message, 'feil'); }
+  });
+  function visPersonvern(g) {
+    const p = $('g-personvern-status');
+    p.className = 'status' + (borAnonymiseres(g) ? ' feil' : '');
+    p.textContent = g.anonymisert ? 'Anonymisert ' + new Date(g.anonymisert).toLocaleDateString('nb-NO') + '.'
+      : borAnonymiseres(g) ? 'Bør anonymiseres nå (mer enn 6 måneder siden fristen).' : 'Ikke anonymisert.';
+    $('g-anonymiser').hidden = !!g.anonymisert;
+  }
+  $('g-anonymiser').addEventListener('click', async () => {
+    const g = S.valgt;
+    const svar = prompt('Anonymisere bestillingene til «' + g.navn + '»? Navn, mobilnummer og kommentarer fjernes for godt. Skriv kortnavnet «' + g.id + '» for å bekrefte:');
+    if (svar !== g.id) return;
+    try {
+      const r = sjekk(await sb.rpc('anonymiser_gruppe', { gruppe: g.id }));
+      await visGruppe(g.id);
+      status('g-status-tekst', r.bestillinger + ' bestillinger er anonymisert.', 'ok');
+    } catch (err) { alert(err.message); }
   });
   $('g-slett').addEventListener('click', async () => {
     const g = S.valgt;
