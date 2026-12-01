@@ -287,6 +287,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   #kurv-seksjon { grid-row: 2; position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; }
   #kurv-seksjon .send-del { max-width: none; }
   .vare { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .vare.uten-bilde { grid-template-columns: minmax(0, 1fr); }
   .vare-bilde { align-self: stretch; }
   #kurvlinje { display: none !important; }
   body.har-kurv { padding-bottom: 0; }
@@ -895,6 +896,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       const feil = el('p', { class: 'kort-feil', role: 'alert' });
       const antallUt = el('output', { 'aria-live': 'polite' }, '1');
       pl.dom = { bilde, valgtTekst, strChips, feil, antallUt, selects: {} };
+      // Gruppe uten logo: et plagg uten bilde får ingen bildeboks («Bilde kommer» kommer aldri).
+      pl.utenBilde = !!(S.gruppe && S.gruppe.utenLogo) && !pl.varianter.some(v => v.bilde);
 
       const deler = [el('h3', { text: pl.navn }), el('span', { class: 'kjonn-merke', text: pl.varianter[0].kjonn || 'Unisex' })];
       pl.dims.filter(d => d.verdier.length > 1).forEach(d => {
@@ -936,7 +939,9 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       pl.dom.lagtTil = el('p', { class: 'lagt-til', role: 'status' });
       deler.push(feil, pl.dom.lagtTil);
 
-      rot.append(el('article', { class: 'vare', 'aria-label': pl.navn }, bilde, el('div', { class: 'vare-tekst' }, deler)));
+      const tekst = el('div', { class: 'vare-tekst' }, deler);
+      rot.append(pl.utenBilde ? el('article', { class: 'vare uten-bilde', 'aria-label': pl.navn }, tekst)
+        : el('article', { class: 'vare', 'aria-label': pl.navn }, bilde, tekst));
       oppdaterVare(pl);
     });
   }
@@ -944,6 +949,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   // Viser alle varianter i valgt farge (og backprint, hvis valgt) side om side.
   // Trykk på et bilde for å velge den varianten.
   function tegnBilde(pl) {
+    if (pl.utenBilde) return;
     const boks = pl.dom.bilde; boks.textContent = '';
     const vist = pl.varianter.filter(v => pl.dims.every(d => d.k === 'logo' || !pl.valg[d.k] || v[d.k] === pl.valg[d.k]));
     if (!vist.some(v => v.bilde)) { boks.append(el('div', { class: 'tomt' }, 'Bilde kommer')); return; }
