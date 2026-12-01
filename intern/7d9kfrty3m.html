@@ -123,6 +123,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <div class="felt"><label for="ny-navn">Navn</label><input type="text" id="ny-navn" placeholder="Oslo jenter, BS"></div>
       <div class="felt smal"><label for="ny-id">Kortnavn</label><input type="text" id="ny-id" placeholder="bs"></div>
       <div class="felt smal"><label for="ny-kjonn">Kjønn</label><select id="ny-kjonn"><option value="">Velg …</option><option value="dame">Jenter (dame)</option><option value="herre">Gutter (herre)</option></select></div>
+      <div class="felt"><label for="ny-prisliste">Prisliste</label><select id="ny-prisliste" class="prisliste-valg"></select></div>
       <div class="felt"><label for="ny-cr">Klesansvarlig</label><input type="text" id="ny-cr"></div>
       <div class="felt smal"><label for="ny-mobil">Mobil</label><input type="tel" id="ny-mobil"></div>
       <div class="felt smal"><label for="ny-frist">Frist</label><input type="date" id="ny-frist"></div>
@@ -155,8 +156,23 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
   </div>
 
   <div class="kort">
+    <h2>Prislister</h2>
+    <p class="hint">Hver gjeng får én prisliste, valgt under Gruppen før lenken sendes. Plagget skrives som i prislisten (Zip, Hoodie, Bukse, Tskjorte …); «Zip» gjelder Zip-hoodie, «Bukse» gjelder både Bukse herre og Bukse dame. En egen pris under «Priser for gruppen» går foran listen.</p>
+    <div class="rad">
+      <div class="felt"><label for="pl-valg">Prisliste</label><select id="pl-valg"></select></div>
+      <button class="knapp" id="pl-ny" type="button">Ny prisliste</button>
+      <button class="knapp" id="pl-navn" type="button">Gi nytt navn</button>
+      <button class="knapp fare" id="pl-slett" type="button">Slett listen</button>
+    </div>
+    <p class="hint" id="pl-bruk"></p>
+    <div class="tabell"><table><thead><tr><th>Plagg</th><th>Pris</th><th></th></tr></thead><tbody id="pl-priser"></tbody></table></div>
+    <div class="rad"><button class="knapp" id="pl-ny-pris" type="button">Legg til plagg</button></div>
+    <p class="status" id="pl-status"></p>
+  </div>
+
+  <div class="kort">
     <h2>Standardpriser</h2>
-    <p class="hint">Gjelder alle grupper som ikke har egen pris på plagget. Pris per plagg (f.eks. «Hoodie»), ikke per variant.</p>
+    <p class="hint">Reserve: gjelder bare plagg som verken har egen pris for gruppen eller står i gruppens prisliste. Pris per plagg (f.eks. «Hoodie»), ikke per variant.</p>
     <div class="tabell"><table><thead><tr><th>Plagg</th><th>Pris</th><th></th></tr></thead><tbody id="std-priser"></tbody></table></div>
     <div class="rad"><button class="knapp" id="ny-std-pris">Legg til pris</button></div>
   </div>
@@ -186,6 +202,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <form id="g-skjema" class="rad" novalidate>
       <div class="felt"><label for="g-navn">Navn</label><input type="text" id="g-navn"></div>
       <div class="felt smal"><label for="g-kjonn">Kjønn</label><select id="g-kjonn"><option value="dame">Jenter (dame)</option><option value="herre">Gutter (herre)</option></select></div>
+      <div class="felt"><label for="g-prisliste">Prisliste</label><select id="g-prisliste" class="prisliste-valg"></select></div>
       <div class="felt"><label for="g-cr">Klesansvarlig</label><input type="text" id="g-cr"></div>
       <div class="felt smal"><label for="g-mobil">Mobil</label><input type="tel" id="g-mobil"></div>
       <div class="felt smal"><label for="g-frist">Frist</label><input type="date" id="g-frist"></div>
@@ -601,7 +618,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
  *   faktura2   en måned etter: siste 50 %
  *
  * Vanlig skript, ikke modul: legger FrostlineMeldinger på globalThis (lag-admin.mjs bygger
- * det inn i personalsiden; russeklaer/meldinger/test.mjs laster det med vm).
+ * det inn i personalsiden; russeklaer/test.mjs laster det med vm og sjekker innholdet).
  */
 (function (rot) {
   const STORRELSER = 'https://frostlinenorge.no/storrelser';
@@ -962,11 +979,13 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       ]);
       const sendtFor = id => Object.fromEntries(meld.filter(m => m.gruppe_id === id).map(m => [m.steg, m.sendt]));
       S.grupper = grupper;
+      await hentPrislister();
       const tell = (liste, f) => liste.reduce((a, x) => { if (f(x)) a[x.gruppe_id] = (a[x.gruppe_id] || 0) + 1; return a; }, {});
       const antB = tell(best, () => true), antBetalt = tell(best, x => x.betalt), antP = tell(plagg, () => true);
       const rot = $('gruppe-rader'); rot.textContent = '';
       grupper.forEach(g => rot.append(el('tr', { class: 'klikkbar', onclick: () => visGruppe(g.id) },
-        el('td', {}, el('strong', { text: g.navn }), el('div', { class: 'hint', text: g.id })),
+        el('td', {}, el('strong', { text: g.navn }), el('div', { class: 'hint', text: g.id }),
+          el('div', { class: g.prisliste_id ? 'hint' : 'status feil', text: g.prisliste_id ? 'Prisliste: ' + ((S.prislister || []).find(l => l.id === g.prisliste_id) || {}).navn : 'Ingen prisliste valgt' })),
         el('td', { text: kjonnNavn(g.kjonn) }),
         el('td', {}, el('span', { class: 'pill' + (g.apen ? ' apen' : ''), text: g.anonymisert ? 'Anonymisert' : g.apen ? 'Åpen' : 'Stengt' }),
           borAnonymiseres(g) ? el('div', { class: 'status feil', text: 'Bør anonymiseres' }) : null),
@@ -995,7 +1014,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     status('ny-status', 'Lager …');
     try {
       const g = sjekk(await sb.from('grupper').insert({
-        id, navn, kjonn: $('ny-kjonn').value, cr_navn: $('ny-cr').value.trim(),
+        id, navn, kjonn: $('ny-kjonn').value, prisliste_id: Number($('ny-prisliste').value) || null, cr_navn: $('ny-cr').value.trim(),
         cr_mobil: $('ny-mobil').value.trim(), frist: $('ny-frist').value || null, canva_lenke: $('ny-canva').value.trim()
       }).select().single());
       $('ny-skjema').reset(); idRort = false; $('ny-gruppe').hidden = true; status('ny-status', '');
@@ -1004,6 +1023,83 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       status('ny-status', /grupper_canva_design/i.test(err.message) ? 'Det Canva-designet hører allerede til en annen gruppe.'
         : /duplicate|unique/i.test(err.message) ? 'Kortnavnet «' + id + '» er brukt. Velg et annet.' : err.message, 'feil');
     }
+  });
+
+  /* ---------------- Prislister (én per gjeng) ---------------- */
+  // Samme navnesammenligning som _prisnavn i databasen (migrasjonen prislister).
+  const prisnavn = s => { const n = String(s || '').trim().toLowerCase().replace(/\s+(herre|dame|unisex)$/, '').replace(/[^a-zæøå]/g, ''); return ({ ziphoodie: 'zip', zipper: 'zip', tskjorter: 'tskjorte' })[n] || n; };
+  async function hentPrislister() {
+    S.prislister = sjekk(await sb.from('prislister').select('id, navn, merknad').order('navn'));
+    document.querySelectorAll('.prisliste-valg').forEach(sel => {
+      const var_ = sel.value; sel.textContent = '';
+      sel.append(el('option', { value: '', text: 'Velg …' }));
+      S.prislister.forEach(l => sel.append(el('option', { value: String(l.id), text: l.navn })));
+      sel.value = var_;
+    });
+    const pv = $('pl-valg'), forrige = pv.value; pv.textContent = '';
+    S.prislister.forEach(l => pv.append(el('option', { value: String(l.id), text: l.navn })));
+    if (forrige && S.prislister.some(l => String(l.id) === forrige)) pv.value = forrige;
+    await visPrisliste();
+  }
+  async function visPrisliste() {
+    const id = Number($('pl-valg').value), rot = $('pl-priser'); rot.textContent = '';
+    ['pl-navn', 'pl-slett', 'pl-ny-pris'].forEach(k => { $(k).disabled = !id; });
+    if (!id) { rot.append(el('tr', {}, el('td', { colspan: 3, class: 'hint', text: 'Ingen prislister ennå. Trykk «Ny prisliste».' }))); $('pl-bruk').textContent = ''; return; }
+    const rader = sjekk(await sb.from('prisliste_priser').select('*').eq('prisliste_id', id).order('id'));
+    const bruk = (S.grupper || []).filter(g => g.prisliste_id === id).map(g => g.navn);
+    $('pl-bruk').textContent = bruk.length ? 'Brukes av: ' + bruk.join(', ') + '.' : 'Ingen grupper bruker denne listen ennå.';
+    rader.forEach(p => {
+      const produkt = el('input', { type: 'text', value: p.produkt });
+      const pris = el('input', { type: 'number', min: 1, value: p.pris });
+      const lagre = async () => {
+        const verdi = { produkt: produkt.value.trim(), pris: Math.round(Number(pris.value)) };
+        if (!verdi.produkt || !(verdi.pris > 0)) return;
+        const r = await sb.from('prisliste_priser').update(verdi).eq('id', p.id);
+        status('pl-status', r.error ? 'Fikk ikke lagret: ' + r.error.message : 'Lagret.', r.error ? 'feil' : 'ok');
+      };
+      produkt.addEventListener('change', lagre); pris.addEventListener('change', lagre);
+      rot.append(el('tr', {}, el('td', {}, produkt), el('td', {}, pris), el('td', {},
+        el('button', { class: 'knapp liten fare', text: 'Fjern', onclick: async e => { sjekk(await sb.from('prisliste_priser').delete().eq('id', p.id)); e.target.closest('tr').remove(); } }))));
+    });
+    if (!rader.length) rot.append(el('tr', {}, el('td', { colspan: 3, class: 'hint', text: 'Ingen plagg i listen.' })));
+  }
+  $('pl-valg').addEventListener('change', visPrisliste);
+  $('pl-ny').addEventListener('click', async () => {
+    const navn = (prompt('Navn på den nye prislisten:') || '').trim();
+    if (!navn) return;
+    const fra = Number($('pl-valg').value);
+    try {
+      const ny = sjekk(await sb.from('prislister').insert({ navn }).select().single());
+      if (fra && confirm('Kopiere plaggene og prisene fra «' + $('pl-valg').selectedOptions[0].textContent + '» som utgangspunkt?')) {
+        const rader = sjekk(await sb.from('prisliste_priser').select('produkt, pris').eq('prisliste_id', fra));
+        if (rader.length) sjekk(await sb.from('prisliste_priser').insert(rader.map(r => ({ prisliste_id: ny.id, produkt: r.produkt, pris: r.pris }))));
+      }
+      $('pl-valg').append(el('option', { value: String(ny.id), text: navn })); $('pl-valg').value = String(ny.id);
+      await hentPrislister();
+    } catch (err) { alert(/duplicate|unique/i.test(err.message) ? 'Det finnes allerede en prisliste med det navnet.' : err.message); }
+  });
+  $('pl-navn').addEventListener('click', async () => {
+    const id = Number($('pl-valg').value); if (!id) return;
+    const navn = (prompt('Nytt navn:', $('pl-valg').selectedOptions[0].textContent) || '').trim();
+    if (!navn) return;
+    try { sjekk(await sb.from('prislister').update({ navn }).eq('id', id)); await hentPrislister(); }
+    catch (err) { alert(/duplicate|unique/i.test(err.message) ? 'Det finnes allerede en prisliste med det navnet.' : err.message); }
+  });
+  $('pl-slett').addEventListener('click', async () => {
+    const id = Number($('pl-valg').value); if (!id) return;
+    if (!confirm('Slette prislisten «' + $('pl-valg').selectedOptions[0].textContent + '»?')) return;
+    try { sjekk(await sb.from('prislister').delete().eq('id', id)); $('pl-valg').value = ''; await hentPrislister(); }
+    catch (err) { alert(/foreign key|violates/i.test(err.message) ? 'Listen brukes av en gruppe. Velg en annen prisliste for gruppen først.' : err.message); }
+  });
+  $('pl-ny-pris').addEventListener('click', async () => {
+    const id = Number($('pl-valg').value); if (!id) return;
+    const produkt = (prompt('Plagg (som i prislisten, f.eks. Zip, Hoodie, Bukse):') || '').trim();
+    if (!produkt) return;
+    const pris = Math.round(Number(String(prompt('Pris i kroner:') || '').replace(/\s|kr|,-/gi, '')));
+    if (!(pris > 0)) { alert('Ugyldig pris.'); return; }
+    const r = await sb.from('prisliste_priser').insert({ prisliste_id: id, produkt, pris });
+    if (r.error) { alert(/duplicate|unique/i.test(r.error.message) ? produkt + ' finnes allerede i listen.' : r.error.message); return; }
+    await visPrisliste();
   });
 
   /* ---------------- Priser (standard eller per gruppe) ---------------- */
@@ -1057,6 +1153,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     $('g-apne-cr').href = crLenke(g);
     // Canva-verktøyet ligger ved siden av denne siden (lag-admin.mjs bygger begge).
     $('g-canva').href = location.pathname.replace(/\.html$/, '') + '-canva?gruppe=' + encodeURIComponent(g.id);
+    if (!S.prislister) await hentPrislister();
+    $('g-prisliste').value = g.prisliste_id ? String(g.prisliste_id) : '';
     $('g-navn').value = g.navn; $('g-kjonn').value = g.kjonn; $('g-cr').value = g.cr_navn; $('g-mobil').value = g.cr_mobil;
     $('g-frist').value = g.frist || ''; $('g-apen').value = String(g.apen); $('g-canva-lenke').value = g.canva_lenke || ''; $('g-min-trykk').value = g.min_per_trykk == null ? 5 : g.min_per_trykk;
     $('g-canva-apne').hidden = !g.canva_lenke; $('g-canva-apne').href = g.canva_lenke || '#';
@@ -1108,6 +1206,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     return [
       { ok: plagg.length > 0, krav: true, tekst: plagg.length ? plagg.length + ' varianter på bestillingssiden' : 'Ingen aktive plagg ennå (Importer fra Canva eller Legg til plagg)' },
       { ok: plagg.length > 0 && !utenBilde.length, krav: true, tekst: utenBilde.length ? utenBilde.length + ' varianter mangler bilde: ' + navn(utenBilde) : 'Alle plagg har bilde' },
+      { ok: !!g.prisliste_id, krav: true, tekst: g.prisliste_id ? 'Prisliste: ' + (((S.prislister || []).find(l => l.id === g.prisliste_id) || {}).navn || '') : 'Ingen prisliste valgt (Prisliste under Gruppen)' },
       { ok: plagg.length > 0 && !utenPris.length, krav: true, tekst: utenPris.length ? utenPris.length + ' varianter mangler pris: ' + navn(utenPris) : 'Alle plagg har pris' },
       { ok: !!(g.cr_navn && g.cr_mobil), krav: true, tekst: g.cr_navn && g.cr_mobil ? 'Klesansvarlig: ' + g.cr_navn : 'Klesansvarligs navn og mobil mangler (vises for deltakerne)' },
       { ok: !!g.frist && new Date(g.frist + 'T12:00') >= idag, krav: true, tekst: !g.frist ? 'Frist mangler' : new Date(g.frist + 'T12:00') < idag ? 'Fristen er passert' : 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') },
@@ -1165,7 +1264,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     if (navn.length < 2) { status('g-status-tekst', 'Skriv navnet på gruppen.', 'feil'); return; }
     try {
       sjekk(await sb.from('grupper').update({
-        navn, kjonn: $('g-kjonn').value, cr_navn: $('g-cr').value.trim(), cr_mobil: $('g-mobil').value.trim(),
+        navn, kjonn: $('g-kjonn').value, prisliste_id: Number($('g-prisliste').value) || null, cr_navn: $('g-cr').value.trim(), cr_mobil: $('g-mobil').value.trim(),
         frist: $('g-frist').value || null, apen: $('g-apen').value === 'true', canva_lenke: $('g-canva-lenke').value.trim(),
         min_per_trykk: Math.max(0, Math.round(Number($('g-min-trykk').value) || 0))
       }).eq('id', S.valgt.id));
@@ -1213,15 +1312,17 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const g = S.valgt, knapp = $('g-skjema-last');
     knapp.disabled = true; status('g-skjema-status', 'Lager skjemaet …');
     try {
-      const [cr, priser, ExcelJS] = await Promise.all([
+      const [cr, priser, listepriser, ExcelJS] = await Promise.all([
         sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode }).then(sjekk),
         sb.from('priser').select('gruppe_id, produkt, pris').then(sjekk),
+        g.prisliste_id ? sb.from('prisliste_priser').select('produkt, pris').eq('prisliste_id', g.prisliste_id).then(sjekk) : Promise.resolve([]),
         lastExcel()
       ]);
+      const liste = {}; listepriser.forEach(p => { liste[prisnavn(p.produkt)] = p.pris; });
       if (!cr || !cr.ok) throw new Error((cr && cr.feil) || 'Fikk ikke hentet bestillingene.');
       const egne = {}, standard = {};
       priser.forEach(p => { (p.gruppe_id === g.id ? egne : p.gruppe_id == null ? standard : {})[p.produkt.trim().toLowerCase()] = p.pris; });
-      const prisFor = produkt => { const k = String(produkt || '').trim().toLowerCase(); return egne[k] || standard[k] || 0; };
+      const prisFor = produkt => { const k = String(produkt || '').trim().toLowerCase(); return egne[k] || liste[prisnavn(produkt)] || standard[k] || 0; };
       const grid = window.FrostlineSkjema.lagRutenett(cr, { prisFor });
       const data = await window.FrostlineSkjema.tilExcel(ExcelJS, grid);
       const url = URL.createObjectURL(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
