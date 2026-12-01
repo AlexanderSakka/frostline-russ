@@ -140,6 +140,7 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .trykkvalg-linje .fliser-bilde { padding: 0; }
 .bilde-flis[disabled] { opacity: .45; cursor: not-allowed; }
 .endre-del .knapp { justify-self: start; }
+.bare-hent .endre-del .knapp { justify-self: center; }
 .kjonn-merke {
   justify-self: center; margin-top: -8px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; border: 1px solid #111111; border-radius: 999px; padding: 2px 10px;
@@ -292,6 +293,11 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   #seksjon-deg { grid-row: 1; }
   #kurv-seksjon { grid-row: 2; position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; }
   #kurv-seksjon .send-del { max-width: none; }
+  /* Trykkvalg: bare navn og mobil før bestillingen er hentet, sentrert; etterpå trykkvalget øverst til venstre. */
+  #bestill.bare-hent { grid-template-columns: minmax(0, 460px); justify-content: center; }
+  #bestill.bare-hent #seksjon-deg { grid-column: 1; }
+  #bestill.med-trykkvalg #trykkvalg-seksjon { grid-column: 1; grid-row: 1; }
+  #bestill.med-trykkvalg #seksjon-plagg { grid-row: 2 / span 2; }
   .vare { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   .vare.uten-bilde { grid-template-columns: minmax(0, 1fr); }
   .vare-bilde { align-self: stretch; }
@@ -1215,6 +1221,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   function settRundeVisning(hentet) {
     const skjul = !!(S.gruppe && S.gruppe.trykkvalg) && !hentet;
     $('seksjon-plagg').hidden = skjul; $('kurv-seksjon').hidden = skjul;
+    $('bestill').classList.toggle('bare-hent', skjul);
     oppdaterKurvlinje();
   }
 
@@ -1256,7 +1263,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       (mangler ? 'Velg trykk på plaggene under. ' : 'Alle plaggene har trykk; du kan bytte så lenge trykkvalget er åpent. ') +
       'Vil du bestille mer, legg det til lenger ned, så kommer det med når du lagrer.';
     tegnTrykkvalg(); tegnKurv();
-    $('trykkvalg-seksjon').hidden = false;
+    $('trykkvalg-seksjon').hidden = false; $('bestill').classList.add('med-trykkvalg');
     $('trykkvalg-seksjon').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -1333,7 +1340,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   function avsluttTrykkvalg() {
     if (!S.tv) return;
     S.tv = null; S.kurv = [];
-    $('trykkvalg-seksjon').hidden = true; $('trykkvalg-liste').textContent = '';
+    $('trykkvalg-seksjon').hidden = true; $('trykkvalg-liste').textContent = ''; $('bestill').classList.remove('med-trykkvalg');
     $('navn').readOnly = false; $('mobil').readOnly = false; $('hent-min').hidden = false;
     tegnKurv();
   }
