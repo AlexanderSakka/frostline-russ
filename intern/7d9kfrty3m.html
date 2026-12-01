@@ -143,8 +143,9 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <div class="felt"><label for="ny-cr">Klesansvarlig</label><input type="text" id="ny-cr"></div>
       <div class="felt smal"><label for="ny-mobil">Mobil</label><input type="tel" id="ny-mobil"></div>
       <div class="felt smal"><label for="ny-frist">Frist</label><input type="date" id="ny-frist"></div>
+      <div class="felt smal"><label for="ny-design">Design</label><select id="ny-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
       <div class="felt" style="flex-basis:100%"><span class="etikett-tekst">Prisliste</span><div class="prisvalg" id="ny-prisliste" role="radiogroup" aria-label="Prisliste"></div></div>
-      <div class="felt" style="flex-basis:100%"><label for="ny-canva">Canva-design (lenke, kan legges inn senere)</label><input type="text" id="ny-canva" placeholder="https://www.canva.com/design/..."></div>
+      <div class="felt" style="flex-basis:100%" id="ny-canva-felt"><label for="ny-canva">Canva-design (lenke, kan legges inn senere)</label><input type="text" id="ny-canva" placeholder="https://www.canva.com/design/..."></div>
       <button class="knapp hoved" type="submit">Lag gruppen</button>
     </form>
     <p class="hint">Kortnavnet er gruppens interne ID (små bokstaver, tall og bindestrek). Lenkekode, passord og klesansvarlig-kode lages automatisk.</p>
@@ -165,6 +166,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <div class="felt"><label for="fri-lenke">Deltakerlenke</label><input type="text" id="fri-lenke" placeholder="https://frostlinenorge.no/bestilling?..."></div>
       <div class="felt smal"><label for="fri-passord">Passord</label><input type="text" id="fri-passord"></div>
       <div class="felt smal"><label for="fri-frist">Frist</label><input type="date" id="fri-frist"></div>
+      <div class="felt smal"><label for="fri-design">Design</label><select id="fri-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
       <div class="felt smal"><label for="fri-min">Min. per trykk</label><input type="number" id="fri-min" min="0" value="5"></div>
       <div class="felt"><label for="fri-steg">Melding</label><select id="fri-steg"></select></div>
     </form>
@@ -215,10 +217,11 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <div class="felt"><label for="g-cr">Klesansvarlig</label><input type="text" id="g-cr"></div>
       <div class="felt smal"><label for="g-mobil">Mobil</label><input type="tel" id="g-mobil"></div>
       <div class="felt smal"><label for="g-frist">Frist</label><input type="date" id="g-frist"></div>
+      <div class="felt smal"><label for="g-design">Design</label><select id="g-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
       <div class="felt smal"><label for="g-apen">Bestilling</label><select id="g-apen"><option value="true">Åpen</option><option value="false">Stengt</option></select></div>
-      <div class="felt smal"><label for="g-min-trykk">Min. per trykk</label><input type="number" id="g-min-trykk" min="0" step="1" title="Minst så mange av hvert trykk (plagg + logo + backprint, alle farger). 0 = av."></div>
+      <div class="felt smal" id="g-min-trykk-felt"><label for="g-min-trykk">Min. per trykk</label><input type="number" id="g-min-trykk" min="0" step="1" title="Minst så mange av hvert trykk (plagg + logo + backprint, alle farger). 0 = av."></div>
       <div class="felt" style="flex-basis:100%"><span class="etikett-tekst">Prisliste</span><div class="prisvalg" id="g-prisliste" role="radiogroup" aria-label="Prisliste"></div></div>
-      <div class="felt" style="flex-basis:100%"><label for="g-canva-lenke">Canva-design</label><input type="text" id="g-canva-lenke" placeholder="https://www.canva.com/design/..."></div>
+      <div class="felt" style="flex-basis:100%" id="g-canva-felt"><label for="g-canva-lenke">Canva-design</label><input type="text" id="g-canva-lenke" placeholder="https://www.canva.com/design/..."></div>
       <button class="knapp hoved" type="submit">Lagre</button>
     </form>
     <p class="status" id="g-status-tekst"></p>
@@ -233,6 +236,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     </table></div>
     <div class="rad">
       <a class="knapp hoved" id="g-canva" target="_blank" rel="noopener">Importer fra Canva</a>
+      <span class="hint" id="g-uten-logo-hint" hidden>Gruppen er uten logo: legg til plaggene med «Legg til rad» eller kopier fra en annen gruppe. Bilde er valgfritt. Logo senere: sett Design til «Med logo», lagre og importer fra Canva. Plaggene som er bestilt, får bare bildet, så bestillingene står.</span>
       <button class="knapp" id="g-nytt-plagg">Legg til rad</button>
       <div class="felt smal" style="flex-basis:220px"><select id="g-kopier-fra" aria-label="Kopier plagg fra gruppe"><option value="">Kopier plagg fra …</option></select></div>
       <button class="knapp" id="g-kopier">Kopier</button>
@@ -247,7 +251,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <div class="rad"><button class="knapp" id="g-ny-pris">Legg til pris</button></div>
   </div>
 
-  <div class="kort">
+  <div class="kort" id="g-canva-kort">
     <h2>Canva</h2>
     <div class="rad">
       <a class="knapp" id="g-canva-apne" target="_blank" rel="noopener">Åpne designet i Canva</a>
@@ -650,7 +654,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   const linjer = (...l) => l.filter(x => x !== null && x !== undefined && x !== false).join('\n');
 
   /**
-   * d: { kjonn: 'dame' | 'herre', gruppe, crNavn, lenke, passord, frist (YYYY-MM-DD), min,
+   * d: { kjonn: 'dame' | 'herre', utenLogo (bare plagg, ingen trykk), gruppe, crNavn, lenke, passord, frist (YYYY-MM-DD), min,
    *      storrelser, under: [{ navn, antall }], bestillinger, plagg }
    * Gir meldingsteksten for steget, klar til å lime inn i Messenger.
    */
@@ -659,11 +663,42 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const jente = d.kjonn !== 'herre';
     const navn = fornavn(d.crNavn);
     const gruppe = d.gruppe || 'gruppa';
-    const min = Number(d.min) || 0;
+    const utenLogo = !!d.utenLogo;
+    const min = utenLogo ? 0 : Number(d.min) || 0;
     const str = d.storrelser || STORRELSER;
     const frist = dato(d.frist);
     const pw = d.passord ? 'Passord: ' + d.passord : null;
     const under = (d.under || []).filter(t => t.antall > 0 && t.antall < min);
+
+    if (steg === 'sjekk' && utenLogo) {
+      return jente ? linjer(
+        'Hei' + (navn ? ' ' + navn : '') + '! 💛',
+        'Før vi sender ut bestillingslenken til ' + gruppe + ', vil vi bare at dere ser over utvalget en siste gang. Når lenken er ute, låser vi plaggene, så det er nå dere kan endre ting.',
+        '',
+        'Se gjerne over:',
+        '• Hvilke plagg og farger dere vil ha med',
+        '• Hvilke plagg som skal ha egennavn',
+        '',
+        'Litt praktisk:',
+        '• Størrelsesguiden ligger her: ' + str,
+        '• Betaling: 50 % når dere bestiller, og de siste 50 % en måned etter.',
+        '',
+        'Si ifra når alt ser bra ut, så sender vi lenken ✨'
+      ) : linjer(
+        'Heisann' + (navn ? ' ' + navn : '') + '!',
+        'Før vi sender bestillingslenken til ' + gruppe + ': ta en siste titt på utvalget. Når lenken er ute, er plaggene låst, så endringer må skje nå.',
+        '',
+        'Sjekk:',
+        '• Hvilke plagg og farger dere vil ha',
+        '• Hvilke plagg som skal ha egennavn',
+        '',
+        'Greit å vite:',
+        '• Størrelser: ' + str,
+        '• Betaling: 50 % når dere bestiller, resten en måned etter.',
+        '',
+        'Gi en lyd når alt ser bra ut, så sender vi lenken 👊'
+      );
+    }
 
     if (steg === 'sjekk') {
       return jente ? linjer(
@@ -710,7 +745,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
         'Noen småting:',
         '• Sjekk størrelsene før du bestiller: ' + str,
         min ? '• Hvert trykk må bestilles minst ' + min + ' ganger i gruppa til sammen (fargen teller ikke), så snakk gjerne sammen om hvilke dere går for.' : null,
-        '• Trykkene er bestemt, så velg blant de som ligger på siden.',
+        utenLogo ? null : '• Trykkene er bestemt, så velg blant de som ligger på siden.',
         '• Har du bestilt og vil endre noe? Skriv samme navn og mobil, og trykk «Hent bestillingen din».',
         '• Bare egennavn som er etternavnet ditt kommer på navnelisten. Kallenavn på ekstra plagg er helt greit, de kommer bare ikke på lista.',
         '• Betaling: 50 % når dere bestiller, og resten en måned etter.',
@@ -726,7 +761,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
         'Kort fortalt:',
         '• Sjekk størrelsene først: ' + str,
         min ? '• Minst ' + min + ' av hvert trykk i gruppa totalt, fargen teller ikke. Snakk sammen om hvilke dere går for.' : null,
-        '• Trykkene er låst, velg blant de som ligger der.',
+        utenLogo ? null : '• Trykkene er låst, velg blant de som ligger der.',
         '• Vil du endre bestillingen? Samme navn og mobil, så «Hent bestillingen din».',
         '• Bare egennavn som er etternavnet ditt havner på navnelista. Kallenavn på ekstra plagg går fint, de kommer bare ikke på lista.',
         '• Betaling: 50 % når dere bestiller, resten en måned etter.',
@@ -938,7 +973,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const neste = M.nesteSteg(g, Object.fromEntries(logg.map(m => [m.steg, m.sendt])));
     const bestillinger = cr.bestillinger || [];
     const data = {
-      kjonn: g.kjonn, gruppe: g.navn, crNavn: g.cr_navn, lenke: lenke(g), passord: g.passord, frist: g.frist,
+      kjonn: g.kjonn, utenLogo: !!g.uten_logo, gruppe: g.navn, crNavn: g.cr_navn, lenke: lenke(g), passord: g.passord, frist: g.frist,
       min: Number(cr.minimumPerTrykk) || 0, under: cr.trykk || [], bestillinger: bestillinger.length,
       plagg: bestillinger.reduce((a, b) => a + (b.linjer || []).reduce((s, l) => s + (Number(l.antall) || 0), 0), 0)
     };
@@ -968,8 +1003,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   M.STEG.forEach(s => $('fri-steg').append(el('option', { value: s.id, text: s.tittel })));
   function friMelding() {
     $('fri-tekst').value = M.lagMelding($('fri-steg').value, {
-      kjonn: $('fri-kjonn').value, gruppe: $('fri-gruppe').value.trim(), crNavn: $('fri-cr').value.trim(), lenke: $('fri-lenke').value.trim(),
-      passord: $('fri-passord').value.trim(), frist: $('fri-frist').value, min: Number($('fri-min').value) || 0
+      kjonn: $('fri-kjonn').value, utenLogo: $('fri-design').value === 'uten', gruppe: $('fri-gruppe').value.trim(), crNavn: $('fri-cr').value.trim(), lenke: $('fri-lenke').value.trim(),
+      passord: $('fri-passord').value.trim(), frist: $('fri-frist').value, min: $('fri-design').value === 'uten' ? 0 : Number($('fri-min').value) || 0
     });
   }
   $('fri-skjema').addEventListener('input', friMelding);
@@ -1025,9 +1060,10 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     try {
       const g = sjekk(await sb.from('grupper').insert({
         id, navn, kjonn: $('ny-kjonn').value, prisliste_id: valgtPrisliste('ny-prisliste'), cr_navn: $('ny-cr').value.trim(),
-        cr_mobil: $('ny-mobil').value.trim(), frist: $('ny-frist').value || null, canva_lenke: $('ny-canva').value.trim()
+        cr_mobil: $('ny-mobil').value.trim(), frist: $('ny-frist').value || null,
+        uten_logo: $('ny-design').value === 'uten', canva_lenke: $('ny-design').value === 'uten' ? '' : $('ny-canva').value.trim()
       }).select().single());
-      $('ny-skjema').reset(); idRort = false; $('ny-gruppe').hidden = true; status('ny-status', '');
+      $('ny-skjema').reset(); $('ny-canva-felt').hidden = false; idRort = false; $('ny-gruppe').hidden = true; status('ny-status', '');
       await visGruppe(g.id);
     } catch (err) {
       status('ny-status', /grupper_canva_design/i.test(err.message) ? 'Det Canva-designet hører allerede til en annen gruppe.'
@@ -1204,7 +1240,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     if (!S.prislister) await hentPrislister();
     tegnPrisvalg('g-prisliste', g.prisliste_id, false);
     $('g-navn').value = g.navn; $('g-kjonn').value = g.kjonn; $('g-cr').value = g.cr_navn; $('g-mobil').value = g.cr_mobil;
-    $('g-frist').value = g.frist || ''; $('g-apen').value = String(g.apen); $('g-canva-lenke').value = g.canva_lenke || ''; $('g-min-trykk').value = g.min_per_trykk == null ? 5 : g.min_per_trykk;
+    $('g-frist').value = g.frist || ''; $('g-apen').value = String(g.apen); $('g-design').value = g.uten_logo ? 'uten' : 'logo'; visDesign('g'); $('g-canva-lenke').value = g.canva_lenke || ''; $('g-min-trykk').value = g.min_per_trykk == null ? 5 : g.min_per_trykk;
     $('g-canva-apne').hidden = !g.canva_lenke; $('g-canva-apne').href = g.canva_lenke || '#';
     $('g-canva-import').href = $('g-canva').href;
     $('g-canva-hint').textContent = g.canva_lenke
@@ -1248,20 +1284,21 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   // plaggene slik bestillingssiden ser dem (hent_cr_data: aktive plagg for gruppens kjønn, med pris).
   function klarSjekk(g, cr) {
     const plagg = cr.produkter || [];
-    const utenBilde = plagg.filter(p => !p.bilde), utenPris = plagg.filter(p => !(Number(p.pris) > 0));
+    const utenBilde = g.uten_logo ? [] : plagg.filter(p => !p.bilde), utenPris = plagg.filter(p => !(Number(p.pris) > 0));
     const navn = liste => [...new Set(liste.map(p => p.produkt + (p.variant ? ' (' + p.variant + ')' : '')))].slice(0, 4).join(', ') + (liste.length > 4 ? ' …' : '');
     const idag = new Date(); idag.setHours(0, 0, 0, 0);
     return [
-      { ok: plagg.length > 0, krav: true, tekst: plagg.length ? plagg.length + ' varianter på bestillingssiden' : 'Ingen aktive plagg ennå (Importer fra Canva eller Legg til plagg)' },
-      { ok: plagg.length > 0 && !utenBilde.length, krav: true, tekst: utenBilde.length ? utenBilde.length + ' varianter mangler bilde: ' + navn(utenBilde) : 'Alle plagg har bilde' },
+      { ok: plagg.length > 0, krav: true, tekst: plagg.length ? plagg.length + ' varianter på bestillingssiden' : (g.uten_logo ? 'Ingen aktive plagg ennå (Legg til rad under Plagg)' : 'Ingen aktive plagg ennå (Importer fra Canva eller Legg til plagg)') },
+      g.uten_logo ? { ok: true, krav: false, tekst: 'Uten logo: plaggene trenger ikke bilde' }
+        : { ok: plagg.length > 0 && !utenBilde.length, krav: true, tekst: utenBilde.length ? utenBilde.length + ' varianter mangler bilde: ' + navn(utenBilde) : 'Alle plagg har bilde' },
       { ok: !!g.prisliste_id, krav: true, tekst: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt (Prisliste under Gruppen)' },
       { ok: plagg.length > 0 && !utenPris.length, krav: true, tekst: utenPris.length ? utenPris.length + ' varianter mangler pris: ' + navn(utenPris) : 'Alle plagg har pris' },
       { ok: !!(g.cr_navn && g.cr_mobil), krav: true, tekst: g.cr_navn && g.cr_mobil ? 'Klesansvarlig: ' + g.cr_navn : 'Klesansvarligs navn og mobil mangler (vises for deltakerne)' },
       { ok: !!g.frist && new Date(g.frist + 'T12:00') >= idag, krav: true, tekst: !g.frist ? 'Frist mangler' : new Date(g.frist + 'T12:00') < idag ? 'Fristen er passert' : 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') },
       { ok: !!g.apen, krav: true, tekst: g.apen ? 'Bestillingen er åpen' : 'Bestillingen er stengt (Bestilling: Åpen under Gruppen)' },
       { ok: !!g.passord, krav: false, tekst: g.passord ? 'Passord satt' : 'Uten passord kan alle med lenken bestille' },
-      { ok: !!g.canva_lenke, krav: false, tekst: g.canva_lenke ? 'Canva-designet er koblet til gruppen' : 'Canva-designet er ikke koblet til gruppen' }
-    ];
+      g.uten_logo ? null : { ok: !!g.canva_lenke, krav: false, tekst: g.canva_lenke ? 'Canva-designet er koblet til gruppen' : 'Canva-designet er ikke koblet til gruppen' }
+    ].filter(Boolean);
   }
   function visKlar(g, cr) {
     $('g-klar-kort').hidden = !!g.anonymisert;
@@ -1306,6 +1343,17 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     sjekk(await sb.from('grupper').update({ passord: pw }).eq('id', S.valgt.id));
     await visGruppe(S.valgt.id);
   });
+  // Uten logo: ingen Canva, ingen minimum per trykk. g = 'g' (Gruppen) eller 'ny' (Ny gruppe).
+  function visDesign(hvor) {
+    const uten = $(hvor + '-design').value === 'uten';
+    $(hvor + '-canva-felt').hidden = uten;
+    if (hvor === 'g') {
+      $('g-min-trykk-felt').hidden = uten; $('g-canva-kort').hidden = uten;
+      $('g-canva').hidden = uten; $('g-uten-logo-hint').hidden = !uten;
+    }
+  }
+  $('ny-design').addEventListener('change', () => visDesign('ny'));
+  $('g-design').addEventListener('change', () => visDesign('g'));
   $('g-skjema').addEventListener('submit', async e => {
     e.preventDefault();
     const navn = $('g-navn').value.trim();
@@ -1313,8 +1361,11 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     try {
       sjekk(await sb.from('grupper').update({
         navn, kjonn: $('g-kjonn').value, prisliste_id: valgtPrisliste('g-prisliste'), cr_navn: $('g-cr').value.trim(), cr_mobil: $('g-mobil').value.trim(),
-        frist: $('g-frist').value || null, apen: $('g-apen').value === 'true', canva_lenke: $('g-canva-lenke').value.trim(),
-        min_per_trykk: Math.max(0, Math.round(Number($('g-min-trykk').value) || 0))
+        frist: $('g-frist').value || null, apen: $('g-apen').value === 'true', uten_logo: $('g-design').value === 'uten',
+        canva_lenke: $('g-canva-lenke').value.trim(),
+        // Tilbake til med logo: minimum per trykk på igjen (databasen satte det til 0).
+        min_per_trykk: $('g-design').value === 'uten' ? 0 : S.valgt.uten_logo && !Number($('g-min-trykk').value) ? 5
+          : Math.max(0, Math.round(Number($('g-min-trykk').value) || 0))
       }).eq('id', S.valgt.id));
       await visGruppe(S.valgt.id);
       status('g-status-tekst', 'Lagret.', 'ok');
