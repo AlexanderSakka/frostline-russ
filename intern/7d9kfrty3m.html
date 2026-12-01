@@ -271,6 +271,20 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <p class="status" id="g-skjema-status"></p>
   </div>
 
+  <div class="kort" id="g-trykkvalg-kort">
+    <h2>Trykkvalg</h2>
+    <p class="hint">For en gruppe som bestilte uten logo: når logoen er klar og importert fra Canva (Design: Med logo), åpner du trykkvalget. Da henter hver deltaker bestillingen sin med navn og mobil, også betalte, velger trykk på plaggene og kan bestille mer. Plagg med bare ett mulig trykk får det med en gang.</p>
+    <p id="g-tv-status"></p>
+    <div class="rad">
+      <div class="felt smal"><label for="g-tv-frist">Frist for trykkvalg</label><input type="date" id="g-tv-frist"></div>
+      <button class="knapp hoved" id="g-tv-apne" type="button">Åpne trykkvalget</button>
+      <button class="knapp" id="g-tv-avslutt" type="button">Avslutt: resten får første trykk</button>
+    </div>
+    <div id="g-tv-mangler"></div>
+    <div id="g-tv-meldinger"></div>
+    <p class="status" id="g-tv-status-tekst"></p>
+  </div>
+
   <div class="kort" id="g-meldinger-kort">
     <h2>Meldinger til gruppen</h2>
     <p class="hint">Standardmeldingene til Messenger, fylt ut med gruppens lenke, passord, frist og tall. Ett steg om gangen: kopier, send til klesansvarlig, og merk som sendt. Jentegrupper og guttegrupper får hver sin tone (kjønn under Gruppen).</p>
@@ -655,7 +669,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
 
   /**
    * d: { kjonn: 'dame' | 'herre', utenLogo (bare plagg, ingen trykk), gruppe, crNavn, lenke, passord, frist (YYYY-MM-DD), min,
-   *      storrelser, under: [{ navn, antall }], bestillinger, plagg }
+   *      storrelser, under: [{ navn, antall }], bestillinger, plagg, trykkvalgFrist, mangler: [navn] }
    * Gir meldingsteksten for steget, klar til å lime inn i Messenger.
    */
   function lagMelding(steg, d) {
@@ -669,6 +683,54 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const frist = dato(d.frist);
     const pw = d.passord ? 'Passord: ' + d.passord : null;
     const under = (d.under || []).filter(t => t.antall > 0 && t.antall < min);
+
+    // Trykkvalg: logoen kom etter at gruppen bestilte (ikke i STEG; personalsiden viser dem under Trykkvalg).
+    if (steg === 'trykkvalg') {
+      const tvFrist = dato(d.trykkvalgFrist);
+      return jente ? linjer(
+        'Logoen er klar! 💛',
+        '',
+        'Nå kan alle gå inn og velge trykk på plaggene de har bestilt: ' + (d.lenke || ''),
+        pw,
+        tvFrist ? 'Frist: ' + tvFrist : null,
+        '',
+        'Sånn gjør du det:',
+        '• Skriv navnet og mobilnummeret du bestilte med, og trykk «Velg trykk på plaggene dine».',
+        '• Velg trykk på hvert plagg, og trykk «Lagre trykkvalg».',
+        '• Har du lyst på mer, kan du legge det til samtidig.',
+        '• Det du har betalt, står. Legger du til noe, får du beskjed om mellomlegget.',
+        '',
+        'Velger du ikke innen fristen, får plaggene det første trykket ✨'
+      ) : linjer(
+        'Logoen er klar 🔥',
+        '',
+        'Gå inn og velg trykk på plaggene dere har bestilt: ' + (d.lenke || ''),
+        pw,
+        tvFrist ? 'Frist: ' + tvFrist : null,
+        '',
+        'Kort fortalt:',
+        '• Navn og mobil som da du bestilte, så «Velg trykk på plaggene dine».',
+        '• Velg trykk på hvert plagg og trykk «Lagre trykkvalg».',
+        '• Vil du ha mer, legg det til samtidig.',
+        '• Det du har betalt står. Legger du til noe, kommer mellomlegget.',
+        '',
+        'Velger du ikke før fristen, blir det første trykket 👊'
+      );
+    }
+    if (steg === 'trykkvalg-paminnelse') {
+      const tvFrist = dato(d.trykkvalgFrist), mangler = d.mangler || [];
+      return jente ? linjer(
+        'Hei! Liten påminnelse om trykkvalget 💛',
+        mangler.length ? 'Disse har ikke valgt trykk ennå: ' + mangler.join(', ') : null,
+        'Gå inn her, skriv navn og mobil og velg trykk: ' + (d.lenke || ''),
+        tvFrist ? 'Frist: ' + tvFrist + '. Etter det får plaggene det første trykket.' : 'Etter fristen får plaggene det første trykket.'
+      ) : linjer(
+        'Påminnelse: velg trykk 👊',
+        mangler.length ? 'Mangler fortsatt: ' + mangler.join(', ') : null,
+        'Navn og mobil her, så velger dere trykk: ' + (d.lenke || ''),
+        tvFrist ? 'Frist: ' + tvFrist + '. Etter det blir det første trykket.' : 'Etter fristen blir det første trykket.'
+      );
+    }
 
     if (steg === 'sjekk' && utenLogo) {
       return jente ? linjer(
@@ -1265,6 +1327,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const cr = sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode }));
     visNavnsjekk(cr);
     visKlar(g, cr);
+    visTrykkvalg(g, cr);
     await visMeldinger(g, cr);
     const min = Number(cr.minimumPerTrykk) || 0;
     if (!min) { rot.append(el('p', { class: 'hint', text: 'Ingen minimum per trykk for denne gruppen.' })); return; }
@@ -1300,6 +1363,59 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       g.uten_logo ? null : { ok: !!g.canva_lenke, krav: false, tekst: g.canva_lenke ? 'Canva-designet er koblet til gruppen' : 'Canva-designet er ikke koblet til gruppen' }
     ].filter(Boolean);
   }
+  // Trykkvalg: status, hvem som mangler, meldingene til gruppechatten.
+  function visTrykkvalg(g, cr) {
+    $('g-trykkvalg-kort').hidden = !!g.anonymisert;
+    const tv = cr.trykkvalg || { apen: false, mangler: [] }, ventes = (tv.mangler || []).filter(m => m.valg > 0), borte = (tv.mangler || []).filter(m => !m.valg);
+    const personer = [...new Set(ventes.map(m => m.navn))];
+    const st = $('g-tv-status');
+    st.className = 'status ' + (tv.apen ? 'ok' : '');
+    st.textContent = tv.apen ? 'Åpent' + (tv.frist ? ' til ' + new Date(tv.frist + 'T12:00').toLocaleDateString('nb-NO') : '') + '. ' +
+        (personer.length ? personer.length + ' personer har ikke valgt (' + ventes.length + ' plaggrader).' : 'Alle har valgt trykk.')
+      : ventes.length ? 'Ikke åpent, men ' + ventes.length + ' plaggrader venter på trykk.' : 'Ikke åpent.';
+    $('g-tv-frist').value = tv.frist || $('g-tv-frist').value || '';
+    $('g-tv-apne').textContent = tv.apen ? 'Oppdater (nye trykk fra Canva)' : 'Åpne trykkvalget';
+    $('g-tv-avslutt').hidden = !tv.apen && !ventes.length;
+    const m = $('g-tv-mangler'); m.textContent = '';
+    if (ventes.length) m.append(el('ul', {}, personer.map(n => el('li', { text: n + ': ' + ventes.filter(x => x.navn === n).map(x => x.produkt + ' ' + x.variant + ' ' + x.storrelse + (x.antall > 1 ? ' × ' + x.antall : '')).join(', ') }))));
+    if (borte.length) m.append(el('p', { class: 'status feil', text: borte.length + ' plaggrader i bestillingene finnes ikke lenger i katalogen og har ingen trykk å velge: ' + borte.map(x => x.navn + ' (' + x.produkt + ' ' + x.variant + ')').join(', ') + '. Legg plagget inn igjen eller endre bestillingen.' }));
+    const mel = $('g-tv-meldinger'); mel.textContent = '';
+    if (tv.apen) {
+      const data = { kjonn: g.kjonn, lenke: lenke(g), passord: g.passord, trykkvalgFrist: tv.frist, mangler: personer };
+      [['trykkvalg', 'Melding: trykkvalget er åpent'], ['trykkvalg-paminnelse', 'Melding: påminnelse']].forEach(([steg, tittel]) => {
+        const tekst = M.lagMelding(steg, data);
+        mel.append(el('details', {}, el('summary', { text: tittel }),
+          el('textarea', { class: 'melding', rows: String(Math.min(16, tekst.split(String.fromCharCode(10)).length + 1)), readonly: true, 'aria-label': tittel, text: tekst }),
+          el('button', { type: 'button', class: 'knapp', onclick: e => kopierTekst(tekst, e.currentTarget) }, 'Kopier meldingen')));
+      });
+    }
+    S.trykkMangler = ventes.length;
+  }
+  $('g-tv-apne').addEventListener('click', async () => {
+    const g = S.valgt;
+    if (!confirm('Åpne trykkvalget for ' + g.navn + '? Plagg uten logo som nå har varianter med logo, skjules for nye bestillinger, og deltakerne kan velge trykk på det de har bestilt.')) return;
+    status('g-tv-status-tekst', 'Åpner …');
+    try {
+      const r = sjekk(await sb.rpc('apne_trykkvalg', { gruppe: g.id, frist: $('g-tv-frist').value || null }));
+      if (!r.ok) throw new Error(r.feil);
+      await visGruppe(g.id);
+      status('g-tv-status-tekst', r.apnet
+        ? 'Trykkvalget er åpent. ' + r.mangler + ' plaggrader venter på valg' + (r.automatisk ? ', ' + r.automatisk + ' fikk trykket med en gang' : '') + (r.deaktivert ? ', ' + r.deaktivert + ' plaggrader uten logo er skjult' : '') + '. Send meldingen under til gruppechatten.'
+        : 'Ingen plagg har flere trykk å velge mellom, så trykkvalget trengs ikke.' + (r.automatisk ? ' ' + r.automatisk + ' plaggrader fikk trykket med en gang.' : ''), 'ok');
+    } catch (e) { status('g-tv-status-tekst', e.message, 'feil'); }
+  });
+  $('g-tv-avslutt').addEventListener('click', async () => {
+    const g = S.valgt;
+    if (!confirm('Avslutte trykkvalget for ' + g.navn + '? De som ikke har valgt, får det første trykket i sin størrelse.')) return;
+    status('g-tv-status-tekst', 'Avslutter …');
+    try {
+      const r = sjekk(await sb.rpc('avslutt_trykkvalg', { gruppe: g.id }));
+      if (!r.ok) throw new Error(r.feil);
+      await visGruppe(g.id);
+      status('g-tv-status-tekst', 'Trykkvalget er avsluttet. ' + r.valgt + ' plaggrader fikk første trykk.' + (r.utenValg ? ' ' + r.utenValg + ' har ingen trykk å velge og må ordnes for hånd.' : ''), r.utenValg ? 'feil' : 'ok');
+    } catch (e) { status('g-tv-status-tekst', e.message, 'feil'); }
+  });
+
   function visKlar(g, cr) {
     $('g-klar-kort').hidden = !!g.anonymisert;
     const punkter = klarSjekk(g, cr);
@@ -1419,6 +1535,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       ]);
       const liste = {}; listepriser.forEach(p => { liste[prisnavn(p.produkt)] = p.pris; });
       if (!cr || !cr.ok) throw new Error((cr && cr.feil) || 'Fikk ikke hentet bestillingene.');
+      const ventes = ((cr.trykkvalg || {}).mangler || []).filter(m => m.valg > 0);
+      if (ventes.length) throw new Error(ventes.length + ' plaggrader venter fortsatt på trykkvalg. Avslutt trykkvalget først (under Trykkvalg).');
       const egne = {}, standard = {};
       priser.forEach(p => { (p.gruppe_id === g.id ? egne : p.gruppe_id == null ? standard : {})[p.produkt.trim().toLowerCase()] = p.pris; });
       const prisFor = produkt => { const k = String(produkt || '').trim().toLowerCase(); return egne[k] || liste[prisnavn(produkt)] || standard[k] || 0; };
