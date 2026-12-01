@@ -60,6 +60,11 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 .status { font-size: 13px; color: var(--dempet); min-height: 1.2em; }
 .status.feil { color: var(--fare); }
 .status.ok { color: var(--ok); }
+textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 1.45; padding: 10px; border: 1px solid var(--linje, #ccc); border-radius: 6px; resize: vertical; margin-top: 8px; }
+.steg { border-top: 1px solid var(--linje, #ddd); padding: 12px 0 4px; }
+.steg:first-child { border-top: 0; }
+.steg h3 { margin: 0; font-size: 15px; }
+.steg .naar { margin: 2px 0 0; }
 .sjekkliste { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
 .sjekkliste li.ok { color: var(--ok); }
 .sjekkliste li.feil { color: var(--fare); }
@@ -117,7 +122,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     <form id="ny-skjema" class="rad" novalidate>
       <div class="felt"><label for="ny-navn">Navn</label><input type="text" id="ny-navn" placeholder="Oslo jenter, BS"></div>
       <div class="felt smal"><label for="ny-id">Kortnavn</label><input type="text" id="ny-id" placeholder="bs"></div>
-      <div class="felt smal"><label for="ny-kjonn">Kjønn</label><select id="ny-kjonn"><option value="">Blandet</option><option value="dame">Dame</option><option value="herre">Herre</option></select></div>
+      <div class="felt smal"><label for="ny-kjonn">Kjønn</label><select id="ny-kjonn"><option value="">Velg …</option><option value="dame">Jenter (dame)</option><option value="herre">Gutter (herre)</option></select></div>
       <div class="felt"><label for="ny-cr">Klesansvarlig</label><input type="text" id="ny-cr"></div>
       <div class="felt smal"><label for="ny-mobil">Mobil</label><input type="tel" id="ny-mobil"></div>
       <div class="felt smal"><label for="ny-frist">Frist</label><input type="date" id="ny-frist"></div>
@@ -128,10 +133,27 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     <p class="status" id="ny-status"></p>
   </div>
   <div class="tabell"><table>
-    <thead><tr><th>Gruppe</th><th>Kjønn</th><th>Status</th><th>Frist</th><th>Bestillinger</th><th>Betalt</th><th>Plagg</th></tr></thead>
+    <thead><tr><th>Gruppe</th><th>Kjønn</th><th>Status</th><th>Frist</th><th>Bestillinger</th><th>Betalt</th><th>Plagg</th><th>Neste melding</th></tr></thead>
     <tbody id="gruppe-rader"></tbody>
   </table></div>
   <p class="status" id="oversikt-status"></p>
+  <div class="kort">
+    <h2>Meldinger for grupper i Google-arket</h2>
+    <p class="hint">Samme standardmeldinger som under hver gruppe her, for gruppene som fortsatt ligger i Google-arket (BS). Fyll inn, velg steg, kopier til Messenger.</p>
+    <form id="fri-skjema" class="rad" novalidate>
+      <div class="felt"><label for="fri-gruppe">Gruppe</label><input type="text" id="fri-gruppe" placeholder="Oslo jenter, BS"></div>
+      <div class="felt smal"><label for="fri-kjonn">Kjønn</label><select id="fri-kjonn"><option value="dame">Jenter</option><option value="herre">Gutter</option></select></div>
+      <div class="felt"><label for="fri-cr">Klesansvarlig</label><input type="text" id="fri-cr"></div>
+      <div class="felt"><label for="fri-lenke">Deltakerlenke</label><input type="text" id="fri-lenke" placeholder="https://frostlinenorge.no/bestilling?..."></div>
+      <div class="felt smal"><label for="fri-passord">Passord</label><input type="text" id="fri-passord"></div>
+      <div class="felt smal"><label for="fri-frist">Frist</label><input type="date" id="fri-frist"></div>
+      <div class="felt smal"><label for="fri-min">Min. per trykk</label><input type="number" id="fri-min" min="0" value="5"></div>
+      <div class="felt"><label for="fri-steg">Melding</label><select id="fri-steg"></select></div>
+    </form>
+    <textarea id="fri-tekst" class="melding" rows="12" readonly aria-label="Meldingen"></textarea>
+    <div class="rad"><button class="knapp hoved" id="fri-kopier" type="button">Kopier meldingen</button></div>
+  </div>
+
   <div class="kort">
     <h2>Standardpriser</h2>
     <p class="hint">Gjelder alle grupper som ikke har egen pris på plagget. Pris per plagg (f.eks. «Hoodie»), ikke per variant.</p>
@@ -163,7 +185,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     <h2>Gruppen</h2>
     <form id="g-skjema" class="rad" novalidate>
       <div class="felt"><label for="g-navn">Navn</label><input type="text" id="g-navn"></div>
-      <div class="felt smal"><label for="g-kjonn">Kjønn</label><select id="g-kjonn"><option value="">Blandet</option><option value="dame">Dame</option><option value="herre">Herre</option></select></div>
+      <div class="felt smal"><label for="g-kjonn">Kjønn</label><select id="g-kjonn"><option value="dame">Jenter (dame)</option><option value="herre">Gutter (herre)</option></select></div>
       <div class="felt"><label for="g-cr">Klesansvarlig</label><input type="text" id="g-cr"></div>
       <div class="felt smal"><label for="g-mobil">Mobil</label><input type="tel" id="g-mobil"></div>
       <div class="felt smal"><label for="g-frist">Frist</label><input type="date" id="g-frist"></div>
@@ -216,6 +238,12 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
     <div class="rad"><button class="knapp hoved" id="g-skjema-last">Last ned bestillingsskjema</button></div>
     <p class="hint">Excel-fil i Macan-formatet: totaloversikt, navneblokker for plagg med egennavn og navnelisten i klesansvarligs rekkefølge (bare egennavn som er likt etternavnet). Lages av de aktive bestillingene akkurat nå. Hele oversikten og betaling ligger på klesansvarlig-siden.</p>
     <p class="status" id="g-skjema-status"></p>
+  </div>
+
+  <div class="kort" id="g-meldinger-kort">
+    <h2>Meldinger til gruppen</h2>
+    <p class="hint">Standardmeldingene til Messenger, fylt ut med gruppens lenke, passord, frist og tall. Ett steg om gangen: kopier, send til klesansvarlig, og merk som sendt. Jentegrupper og guttegrupper får hver sin tone (kjønn under Gruppen).</p>
+    <div id="g-meldinger"></div>
   </div>
 
   <div class="kort">
@@ -554,6 +582,204 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   rot.FrostlineSkjema = { lagRutenett, tilExcel, filnavn, navnelisteSjekk: navnelisteSjekk_ };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
+<script>/* Standardmeldinger til gruppene (Messenger), 2026-12-01.
+ *
+ * Mathilde: én fast måte å snakke med gruppene om bestillingsskjemaet på, rolig og
+ * avslappet, én versjon for jentegrupper og én for guttegrupper (språket er ulikt; blandede
+ * grupper finnes ikke). Det som alltid skal sies:
+ *   - minst N av hvert trykk, fargen på plagget spiller ingen rolle (trykkfilene våre)
+ *   - størrelsesguiden, frostlinenorge.no/storrelser
+ *   - når lenken er sendt, er trykkene låst (BS ville fjerne trykket bak på buksa etterpå)
+ *   - faktura: 50 % når de bestiller, 50 % en måned etter
+ *
+ * Fem steg i fast rekkefølge, hvert med en melding personalet kopierer til Messenger og
+ * merker som sendt på personalsiden (tabellen gruppe_meldinger):
+ *   sjekk      før lenken: klesansvarlig ser over trykkene, siste sjanse til å endre
+ *   lenke      lenken, passordet og fristen, til gruppechatten
+ *   paminnelse noen dager før fristen, med trykk som mangler bestillinger
+ *   stengt     etter fristen: oppsummering og første faktura
+ *   faktura2   en måned etter: siste 50 %
+ *
+ * Vanlig skript, ikke modul: legger FrostlineMeldinger på globalThis (lag-admin.mjs bygger
+ * det inn i personalsiden; russeklaer/meldinger/test.mjs laster det med vm).
+ */
+(function (rot) {
+  const STORRELSER = 'https://frostlinenorge.no/storrelser';
+
+  const STEG = [
+    { id: 'sjekk', tittel: 'Før lenken: sjekk trykkene', til: 'Klesansvarlig', naar: 'Før lenken sendes' },
+    { id: 'lenke', tittel: 'Bestillingslenken', til: 'Klesansvarlig, til gruppechatten', naar: 'Når klesansvarlig har sagt at trykkene er riktige' },
+    { id: 'paminnelse', tittel: 'Påminnelse om fristen', til: 'Klesansvarlig, til gruppechatten', naar: 'Tre dager før fristen' },
+    { id: 'stengt', tittel: 'Bestillingen er stengt', til: 'Klesansvarlig', naar: 'Etter fristen, når bestillingen er stengt' },
+    { id: 'faktura2', tittel: 'Faktura 2', til: 'Klesansvarlig', naar: 'En måned etter at bestillingen ble stengt' }
+  ];
+
+  const dato = iso => {
+    if (!iso) return '';
+    const d = new Date(String(iso).length === 10 ? iso + 'T12:00:00' : iso);
+    return isNaN(d) ? '' : d.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Oslo' });
+  };
+  const fornavn = navn => String(navn || '').trim().split(/\s+/)[0] || '';
+  const linjer = (...l) => l.filter(x => x !== null && x !== undefined && x !== false).join('\n');
+
+  /**
+   * d: { kjonn: 'dame' | 'herre', gruppe, crNavn, lenke, passord, frist (YYYY-MM-DD), min,
+   *      storrelser, under: [{ navn, antall }], bestillinger, plagg }
+   * Gir meldingsteksten for steget, klar til å lime inn i Messenger.
+   */
+  function lagMelding(steg, d) {
+    d = d || {};
+    const jente = d.kjonn !== 'herre';
+    const navn = fornavn(d.crNavn);
+    const gruppe = d.gruppe || 'gruppa';
+    const min = Number(d.min) || 0;
+    const str = d.storrelser || STORRELSER;
+    const frist = dato(d.frist);
+    const pw = d.passord ? 'Passord: ' + d.passord : null;
+    const under = (d.under || []).filter(t => t.antall > 0 && t.antall < min);
+
+    if (steg === 'sjekk') {
+      return jente ? linjer(
+        'Hei' + (navn ? ' ' + navn : '') + '! 💛',
+        'Før vi sender ut bestillingslenken til ' + gruppe + ', vil vi bare at dere ser over designet en siste gang. Når lenken er ute, låser vi trykkene, så det er nå dere kan endre ting.',
+        '',
+        'Se gjerne over:',
+        '• At alle trykk står der dere vil ha dem (rygg, ermer, hette, bukser og shorts)',
+        '• Logo, tekst og farger',
+        '• Hvilke plagg som skal ha egennavn',
+        '',
+        'Litt praktisk:',
+        min ? '• Hvert trykk må bestilles minst ' + min + ' ganger til sammen i gruppa. Fargen på plagget spiller ingen rolle, så 3 grå og 2 navy med samme trykk er helt fint. Det er fordi hvert trykk blir en egen trykkfil hos oss.' : null,
+        '• Størrelsesguiden ligger her: ' + str,
+        '• Betaling: 50 % når dere bestiller, og de siste 50 % en måned etter.',
+        '',
+        'Si ifra når alt ser bra ut, så sender vi lenken ✨'
+      ) : linjer(
+        'Heisann' + (navn ? ' ' + navn : '') + '!',
+        'Før vi sender bestillingslenken til ' + gruppe + ': ta en siste titt på designet. Når lenken er ute, er trykkene låst, så endringer må skje nå.',
+        '',
+        'Sjekk:',
+        '• At alle trykk er på riktig plass (rygg, ermer, hette, bukser og shorts)',
+        '• Logo, tekst og farger',
+        '• Hvilke plagg som skal ha egennavn',
+        '',
+        'Greit å vite:',
+        min ? '• Minst ' + min + ' av hvert trykk totalt, fargen spiller ingen rolle (f.eks. 3 grå og 2 navy). Hvert trykk er en egen trykkfil hos oss.' : null,
+        '• Størrelser: ' + str,
+        '• Betaling: 50 % når dere bestiller, resten en måned etter.',
+        '',
+        'Gi en lyd når alt ser bra ut, så sender vi lenken 👊'
+      );
+    }
+
+    if (steg === 'lenke') {
+      return jente ? linjer(
+        'Da er bestillingssiden til ' + gruppe + ' klar! ✨',
+        '',
+        'Bestill her: ' + (d.lenke || ''),
+        pw,
+        frist ? 'Frist: ' + frist : null,
+        '',
+        'Noen småting:',
+        '• Sjekk størrelsene før du bestiller: ' + str,
+        min ? '• Hvert trykk må bestilles minst ' + min + ' ganger i gruppa til sammen (fargen teller ikke), så snakk gjerne sammen om hvilke dere går for.' : null,
+        '• Trykkene er bestemt, så velg blant de som ligger på siden.',
+        '• Har du bestilt og vil endre noe? Skriv samme navn og mobil, og trykk «Hent bestillingen din».',
+        '• Bare egennavn som er etternavnet ditt kommer på navnelisten. Kallenavn på ekstra plagg er helt greit, de kommer bare ikke på lista.',
+        '• Betaling: 50 % når dere bestiller, og resten en måned etter.',
+        '',
+        'Bare si ifra om noe er uklart 💛'
+      ) : linjer(
+        'Bestillingssiden til ' + gruppe + ' er klar 🔥',
+        '',
+        'Bestill her: ' + (d.lenke || ''),
+        pw,
+        frist ? 'Frist: ' + frist : null,
+        '',
+        'Kort fortalt:',
+        '• Sjekk størrelsene først: ' + str,
+        min ? '• Minst ' + min + ' av hvert trykk i gruppa totalt, fargen teller ikke. Snakk sammen om hvilke dere går for.' : null,
+        '• Trykkene er låst, velg blant de som ligger der.',
+        '• Vil du endre bestillingen? Samme navn og mobil, så «Hent bestillingen din».',
+        '• Bare egennavn som er etternavnet ditt havner på navnelista. Kallenavn på ekstra plagg går fint, de kommer bare ikke på lista.',
+        '• Betaling: 50 % når dere bestiller, resten en måned etter.',
+        '',
+        'Spør hvis noe er uklart 👊'
+      );
+    }
+
+    if (steg === 'paminnelse') {
+      const mangler = under.length ? linjer(
+        '',
+        jente ? 'Disse trykkene har for få bestillinger foreløpig (minst ' + min + ' til sammen, alle farger teller):'
+          : 'Disse trykkene har for få bestillinger (minst ' + min + ' totalt, alle farger teller):',
+        ...under.map(t => '• ' + t.navn + ': ' + t.antall + ' av ' + min),
+        jente ? 'Blir det ikke flere, må de som har valgt dem bytte til et annet trykk.'
+          : 'Kommer det ikke flere, må de som har valgt dem bytte trykk.'
+      ) : null;
+      return jente ? linjer(
+        'Hei alle sammen! Liten påminnelse: fristen for å bestille russeklærne er ' + (frist || 'snart') + ' ⏰',
+        '',
+        'Lenke: ' + (d.lenke || '') + (d.passord ? ' (passord: ' + d.passord + ')' : ''),
+        'Størrelsesguide: ' + str,
+        mangler,
+        '',
+        'Har du allerede bestilt, trenger du ikke gjøre noe 💛'
+      ) : linjer(
+        'Påminnelse, gutta: fristen for å bestille russeklærne er ' + (frist || 'snart') + ' ⏰',
+        '',
+        'Lenke: ' + (d.lenke || '') + (d.passord ? ' (passord: ' + d.passord + ')' : ''),
+        'Størrelser: ' + str,
+        mangler,
+        '',
+        'Har du bestilt, er du good 👊'
+      );
+    }
+
+    if (steg === 'stengt') {
+      const tall = d.bestillinger ? d.bestillinger + ' bestillinger' + (d.plagg ? ' og ' + d.plagg + ' plagg' : '') : null;
+      return jente ? linjer(
+        'Hei' + (navn ? ' ' + navn : '') + '! Da er bestillingen til ' + gruppe + ' stengt' + (tall ? ', og vi fikk ' + tall + ' 🙌' : ' 🙌'),
+        'Vi går gjennom alt og setter i gang. Faktura 1 (50 %) kommer nå, og faktura 2 (de siste 50 %) en måned etter.',
+        'Vi sier fra hvis vi lurer på noe. Tusen takk for hjelpen 💛'
+      ) : linjer(
+        'Heisann' + (navn ? ' ' + navn : '') + '! Bestillingen til ' + gruppe + ' er stengt' + (tall ? ', ' + tall + ' totalt 🙌' : ' 🙌'),
+        'Vi går gjennom alt og setter i gang. Faktura 1 (50 %) kommer nå, faktura 2 (resten) en måned etter.',
+        'Vi tar kontakt hvis noe er uklart. Takk for hjelpen 👊'
+      );
+    }
+
+    if (steg === 'faktura2') {
+      return jente ? linjer(
+        'Hei' + (navn ? ' ' + navn : '') + '! Bare en liten beskjed: nå kommer faktura 2 for ' + gruppe + ', altså de siste 50 %.',
+        'Si ifra hvis noe ikke stemmer 💛'
+      ) : linjer(
+        'Heisann' + (navn ? ' ' + navn : '') + '! Nå kommer faktura 2 for ' + gruppe + ', de siste 50 %.',
+        'Gi en lyd hvis noe ikke stemmer 👊'
+      );
+    }
+    throw new Error('Ukjent steg: ' + steg);
+  }
+
+  /**
+   * Neste steg for en gruppe: det første som ikke er merket sendt, med når det bør sendes.
+   * sendt: { stegId: ISO-tid }. g: { frist }. Gir { steg, frist (Date|null), forfalt } eller null.
+   */
+  function nesteSteg(g, sendt, na) {
+    sendt = sendt || {}; na = na || new Date();
+    const s = STEG.find(x => !sendt[x.id]);
+    if (!s) return null;
+    let naar = null;
+    const frist = g && g.frist ? new Date(g.frist + 'T12:00:00') : null;
+    if (s.id === 'paminnelse' && frist) naar = new Date(frist.getTime() - 3 * 864e5);
+    if (s.id === 'stengt' && frist) naar = new Date(frist.getTime() + 864e5);
+    if (s.id === 'faktura2' && sendt.stengt) naar = new Date(new Date(sendt.stengt).getTime() + 30 * 864e5);
+    return { steg: s, naar, forfalt: !!naar && naar <= na };
+  }
+
+  rot.FrostlineMeldinger = { STEG, STORRELSER, lagMelding, nesteSteg, dato };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
 (() => {
   const SUPABASE = { url: "https://qgkjmbhqcxdppxnzehti.supabase.co", nokkel: "sb_publishable_yuqEq50eErg7tW5tjwWn3A_TcMNDU5M" };
@@ -579,7 +805,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   }
   function status(id, tekst, type) { const s = $(id); s.textContent = tekst || ''; s.className = 'status' + (type ? ' ' + type : ''); }
   function sjekk(svar) { if (svar.error) throw new Error(svar.error.message || 'Noe gikk galt.'); return svar.data; }
-  const kjonnNavn = k => ({ dame: 'Dame', herre: 'Herre' })[k] || 'Blandet';
+  const kjonnNavn = k => ({ dame: 'Jenter', herre: 'Gutter' })[k] || '';
   const bildeUrl = sti => sti ? SUPABASE.url + '/storage/v1/object/public/' + BOTTE + '/' + sti.split('/').map(encodeURIComponent).join('/') : '';
   const lenke = g => (S.sideUrl || 'https://frostlinenorge.no/bestilling') + '?' + g.lenkekode;
   const crLenke = g => lenke(g) + '&cr=' + g.cr_kode;
@@ -662,15 +888,79 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     ? Date.now() - new Date(g.frist + 'T12:00').getTime() > 182 * 864e5
     : Date.now() - new Date(g.opprettet).getTime() > 365 * 864e5);
 
+  /* ---------------- Meldinger til gruppene (meldinger/maler.js) ---------------- */
+  const M = window.FrostlineMeldinger;
+  const kortDato = iso => iso ? new Date(String(iso).length === 10 ? iso + 'T12:00' : iso).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' }) : '';
+  function nesteCelle(g, sendt) {
+    if (g.anonymisert) return el('td', { class: 'hint', text: '' });
+    const n = M.nesteSteg(g, sendt);
+    if (!n) return el('td', { class: 'hint', text: 'Alt sendt' });
+    return el('td', {}, el('div', { text: n.steg.tittel }),
+      n.naar ? el('div', { class: 'status' + (n.forfalt ? ' feil' : ''), text: (n.forfalt ? 'Nå (' : 'Fra ') + kortDato(n.naar.toISOString()) + (n.forfalt ? ')' : '') }) : null);
+  }
+  async function kopierTekst(tekst, knapp) {
+    try { await navigator.clipboard.writeText(tekst); const t = knapp.textContent; knapp.textContent = 'Kopiert'; setTimeout(() => { knapp.textContent = t; }, 1500); }
+    catch (e) { prompt('Kopier:', tekst); }
+  }
+  async function visMeldinger(g, cr) {
+    const rot = $('g-meldinger'); rot.textContent = '';
+    $('g-meldinger-kort').hidden = !!g.anonymisert;
+    if (g.anonymisert) return;
+    const logg = sjekk(await sb.from('gruppe_meldinger').select('steg, sendt, av').eq('gruppe_id', g.id));
+    const sendt = Object.fromEntries(logg.map(m => [m.steg, m]));
+    const neste = M.nesteSteg(g, Object.fromEntries(logg.map(m => [m.steg, m.sendt])));
+    const bestillinger = cr.bestillinger || [];
+    const data = {
+      kjonn: g.kjonn, gruppe: g.navn, crNavn: g.cr_navn, lenke: lenke(g), passord: g.passord, frist: g.frist,
+      min: Number(cr.minimumPerTrykk) || 0, under: cr.trykk || [], bestillinger: bestillinger.length,
+      plagg: bestillinger.reduce((a, b) => a + (b.linjer || []).reduce((s, l) => s + (Number(l.antall) || 0), 0), 0)
+    };
+    M.STEG.forEach(s => {
+      const tekst = M.lagMelding(s.id, data);
+      const m = sendt[s.id], erNeste = !!neste && neste.steg.id === s.id;
+      const knapper = el('div', { class: 'rad' },
+        el('button', { type: 'button', class: 'knapp' + (erNeste ? ' hoved' : ''), onclick: e => kopierTekst(tekst, e.currentTarget) }, 'Kopier meldingen'),
+        el('button', { type: 'button', class: 'knapp', 'data-merk': s.id, onclick: async e => {
+          e.currentTarget.disabled = true;
+          try {
+            if (m) sjekk(await sb.from('gruppe_meldinger').delete().eq('gruppe_id', g.id).eq('steg', s.id));
+            else sjekk(await sb.from('gruppe_meldinger').upsert({ gruppe_id: g.id, steg: s.id }));
+            await visMeldinger(g, cr);
+          } catch (err) { alert(err.message); }
+        } }, m ? 'Angre sendt' : 'Merk som sendt'));
+      rot.append(el('div', { class: 'steg', 'data-steg': s.id },
+        el('h3', { text: s.tittel }),
+        el('p', { class: 'hint naar', text: 'Til: ' + s.til + '. Når: ' + s.naar + '.' }),
+        el('p', { class: 'status' + (m ? ' ok' : erNeste && neste.forfalt ? ' feil' : ''),
+          text: m ? 'Sendt ' + kortDato(m.sendt) + (m.av ? ' av ' + m.av : '') + '.' : erNeste ? 'Neste' + (neste.naar ? ', fra ' + kortDato(neste.naar.toISOString()) : '') + '.' : 'Ikke sendt.' }),
+        el('textarea', { class: 'melding', rows: String(Math.min(16, tekst.split(String.fromCharCode(10)).length + 1)), readonly: true, 'aria-label': s.tittel, text: tekst }),
+        knapper));
+    });
+  }
+  // Meldinger for gruppene i Google-arket: samme maler, utfylt for hånd.
+  M.STEG.forEach(s => $('fri-steg').append(el('option', { value: s.id, text: s.tittel })));
+  function friMelding() {
+    $('fri-tekst').value = M.lagMelding($('fri-steg').value, {
+      kjonn: $('fri-kjonn').value, gruppe: $('fri-gruppe').value.trim(), crNavn: $('fri-cr').value.trim(), lenke: $('fri-lenke').value.trim(),
+      passord: $('fri-passord').value.trim(), frist: $('fri-frist').value, min: Number($('fri-min').value) || 0
+    });
+  }
+  $('fri-skjema').addEventListener('input', friMelding);
+  $('fri-skjema').addEventListener('change', friMelding);
+  $('fri-kopier').addEventListener('click', e => kopierTekst($('fri-tekst').value, e.currentTarget));
+  friMelding();
+
   async function visOversikt() {
     vis('oversikt');
     status('oversikt-status', 'Henter …');
     try {
-      const [grupper, best, plagg] = await Promise.all([
+      const [grupper, best, plagg, meld] = await Promise.all([
         sb.from('grupper').select('*').order('opprettet', { ascending: false }).then(sjekk),
         sb.from('bestillinger').select('gruppe_id, betalt').eq('status', 'AKTIV').then(sjekk),
-        sb.from('produkter').select('gruppe_id').then(sjekk)
+        sb.from('produkter').select('gruppe_id').then(sjekk),
+        sb.from('gruppe_meldinger').select('gruppe_id, steg, sendt').then(sjekk)
       ]);
+      const sendtFor = id => Object.fromEntries(meld.filter(m => m.gruppe_id === id).map(m => [m.steg, m.sendt]));
       S.grupper = grupper;
       const tell = (liste, f) => liste.reduce((a, x) => { if (f(x)) a[x.gruppe_id] = (a[x.gruppe_id] || 0) + 1; return a; }, {});
       const antB = tell(best, () => true), antBetalt = tell(best, x => x.betalt), antP = tell(plagg, () => true);
@@ -683,9 +973,10 @@ function navnelisteSjekk_(fulltNavn, linjer) {
         el('td', { text: g.frist ? new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') : '' }),
         el('td', { text: antB[g.id] || 0 }),
         el('td', { text: antBetalt[g.id] || 0 }),
-        el('td', { text: antP[g.id] || 0 })
+        el('td', { text: antP[g.id] || 0 }),
+        nesteCelle(g, sendtFor(g.id))
       )));
-      if (!grupper.length) rot.append(el('tr', {}, el('td', { colspan: 7, class: 'hint', text: 'Ingen grupper ennå. Trykk «Ny gruppe».' })));
+      if (!grupper.length) rot.append(el('tr', {}, el('td', { colspan: 8, class: 'hint', text: 'Ingen grupper ennå. Trykk «Ny gruppe».' })));
       status('oversikt-status', '');
       await visPriser(null, $('std-priser'));
     } catch (e) { status('oversikt-status', e.message, 'feil'); }
@@ -700,6 +991,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const id = kortnavn($('ny-id').value || navn);
     if (navn.length < 2) { status('ny-status', 'Skriv navnet på gruppen.', 'feil'); return; }
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) { status('ny-status', 'Ugyldig kortnavn.', 'feil'); return; }
+    if (!$('ny-kjonn').value) { status('ny-status', 'Velg om det er en jente- eller guttegruppe.', 'feil'); $('ny-kjonn').focus(); return; }
     status('ny-status', 'Lager …');
     try {
       const g = sjekk(await sb.from('grupper').insert({
@@ -791,6 +1083,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const cr = sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode }));
     visNavnsjekk(cr);
     visKlar(g, cr);
+    await visMeldinger(g, cr);
     const min = Number(cr.minimumPerTrykk) || 0;
     if (!min) { rot.append(el('p', { class: 'hint', text: 'Ingen minimum per trykk for denne gruppen.' })); return; }
     const trykk = cr.trykk || [];
