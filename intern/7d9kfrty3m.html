@@ -273,7 +273,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
 
   <div class="kort" id="g-trykkvalg-kort">
     <h2>Trykkvalg</h2>
-    <p class="hint">For en gruppe som bestilte uten logo: når logoen er klar og importert fra Canva (Design: Med logo), åpner du trykkvalget. Da henter hver deltaker bestillingen sin med navn og mobil, også betalte, velger trykk på plaggene og kan bestille mer. Plagg med bare ett mulig trykk får det med en gang.</p>
+    <p class="hint">For en gruppe som bestilte uten logo: når logoen er klar og importert fra Canva (Design: Med logo), åpner du trykkvalget. Da er «Hent bestillingen din» eneste inngang på bestillingssiden: hver deltaker henter bestillingen sin med navn og mobil (også betalte), ser plaggene med logo, velger trykk der det er flere og kan bestille mer. Plagg med bare ett mulig trykk får det med en gang.</p>
     <p id="g-tv-status"></p>
     <div class="rad">
       <div class="felt smal"><label for="g-tv-frist">Frist for trykkvalg</label><input type="date" id="g-tv-frist"></div>
@@ -690,13 +690,13 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       return jente ? linjer(
         'Logoen er klar! 💛',
         '',
-        'Nå kan alle gå inn og velge trykk på plaggene de har bestilt: ' + (d.lenke || ''),
+        'Nå kan alle gå inn og se bestillingen sin med logo, og velge trykk der det er flere å velge mellom: ' + (d.lenke || ''),
         pw,
         tvFrist ? 'Frist: ' + tvFrist : null,
         '',
         'Sånn gjør du det:',
-        '• Skriv navnet og mobilnummeret du bestilte med, og trykk «Velg trykk på plaggene dine».',
-        '• Velg trykk på hvert plagg, og trykk «Lagre trykkvalg».',
+        '• Skriv navnet og mobilnummeret du bestilte med, og trykk «Hent bestillingen din».',
+        '• Velg trykk der du får valget, og lagre.',
         '• Har du lyst på mer, kan du legge det til samtidig.',
         '• Det du har betalt, står. Legger du til noe, får du beskjed om mellomlegget.',
         '',
@@ -704,13 +704,13 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       ) : linjer(
         'Logoen er klar 🔥',
         '',
-        'Gå inn og velg trykk på plaggene dere har bestilt: ' + (d.lenke || ''),
+        'Gå inn og sjekk bestillingen med logo, og velg trykk der det er flere: ' + (d.lenke || ''),
         pw,
         tvFrist ? 'Frist: ' + tvFrist : null,
         '',
         'Kort fortalt:',
-        '• Navn og mobil som da du bestilte, så «Velg trykk på plaggene dine».',
-        '• Velg trykk på hvert plagg og trykk «Lagre trykkvalg».',
+        '• Navn og mobil som da du bestilte, så «Hent bestillingen din».',
+        '• Velg trykk der du får valget, og lagre.',
         '• Vil du ha mer, legg det til samtidig.',
         '• Det du har betalt står. Legger du til noe, kommer mellomlegget.',
         '',
@@ -1399,9 +1399,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       const r = sjekk(await sb.rpc('apne_trykkvalg', { gruppe: g.id, frist: $('g-tv-frist').value || null }));
       if (!r.ok) throw new Error(r.feil);
       await visGruppe(g.id);
-      status('g-tv-status-tekst', r.apnet
-        ? 'Trykkvalget er åpent. ' + r.mangler + ' plaggrader venter på valg' + (r.automatisk ? ', ' + r.automatisk + ' fikk trykket med en gang' : '') + (r.deaktivert ? ', ' + r.deaktivert + ' plaggrader uten logo er skjult' : '') + '. Send meldingen under til gruppechatten.'
-        : 'Ingen plagg har flere trykk å velge mellom, så trykkvalget trengs ikke.' + (r.automatisk ? ' ' + r.automatisk + ' plaggrader fikk trykket med en gang.' : ''), 'ok');
+      status('g-tv-status-tekst', 'Trykkvalget er åpent. ' + (r.mangler ? r.mangler + ' plaggrader venter på valg' : 'Ingen plagg har flere trykk å velge mellom; deltakerne henter bestillingen, ser den med logo og kan bestille mer') +
+        (r.automatisk ? ', ' + r.automatisk + ' fikk trykket med en gang' : '') + (r.deaktivert ? ', ' + r.deaktivert + ' plaggrader uten logo er skjult' : '') + '. Send meldingen under til gruppechatten.', 'ok');
     } catch (e) { status('g-tv-status-tekst', e.message, 'feil'); }
   });
   $('g-tv-avslutt').addEventListener('click', async () => {
