@@ -60,6 +60,11 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 .status { font-size: 13px; color: var(--dempet); min-height: 1.2em; }
 .status.feil { color: var(--fare); }
 .status.ok { color: var(--ok); }
+.sjekkliste { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.sjekkliste li.ok { color: var(--ok); }
+.sjekkliste li.feil { color: var(--fare); }
+.sjekkliste li.hint { color: var(--dempet); }
+.sjekkliste li.status { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
 .midt { max-width: 420px; margin: 60px auto; text-align: center; display: grid; gap: 14px; }
 .tilbake { background: none; border: 0; padding: 0; cursor: pointer; color: var(--dempet); text-decoration: underline; justify-self: start; }
 .hode { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -138,6 +143,12 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 <main class="indre" id="gruppe" hidden>
   <button class="tilbake" id="til-oversikt">Alle grupper</button>
   <div class="hode"><h1 id="g-tittel"></h1><span class="pill" id="g-status"></span></div>
+
+  <div class="kort" id="g-klar-kort">
+    <h2>Klar for å dele lenken?</h2>
+    <p class="hint">Sjekkes hver gang gruppen åpnes. Rødt må fikses før deltakerlenken sendes til gruppen; grått er anbefalt.</p>
+    <ul class="sjekkliste" id="g-klar"></ul>
+  </div>
 
   <div class="kort">
     <h2>Lenker og passord</h2>
@@ -779,6 +790,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const rot = $('g-trykk'); rot.textContent = '';
     const cr = sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode }));
     visNavnsjekk(cr);
+    visKlar(g, cr);
     const min = Number(cr.minimumPerTrykk) || 0;
     if (!min) { rot.append(el('p', { class: 'hint', text: 'Ingen minimum per trykk for denne gruppen.' })); return; }
     const trykk = cr.trykk || [];
@@ -793,6 +805,33 @@ function navnelisteSjekk_(fulltNavn, linjer) {
         el('td', { class: t.antall > 0 && t.antall < min ? 'status feil' : 'hint', text: t.antall === 0 ? 'ingen' : t.antall < min ? 'mangler ' + (min - t.antall) : 'ok' })
       ))))));
   }
+  // Klar for lenken: det som må være på plass før deltakerlenken sendes, fra gruppen og
+  // plaggene slik bestillingssiden ser dem (hent_cr_data: aktive plagg for gruppens kjønn, med pris).
+  function klarSjekk(g, cr) {
+    const plagg = cr.produkter || [];
+    const utenBilde = plagg.filter(p => !p.bilde), utenPris = plagg.filter(p => !(Number(p.pris) > 0));
+    const navn = liste => [...new Set(liste.map(p => p.produkt + (p.variant ? ' (' + p.variant + ')' : '')))].slice(0, 4).join(', ') + (liste.length > 4 ? ' …' : '');
+    const idag = new Date(); idag.setHours(0, 0, 0, 0);
+    return [
+      { ok: plagg.length > 0, krav: true, tekst: plagg.length ? plagg.length + ' varianter på bestillingssiden' : 'Ingen aktive plagg ennå (Importer fra Canva eller Legg til plagg)' },
+      { ok: plagg.length > 0 && !utenBilde.length, krav: true, tekst: utenBilde.length ? utenBilde.length + ' varianter mangler bilde: ' + navn(utenBilde) : 'Alle plagg har bilde' },
+      { ok: plagg.length > 0 && !utenPris.length, krav: true, tekst: utenPris.length ? utenPris.length + ' varianter mangler pris: ' + navn(utenPris) : 'Alle plagg har pris' },
+      { ok: !!(g.cr_navn && g.cr_mobil), krav: true, tekst: g.cr_navn && g.cr_mobil ? 'Klesansvarlig: ' + g.cr_navn : 'Klesansvarligs navn og mobil mangler (vises for deltakerne)' },
+      { ok: !!g.frist && new Date(g.frist + 'T12:00') >= idag, krav: true, tekst: !g.frist ? 'Frist mangler' : new Date(g.frist + 'T12:00') < idag ? 'Fristen er passert' : 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') },
+      { ok: !!g.apen, krav: true, tekst: g.apen ? 'Bestillingen er åpen' : 'Bestillingen er stengt (Bestilling: Åpen under Gruppen)' },
+      { ok: !!g.passord, krav: false, tekst: g.passord ? 'Passord satt' : 'Uten passord kan alle med lenken bestille' },
+      { ok: !!g.canva_lenke, krav: false, tekst: g.canva_lenke ? 'Canva-designet er koblet til gruppen' : 'Canva-designet er ikke koblet til gruppen' }
+    ];
+  }
+  function visKlar(g, cr) {
+    $('g-klar-kort').hidden = !!g.anonymisert;
+    const punkter = klarSjekk(g, cr);
+    const mangler = punkter.filter(p => p.krav && !p.ok).length;
+    const ul = $('g-klar'); ul.textContent = '';
+    ul.append(el('li', { class: 'status ' + (mangler ? 'feil' : 'ok'), text: mangler ? mangler + ' ting må fikses før lenken sendes.' : 'Klar: deltakerlenken kan sendes til gruppen.' }));
+    punkter.forEach(p => ul.append(el('li', { class: p.ok ? 'ok' : p.krav ? 'feil' : 'hint' }, (p.ok ? '✓ ' : p.krav ? '✗ ' : '○ ') + p.tekst)));
+  }
+
   // Navnelisten: bare egennavn likt etternavnet kommer med (FrostlineSkjema.navnelisteSjekk).
   // Viser hvem som får hvilket navn, og flagger mulige skrivefeil og personer uten etternavn.
   function visNavnsjekk(cr) {
