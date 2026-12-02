@@ -238,6 +238,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <a class="knapp hoved" id="g-canva" target="_blank" rel="noopener">Importer fra Canva</a>
       <span class="hint" id="g-uten-logo-hint" hidden>Gruppen er uten logo: legg til plaggene med «Legg til rad» eller kopier fra en annen gruppe. Bilde er valgfritt. Logo senere: sett Logo til «Med logo», lagre og importer fra Canva. Plaggene som er bestilt, får bare bildet, så bestillingene står.</span>
       <button class="knapp" id="g-nytt-plagg">Legg til rad</button>
+      <button class="knapp" id="g-standardplagg" title="Legger inn alle vanlige plagg i grå og navy (svart for singlet og pannebånd) som gruppen ikke har ennå">Legg inn standardplagg</button>
       <button class="knapp" id="g-nytt-design" title="Lager en rad med dette trykket (i Logo-kolonnen) for hvert plagg og hver farge som er uten trykk">Nytt trykk</button>
       <div class="felt smal" style="flex-basis:220px"><select id="g-kopier-fra" aria-label="Kopier plagg fra gruppe"><option value="">Kopier plagg fra …</option></select></div>
       <button class="knapp" id="g-kopier">Kopier</button>
@@ -1126,6 +1127,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
         cr_mobil: $('ny-mobil').value.trim(), frist: $('ny-frist').value || null,
         uten_logo: $('ny-design').value === 'uten', canva_lenke: $('ny-design').value === 'uten' ? '' : $('ny-canva').value.trim()
       }).select().single());
+      // Uten logo: alle standardplaggene ligger inne fra start (slå av det gruppen ikke skal ha).
+      if (g.uten_logo) await leggInnStandardplagg(g.id);
       $('ny-skjema').reset(); $('ny-canva-felt').hidden = false; idRort = false; $('ny-gruppe').hidden = true; status('ny-status', '');
       await visGruppe(g.id);
     } catch (err) {
@@ -1138,6 +1141,38 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   // Samme navnesammenligning som _prisnavn i databasen (migrasjonen prislister).
   const prisnavn = s => { const n = String(s || '').trim().toLowerCase().replace(/\s+(herre|dame|unisex)$/, '').replace(/[^a-zæøå]/g, ''); return ({ ziphoodie: 'zip', zipper: 'zip', tskjorter: 'tskjorte' })[n] || n; };
   // Fast rekkefølge på plaggene i tabellen; andre plagg kommer til slutt.
+  // Standardplaggene (2026-12-02, Mathilde): unisex, grå og navy; bukse og shorts i dame og herre;
+  // longsleeve unisex og dame (dame uten XS); svart bare for singlet og pannebånd; egennavn på
+  // zip-hoodie og hoodie som i Canva-importen.
+  const STR = ['XS', 'S', 'M', 'L', 'XL', 'XXL'], GN = ['Grey', 'Navy'];
+  const STANDARDPLAGG = [
+    ['Zip-hoodie', '', GN, STR, true], ['Hoodie', '', GN, STR, true], ['Crewneck', '', GN, STR, false],
+    ['Longsleeve', '', GN, STR, false], ['Longsleeve dame', 'dame', GN, STR.slice(1), false],
+    ['T-skjorte', '', GN, STR, false], ['Singlet', '', ['Grey', 'Navy', 'Svart'], STR, false],
+    ['Bukse dame', 'dame', GN, STR, false], ['Bukse herre', 'herre', GN, STR, false],
+    ['Shorts dame', 'dame', GN, STR, false], ['Shorts herre', 'herre', GN, STR, false],
+    ['Bokser', 'herre', GN, STR, false], ['Truse', 'dame', GN, STR, false],
+    ['Pannebånd', '', ['Grey', 'Navy', 'Svart'], ['One size'], false]
+  ];
+  // Legger inn standardplaggene gruppen ikke har (plagg + farge uten trykk); gir antall nye rader.
+  async function leggInnStandardplagg(gruppeId) {
+    const rader = sjekk(await sb.from('produkter').select('produkt, farge, logo, sortering').eq('gruppe_id', gruppeId));
+    const finnes = new Set(rader.filter(r => !String(r.logo || '').trim()).map(r => (r.produkt + '|' + r.farge).toLowerCase()));
+    let n = rader.reduce((a, r) => Math.max(a, r.sortering || 0), 0);
+    const nye = [];
+    STANDARDPLAGG.forEach(([produkt, kjonn, farger, storrelser, egennavn]) => farger.forEach(farge => {
+      if (finnes.has((produkt + '|' + farge).toLowerCase())) return;
+      nye.push({ gruppe_id: gruppeId, produkt, kjonn, farge, storrelser, egennavn, sortering: ++n });
+    }));
+    if (nye.length) sjekk(await sb.from('produkter').insert(nye));
+    return nye.length;
+  }
+  $('g-standardplagg').addEventListener('click', async () => {
+    const n = await leggInnStandardplagg(S.valgt.id);
+    status('g-plagg-status', n ? n + ' standardrader lagt inn. Slå av (Aktiv) det gruppen ikke skal ha.' : 'Gruppen har alle standardplaggene allerede.', 'ok');
+    await visPlagg();
+  });
+
   const PLAGGREKKE = ['zip', 'hoodie', 'crewneck', 'longsleeve', 'tskjorte', 'singlet', 'bukse', 'shorts', 'bokser', 'truse', 'pannebånd'];
   const listeNavn = id => ((S.prislister || []).find(l => l.id === id) || {}).navn || '';
   async function hentPrislister() {
