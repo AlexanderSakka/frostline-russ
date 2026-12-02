@@ -930,7 +930,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   function status(id, tekst, type) { const s = $(id); s.textContent = tekst || ''; s.className = 'status' + (type ? ' ' + type : ''); }
   function sjekk(svar) { if (svar.error) throw new Error(svar.error.message || 'Noe gikk galt.'); return svar.data; }
   const kjonnNavn = k => ({ dame: 'Jenter', herre: 'Gutter' })[k] || '';
-  const bildeUrl = sti => sti ? SUPABASE.url + '/storage/v1/object/public/' + BOTTE + '/' + sti.split('/').map(encodeURIComponent).join('/') : '';
+  // En full adresse (standardplaggene på frostlinenorge.no/plagg/) brukes som den er.
+  const bildeUrl = sti => /^https?:\/\//i.test(sti || '') ? sti : sti ? SUPABASE.url + '/storage/v1/object/public/' + BOTTE + '/' + sti.split('/').map(encodeURIComponent).join('/') : '';
   const lenke = g => (S.sideUrl || 'https://frostlinenorge.no/bestilling') + '?' + g.lenkekode;
   const crLenke = g => lenke(g) + '&cr=' + g.cr_kode;
 
@@ -1154,17 +1155,31 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     ['Bokser', 'herre', GN, STR, false], ['Truse', 'dame', GN, STR, false],
     ['Pannebånd', '', ['Grey', 'Navy', 'Svart'], ['One size'], false]
   ];
-  // Legger inn standardplaggene gruppen ikke har (plagg + farge uten trykk); gir antall nye rader.
+  // Bilder av de blanke plaggene (Canva-designet DAHcHcoEbtY, 2026-12-02), på frostlinenorge.no/plagg/.
+  // Bare der fargen finnes i designet; resten står uten bilde.
+  const PLAGGBILDE = (() => {
+    const b = n => 'https://frostlinenorge.no/plagg/' + n + '.jpg', m = {};
+    [['Zip-hoodie', 'zip-hoodie'], ['Hoodie', 'hoodie'], ['Crewneck', 'crewneck'], ['Bukse dame', 'bukse'], ['Bukse herre', 'bukse'], ['Pannebånd', 'pannebaand']]
+      .forEach(([p, fil]) => { m[(p + '|Grey').toLowerCase()] = b(fil + '-grey'); m[(p + '|Navy').toLowerCase()] = b(fil + '-navy'); });
+    return m;
+  })();
+  // Legger inn standardplaggene gruppen ikke har (plagg + farge uten trykk), og gir bilde til
+  // standardrader som mangler det; gir antall nye rader.
   async function leggInnStandardplagg(gruppeId) {
-    const rader = sjekk(await sb.from('produkter').select('produkt, farge, logo, sortering').eq('gruppe_id', gruppeId));
-    const finnes = new Set(rader.filter(r => !String(r.logo || '').trim()).map(r => (r.produkt + '|' + r.farge).toLowerCase()));
+    const rader = sjekk(await sb.from('produkter').select('id, produkt, farge, logo, bilde, sortering').eq('gruppe_id', gruppeId));
+    const nakne = rader.filter(r => !String(r.logo || '').trim());
+    const finnes = new Set(nakne.map(r => (r.produkt + '|' + r.farge).toLowerCase()));
     let n = rader.reduce((a, r) => Math.max(a, r.sortering || 0), 0);
     const nye = [];
     STANDARDPLAGG.forEach(([produkt, kjonn, farger, storrelser, egennavn]) => farger.forEach(farge => {
       if (finnes.has((produkt + '|' + farge).toLowerCase())) return;
-      nye.push({ gruppe_id: gruppeId, produkt, kjonn, farge, storrelser, egennavn, sortering: ++n });
+      nye.push({ gruppe_id: gruppeId, produkt, kjonn, farge, storrelser, egennavn, bilde: PLAGGBILDE[(produkt + '|' + farge).toLowerCase()] || '', sortering: ++n });
     }));
     if (nye.length) sjekk(await sb.from('produkter').insert(nye));
+    for (const r of nakne) {
+      const bilde = PLAGGBILDE[(r.produkt + '|' + r.farge).toLowerCase()];
+      if (bilde && !r.bilde) sjekk(await sb.from('produkter').update({ bilde }).eq('id', r.id));
+    }
     return nye.length;
   }
   $('g-standardplagg').addEventListener('click', async () => {
