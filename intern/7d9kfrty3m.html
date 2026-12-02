@@ -237,7 +237,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <a class="knapp hoved" id="g-canva" target="_blank" rel="noopener">Importer fra Canva</a>
       <span class="hint" id="g-uten-logo-hint" hidden>Gruppen er uten logo: legg til plaggene med «Legg til rad» eller kopier fra en annen gruppe. Bilde er valgfritt. Logo senere: sett Logo til «Med logo», lagre og importer fra Canva. Plaggene som er bestilt, får bare bildet, så bestillingene står.</span>
       <button class="knapp" id="g-nytt-plagg">Legg til rad</button>
-      <button class="knapp" id="g-standardplagg" title="Legger inn alle vanlige plagg (grå og navy; longsleeve, T-skjorte og singlet i hvit; svart bokser og truse; pannebånd i hvit, grå og navy) som gruppen ikke har ennå">Legg inn standardplagg</button>
+      <button class="knapp" id="g-standardplagg" title="Legger inn alle vanlige plagg (grå og navy; longsleeve, T-skjorte og singlet i hvit; svart bokser og truse; pannebånd i hvit, grå, navy og svart) som gruppen ikke har ennå">Legg inn standardplagg</button>
       <button class="knapp" id="g-nytt-design" title="Lager en rad med dette trykket (i Logo-kolonnen) for hvert plagg og hver farge som er uten trykk">Nytt trykk</button>
       <div class="felt smal" style="flex-basis:220px"><select id="g-kopier-fra" aria-label="Kopier plagg fra gruppe"><option value="">Kopier plagg fra …</option></select></div>
       <button class="knapp" id="g-kopier">Kopier</button>
@@ -1154,7 +1154,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   // Fast rekkefølge på plaggene i tabellen; andre plagg kommer til slutt.
   // Standardplaggene (2026-12-02, Mathilde): unisex, grå og navy; bukse og shorts i dame og herre;
   // longsleeve, T-skjorte og singlet bare i hvit; bokser og truse bare i svart; pannebånd i hvit,
-  // grå og navy; truse bare XS til XL (longsleeve unisex og dame, dame uten XS); svart
+  // grå, navy og svart; truse bare XS til XL (longsleeve unisex og dame, dame uten XS); svart
   // bare for pannebånd; egennavn på zip-hoodie og hoodie som i Canva-importen.
   const STR = ['XS', 'S', 'M', 'L', 'XL', 'XXL'], GN = ['Grey', 'Navy'], HVIT = ['Hvit'];
   const STANDARDPLAGG = [
@@ -1164,18 +1164,18 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     ['Bukse dame', 'dame', GN, STR, false], ['Bukse herre', 'herre', GN, STR, false],
     ['Shorts dame', 'dame', GN, STR, false], ['Shorts herre', 'herre', GN, STR, false],
     ['Bokser', 'herre', ['Svart'], STR, false], ['Truse', 'dame', ['Svart'], STR.slice(0, 5), false],
-    ['Pannebånd', '', ['Hvit', 'Grey', 'Navy'], ['One size'], false]
+    ['Pannebånd', '', ['Hvit', 'Grey', 'Navy', 'Svart'], ['One size'], false]
   ];
   // Bilder av de blanke plaggene (Canva-designet DAHcHcoEbtY, 2026-12-02), på frostlinenorge.no/plagg/.
   // Bare der fargen finnes i designet; resten står uten bilde.
   const PLAGGBILDE = (() => {
     // ?v=: nytt nummer når bildene byttes ut, så nettlesere ikke viser de gamle fra hurtigbufferen.
-    const b = n => 'https://frostlinenorge.no/plagg/' + n + '.jpg?v=4', m = {};
+    const b = n => 'https://frostlinenorge.no/plagg/' + n + '.jpg?v=5', m = {};
     [['Zip-hoodie', 'zip-hoodie'], ['Hoodie', 'hoodie'], ['Crewneck', 'crewneck'], ['Bukse dame', 'bukse'], ['Bukse herre', 'bukse'], ['Pannebånd', 'pannebaand']]
       .forEach(([p, fil]) => { m[(p + '|Grey').toLowerCase()] = b(fil + '-grey'); m[(p + '|Navy').toLowerCase()] = b(fil + '-navy'); });
     [['Longsleeve', 'longsleeve'], ['Longsleeve dame', 'longsleeve'], ['T-skjorte', 'tskjorte'], ['Singlet', 'singlet']]
       .forEach(([p, fil]) => { m[(p + '|Hvit').toLowerCase()] = b(fil + '-hvit'); });
-    m['pannebånd|hvit'] = b('pannebaand-hvit'); m['bokser|svart'] = b('bokser-svart'); m['truse|svart'] = b('truse-svart');
+    m['pannebånd|hvit'] = b('pannebaand-hvit'); m['pannebånd|svart'] = b('pannebaand-svart'); m['bokser|svart'] = b('bokser-svart'); m['truse|svart'] = b('truse-svart');
     return m;
   })();
   // Legger inn standardplaggene gruppen ikke har (plagg + farge uten trykk), og gir bilde til
