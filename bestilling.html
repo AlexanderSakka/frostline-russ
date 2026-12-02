@@ -875,6 +875,13 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       nullstillValg(pl);
       return pl;
     });
+    // Dame- og herreutgaven av samme plagg (bukse, shorts, longsleeve) står sammen, med gruppens
+    // eget kjønn først, så unisex, så det andre (2026-12-02).
+    const grunn = n => String(n).replace(/\s+(dame|herre)$/i, '').toLowerCase();
+    const forst = new Map(); S.plagg.forEach((pl, i) => { if (!forst.has(grunn(pl.navn))) forst.set(grunn(pl.navn), i); });
+    const eget = String((S.gruppe && S.gruppe.kjonn) || '').toLowerCase();
+    const rang = pl => { const k = String(pl.varianter[0].kjonn || '').toLowerCase(); return k === eget ? 0 : k === 'dame' || k === 'herre' ? 2 : 1; };
+    S.plagg = S.plagg.map((pl, i) => ({ pl, i })).sort((a, b) => forst.get(grunn(a.pl.navn)) - forst.get(grunn(b.pl.navn)) || rang(a.pl) - rang(b.pl) || a.i - b.i).map(x => x.pl);
   }
 
   function lagreUtkast() {
