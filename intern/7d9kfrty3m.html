@@ -653,7 +653,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
 
   const STEG = [
     { id: 'sjekk', tittel: 'Før lenken: sjekk trykkene', til: 'Klesansvarlig', naar: 'Før lenken sendes' },
-    { id: 'lenke', tittel: 'Bestillingslenken', til: 'Klesansvarlig, til gruppechatten', naar: 'Når klesansvarlig har sagt at trykkene er riktige' },
+    { id: 'lenke', tittel: 'Bestillingslenken', til: 'Klesansvarlig (sender lenken videre)', naar: 'Når klesansvarlig har sagt at trykkene er riktige' },
     { id: 'paminnelse', tittel: 'Påminnelse om fristen', til: 'Klesansvarlig, til gruppechatten', naar: 'Tre dager før fristen' },
     { id: 'stengt', tittel: 'Bestillingen er stengt', til: 'Klesansvarlig', naar: 'Etter fristen, når bestillingen er stengt' },
     { id: 'faktura2', tittel: 'Faktura 2', til: 'Klesansvarlig', naar: 'En måned etter at bestillingen ble stengt' }
@@ -796,39 +796,46 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       );
     }
 
+    // Lenken går til klesansvarlig, som sender den videre (2026-12-02, etter Mathildes melding til
+    // Hadeland): deltakerlenke og passord, frist, det viktigste kort, og klesansvarligs egen lenke.
     if (steg === 'lenke') {
+      const cr = d.crLenke ? linjer('', (jente ? 'Som klesansvarlig har du oversikt over alle bestillingene her: ' : 'Som klesansvarlig har du oversikten her: ') + d.crLenke,
+        jente ? 'Der ser du hva fakturaen blir og hva hver enkelt skal betale. Se gjerne over at alt ser greit ut før fristen 😊'
+          : 'Der ser du fakturaen og hva hver enkelt skal betale. Ta en titt før fristen 👊') : null;
       return jente ? linjer(
-        'Da er bestillingssiden til ' + gruppe + ' klar! ✨',
-        '',
-        'Bestill her: ' + (d.lenke || ''),
+        'Her kommer bestillingsskjemaet! 💛',
+        'Hver bestiller selv, så denne lenken kan sendes videre til resten av gjengen:',
+        d.lenke || '',
         pw,
-        frist ? 'Frist: ' + frist : null,
         '',
-        'Noen småting:',
-        '• Sjekk størrelsene før du bestiller: ' + str,
-        min ? '• Hvert trykk må bestilles minst ' + min + ' ganger i gruppa til sammen (fargen teller ikke), så snakk gjerne sammen om hvilke dere går for.' : null,
-        utenLogo ? null : '• Trykkene er bestemt, så velg blant de som ligger på siden.',
-        '• Har du bestilt og vil endre noe? Skriv samme navn og mobil, og trykk «Hent bestillingen din».',
-        '• Bare egennavn som er etternavnet ditt kommer på navnelisten. Kallenavn på ekstra plagg er helt greit, de kommer bare ikke på lista.',
-        '• Betaling: 50 % når dere bestiller, og resten en måned etter.',
-        '',
-        'Bare si ifra om noe er uklart 💛'
-      ) : linjer(
-        'Bestillingssiden til ' + gruppe + ' er klar 🔥',
-        '',
-        'Bestill her: ' + (d.lenke || ''),
-        pw,
-        frist ? 'Frist: ' + frist : null,
+        frist ? 'Frist: ' + frist + '. Si ifra hvis dere trenger mer tid!' : null,
         '',
         'Kort fortalt:',
         '• Sjekk størrelsene først: ' + str,
-        min ? '• Minst ' + min + ' av hvert trykk i gruppa totalt, fargen teller ikke. Snakk sammen om hvilke dere går for.' : null,
+        min ? '• Hvert trykk må bestilles minst ' + min + ' ganger i gruppa til sammen (fargen teller ikke).' : null,
+        utenLogo ? null : '• Trykkene er bestemt, så velg blant de som ligger på siden.',
+        '• Vil du endre bestillingen? Samme navn og mobil, så «Hent bestillingen din».',
+        '• Betaling: 50 % når dere bestiller, resten en måned etter.',
+        cr,
+        '',
+        'Bare si ifra hvis noe er uklart!'
+      ) : linjer(
+        'Her kommer bestillingsskjemaet 🔥',
+        'Alle bestiller selv, så send lenken videre til gutta:',
+        d.lenke || '',
+        pw,
+        '',
+        frist ? 'Frist: ' + frist + '. Si ifra hvis dere trenger mer tid.' : null,
+        '',
+        'Kort fortalt:',
+        '• Sjekk størrelsene først: ' + str,
+        min ? '• Minst ' + min + ' av hvert trykk i gruppa totalt, fargen teller ikke.' : null,
         utenLogo ? null : '• Trykkene er låst, velg blant de som ligger der.',
         '• Vil du endre bestillingen? Samme navn og mobil, så «Hent bestillingen din».',
-        '• Bare egennavn som er etternavnet ditt havner på navnelista. Kallenavn på ekstra plagg går fint, de kommer bare ikke på lista.',
         '• Betaling: 50 % når dere bestiller, resten en måned etter.',
+        cr,
         '',
-        'Spør hvis noe er uklart 👊'
+        'Bare send en melding hvis noe er uklart!'
       );
     }
 
@@ -1036,7 +1043,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const neste = M.nesteSteg(g, Object.fromEntries(logg.map(m => [m.steg, m.sendt])));
     const bestillinger = cr.bestillinger || [];
     const data = {
-      kjonn: g.kjonn, utenLogo: !!g.uten_logo, gruppe: g.navn, crNavn: g.cr_navn, lenke: lenke(g), passord: g.passord, frist: g.frist,
+      kjonn: g.kjonn, utenLogo: !!g.uten_logo, gruppe: g.navn, crNavn: g.cr_navn, lenke: lenke(g), crLenke: crLenke(g), passord: g.passord, frist: g.frist,
       min: Number(cr.minimumPerTrykk) || 0, under: cr.trykk || [], bestillinger: bestillinger.length,
       plagg: bestillinger.reduce((a, b) => a + (b.linjer || []).reduce((s, l) => s + (Number(l.antall) || 0), 0), 0)
     };
