@@ -78,7 +78,7 @@
 
 <script id="kjerne">
 /* Kjernen: ren logikk uten DOM, så test.mjs kan kjøre den i node. */
-var PRODUKTER = ['Zip-hoodie', 'Hoodie', 'Crewneck', 'Longsleeve', 'T-skjorte', 'Singlet', 'Bukse herre', 'Bukse dame', 'Shorts herre', 'Shorts dame', 'Bokser', 'Truse', 'Pannebånd', 'Piqué'];
+var PRODUKTER = ['Zip-hoodie', 'Hoodie', 'Crewneck', 'Longsleeve', 'Longsleeve dame', 'T-skjorte', 'Singlet', 'Bukse herre', 'Bukse dame', 'Shorts herre', 'Shorts dame', 'Bokser', 'Truse', 'Pannebånd', 'Piqué'];
 // Svart finnes bare for singlet og pannebånd; crewneck, hoodie, bukse og resten er grå eller navy
 // (2026-12-02, Mathilde). Et mørkt plagg av en annen sort blir Navy (svartTillatt).
 var FARGER = ['Grey', 'Navy', 'Hvit', 'Svart'];
@@ -97,7 +97,7 @@ function produktForTekst(raw) {
   if (/HOOD|HETTEGENSER/.test(t)) return 'Hoodie';
   if (/PIQUE|PIQUÉ|POLO/.test(t)) return 'Piqué';
   if (t.indexOf('CREW') >= 0) return 'Crewneck';
-  if (t.indexOf('LONGSLEEVE') >= 0) return 'Longsleeve';
+  if (t.indexOf('LONGSLEEVE') >= 0) return dame ? 'Longsleeve dame' : 'Longsleeve';
   if (/SKJORTE|SHIRT/.test(t)) return 'T-skjorte';
   if (/SINGLET|TANKTOP/.test(t)) return 'Singlet';
   if (t.indexOf('SHORTS') >= 0) return dame ? 'Shorts dame' : 'Shorts herre';
@@ -485,15 +485,25 @@ function lagSbApi(k) {
         var finnes = {}, maks = 0;
         fra.forEach(function (r) { finnes[nokkel(r)] = r.id; maks = Math.max(maks, r.sortering || 0); });
         var nye = [], oppdater = [];
+        // Plagg er unisex som standard (2026-12-02, Mathilde). Bukse og shorts bestilles som dame
+        // eller herre i alle grupper, så den andre utgaven lages med samme bilde når bare én er tegnet.
+        // Longsleeve dame finnes ikke i XS.
+        var PAR = { 'Bukse dame': 'Bukse herre', 'Bukse herre': 'Bukse dame', 'Shorts dame': 'Shorts herre', 'Shorts herre': 'Shorts dame' };
+        var lag = function (b, p) {
+          var r = { produkt: p, farge: String(b.farge || '').trim(), backprint: String(b.backprint || '').trim(), logo: String(b.logo || '').trim() };
+          if (finnes[nokkel(r)]) return;
+          finnes[nokkel(r)] = -1;
+          nye.push({ gruppe_id: gruppe, produkt: p, kjonn: kjonn(p), vis_for: '',
+            farge: r.farge, backprint: r.backprint, logo: r.logo,
+            storrelser: p === 'Pannebånd' ? ['One size'] : p === 'Longsleeve dame' ? ['S', 'M', 'L', 'XL', 'XXL'] : ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+            egennavn: p === 'Zip-hoodie' || p === 'Hoodie', bilde: b.bilde, sortering: ++maks });
+        };
         bilder.forEach(function (b) {
           var id = finnes[nokkel(b)];
-          if (id) { oppdater.push({ id: id, bilde: b.bilde }); return; }
-          var p = String(b.produkt || '').trim();
-          nye.push({ gruppe_id: gruppe, produkt: p, kjonn: kjonn(p), vis_for: p === 'Shorts dame' ? 'dame' : '',
-            farge: String(b.farge || '').trim(), backprint: String(b.backprint || '').trim(), logo: String(b.logo || '').trim(),
-            storrelser: p === 'Pannebånd' ? ['One size'] : ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
-            egennavn: p === 'Zip-hoodie' || p === 'Hoodie', bilde: b.bilde, sortering: ++maks });
+          if (id > 0) { oppdater.push({ id: id, bilde: b.bilde }); return; }
+          lag(b, String(b.produkt || '').trim());
         });
+        bilder.forEach(function (b) { var tvilling = PAR[String(b.produkt || '').trim()]; if (tvilling) lag(b, tvilling); });
         var kjede = nye.length ? sb.from('produkter').insert(nye).then(sjekk) : Promise.resolve();
         oppdater.forEach(function (o) { kjede = kjede.then(function () { return sb.from('produkter').update({ bilde: o.bilde }).eq('id', o.id).then(sjekk); }); });
         return kjede.then(function () { return { nye: nye.length, fantesFra: oppdater.length }; });
