@@ -79,10 +79,10 @@
 <script id="kjerne">
 /* Kjernen: ren logikk uten DOM, så test.mjs kan kjøre den i node. */
 var PRODUKTER = ['Zip-hoodie', 'Hoodie', 'Crewneck', 'Longsleeve', 'Longsleeve dame', 'T-skjorte', 'Singlet', 'Bukse herre', 'Bukse dame', 'Shorts herre', 'Shorts dame', 'Bokser', 'Truse', 'Pannebånd', 'Piqué'];
-// Svart finnes bare for pannebånd; crewneck, hoodie, bukse og resten er grå eller navy, og
+// Svart finnes bare for pannebånd, bokser og truse; crewneck, hoodie, bukse og resten er grå eller navy, og
 // longsleeve, T-skjorte og singlet er hvite (2026-12-02, Mathilde). Et mørkt plagg av en annen sort blir Navy (svartTillatt).
 var FARGER = ['Grey', 'Navy', 'Hvit', 'Svart'];
-var SVART_PLAGG = ['Pannebånd'];
+var SVART_PLAGG = ['Pannebånd', 'Bokser', 'Truse'];
 function svartTillatt(b) { if (b.farge === 'Svart' && SVART_PLAGG.indexOf(b.produkt) < 0) b.farge = 'Navy'; return b; }
 
 // Overskriften på arket → produktnavnet i bestillingsarket. Samme nøkkelord
