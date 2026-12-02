@@ -1170,7 +1170,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   // Bare der fargen finnes i designet; resten står uten bilde.
   const PLAGGBILDE = (() => {
     // ?v=: nytt nummer når bildene byttes ut, så nettlesere ikke viser de gamle fra hurtigbufferen.
-    const b = n => 'https://frostlinenorge.no/plagg/' + n + '.jpg?v=3', m = {};
+    const b = n => 'https://frostlinenorge.no/plagg/' + n + '.jpg?v=4', m = {};
     [['Zip-hoodie', 'zip-hoodie'], ['Hoodie', 'hoodie'], ['Crewneck', 'crewneck'], ['Bukse dame', 'bukse'], ['Bukse herre', 'bukse'], ['Pannebånd', 'pannebaand']]
       .forEach(([p, fil]) => { m[(p + '|Grey').toLowerCase()] = b(fil + '-grey'); m[(p + '|Navy').toLowerCase()] = b(fil + '-navy'); });
     [['Longsleeve', 'longsleeve'], ['Longsleeve dame', 'longsleeve'], ['T-skjorte', 'tskjorte'], ['Singlet', 'singlet']]
