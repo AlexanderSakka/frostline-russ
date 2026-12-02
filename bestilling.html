@@ -141,6 +141,11 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .bilde-flis[disabled] { opacity: .45; cursor: not-allowed; }
 .endre-del .knapp { justify-self: start; }
 .bare-hent .endre-del .knapp { justify-self: stretch; }
+.runde-start { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 40px 16px; }
+.runde-start h2 { font-size: 28px; font-weight: 800; margin: 0; }
+.runde-start p { margin: 0; font-size: 17px; }
+.runde-start .knapp.stor { max-width: 360px; }
+.lenkeknapp { background: none; border: 0; padding: 4px; font: inherit; font-size: 14px; color: var(--dempet); text-decoration: underline; cursor: pointer; }
 .kjonn-merke {
   justify-self: center; margin-top: -8px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; border: 1px solid #111111; border-radius: 999px; padding: 2px 10px;
@@ -295,7 +300,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   #kurv-seksjon .send-del { max-width: none; }
   /* Trykkvalg: bare navn og mobil før bestillingen er hentet, sentrert; etterpå trykkvalget øverst til venstre. */
   #bestill.bare-hent { grid-template-columns: minmax(0, 460px); justify-content: center; }
-  #bestill.bare-hent #seksjon-deg { grid-column: 1; }
+  #bestill.bare-hent #seksjon-deg, #bestill.bare-hent #runde-start { grid-column: 1; grid-row: 1; }
   #bestill.med-trykkvalg #trykkvalg-seksjon { grid-column: 1; grid-row: 1; }
   #bestill.med-trykkvalg #seksjon-plagg { grid-row: 2 / span 2; }
   .vare { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
@@ -350,6 +355,13 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     <p id="cr-endrer-tekst"></p>
     <button type="button" class="knapp" id="cr-endrer-avbryt">Avbryt, tilbake til oversikten</button>
   </div>
+  <section aria-labelledby="t-runde" id="runde-start" class="runde-start" hidden>
+    <h2 id="t-runde">Nå er logo klar!</h2>
+    <p>Fortsett for å velge designs og bestille mer.</p>
+    <button type="button" class="knapp hoved stor" id="runde-fortsett">Fortsett</button>
+    <button type="button" class="lenkeknapp" id="runde-ny">Har ikke bestilt noe tidligere</button>
+  </section>
+
   <section aria-labelledby="t-deg" id="seksjon-deg">
     <h2 id="t-deg">1. Navn og mobil</h2>
     <div class="felter">
@@ -364,7 +376,6 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     </div>
     <div class="endre-del">
       <button type="button" class="knapp" id="hent-min">Har du bestilt før? Hent bestillingen din og endre den</button>
-      <button type="button" class="knapp" id="ny-bestilling" hidden>Opprett bestilling (bestilte ingenting sist)</button>
       <p class="feil" id="hent-min-feil" role="alert"></p>
       <div class="varsel" id="endrer" hidden></div>
     </div>
@@ -372,7 +383,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   </section>
 
   <section aria-labelledby="t-trykkvalg" id="trykkvalg-seksjon" hidden>
-    <h2 id="t-trykkvalg">Velg trykk</h2>
+    <h2 id="t-trykkvalg">Velg design</h2>
     <p class="hint" id="trykkvalg-hint"></p>
     <div class="trykkvalg-liste" id="trykkvalg-liste"></div>
   </section>
@@ -1081,7 +1092,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       ul.append(linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall, () => { S.kurv.splice(i, 1); tegnKurv(); lagreUtkast(); }));
     });
     const n = kurvAntall();
-    const sendTekst = S.crEndrer ? 'Lagre endringen' : S.tv ? 'Lagre trykkvalg' : S.erstatt ? 'Send endret bestilling' : 'Send bestilling';
+    const sendTekst = S.crEndrer ? 'Lagre endringen' : S.tv ? 'Lagre designvalg' : S.erstatt ? 'Send endret bestilling' : 'Send bestilling';
     if (S.crEndrer) tegnCrEndrer();
     $('send-knapp').textContent = n ? sendTekst + (S.tv ? ' (+' + n + ' nye plagg)' : ' (' + n + ' plagg)') : sendTekst;
     S.plagg.forEach(pl => oppdaterLagtTil(pl, false));
@@ -1187,9 +1198,11 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   }
   $('hent-min').addEventListener('click', hentMin);
   // Under trykkvalget: den som ikke bestilte sist, bestiller som vanlig.
-  $('ny-bestilling').addEventListener('click', () => {
+  // Forsiden under runden: Fortsett = hent bestillingen; den som ikke bestilte sist, bestiller som vanlig.
+  $('runde-fortsett').addEventListener('click', () => { settRundeVisning('hent'); $('navn').focus(); });
+  $('runde-ny').addEventListener('click', () => {
     settRundeVisning(true); tegnVarer(); tegnKurv(); hentBilder();
-    $('seksjon-plagg').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('seksjon-deg').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   $('endre-knapp').addEventListener('click', () => {
@@ -1219,16 +1232,19 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     $('hent-min').textContent = g.trykkvalg ? 'Hent bestillingen din og bestill mer' : 'Har du bestilt før? Hent bestillingen din og endre den';
     $('hent-min').classList.toggle('hoved', !!g.trykkvalg);
     if (!g.trykkvalg) return;
-    b.textContent = 'Logoen er klar! Har du bestilt før, skriv navnet og mobilnummeret du bestilte med og trykk «Hent bestillingen din og bestill mer». Der ser du plaggene dine med trykk, velger trykk der det er flere å velge mellom, og kan bestille mer.' +
+    b.textContent = 'Skriv navnet og mobilnummeret du bestilte med, og trykk «Hent bestillingen din og bestill mer». Der velger du design på plaggene dine og kan bestille mer.' +
       (g.trykkvalgFrist ? ' Frist: ' + datoTekst(g.trykkvalgFrist) + '.' : '') +
-      (g.apen ? ' Bestilte du ingenting sist, trykk «Opprett bestilling».' : ' Har du ikke bestilt ennå, ta kontakt med klesansvarlig.');
+      (g.apen ? '' : ' Har du ikke bestilt ennå, ta kontakt med klesansvarlig.');
   }
   // Under runden vises plaggene og kurven først når bestillingen er hentet.
-  function settRundeVisning(hentet) {
-    const skjul = !!(S.gruppe && S.gruppe.trykkvalg) && !hentet;
-    $('seksjon-plagg').hidden = skjul; $('kurv-seksjon').hidden = skjul;
-    $('bestill').classList.toggle('bare-hent', skjul);
-    $('ny-bestilling').hidden = !(skjul && S.gruppe.apen);
+  function settRundeVisning(modus) {
+    const runde = !!(S.gruppe && S.gruppe.trykkvalg);
+    const m = !runde || modus === true || modus === 'alt' ? 'alt' : modus === 'hent' ? 'hent' : 'start';
+    $('runde-start').hidden = m !== 'start';
+    $('runde-ny').hidden = !(S.gruppe && S.gruppe.apen);
+    $('seksjon-deg').hidden = m === 'start';
+    $('seksjon-plagg').hidden = m !== 'alt'; $('kurv-seksjon').hidden = m !== 'alt';
+    $('bestill').classList.toggle('bare-hent', m !== 'alt');
     oppdaterKurvlinje();
   }
 
@@ -1267,7 +1283,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     $('navn').readOnly = true; $('mobil').readOnly = true; $('hent-min').hidden = true;
     const mangler = S.tv.linjer.filter(l => l.mangler).length;
     $('trykkvalg-hint').textContent = 'Bestilling nr. ' + svar.ordreId + (svar.betalt ? ' (betalt)' : '') + '. ' +
-      (mangler ? 'Velg trykk på plaggene under. ' : 'Alle plaggene har trykk; du kan bytte så lenge trykkvalget er åpent. ') +
+      (mangler ? 'Velg design på plaggene under. ' : 'Alle plaggene har design; du kan bytte så lenge valget er åpent. ') +
       'Vil du bestille mer, legg det til lenger ned, så kommer det med når du lagrer.';
     tegnTrykkvalg(); tegnKurv();
     $('trykkvalg-seksjon').hidden = false; $('bestill').classList.add('med-trykkvalg');
@@ -1284,7 +1300,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
         boks.append(el('p', { class: 'hint', style: 'margin:0;text-align:left' }, 'Dette plagget finnes ikke lenger. Ta kontakt med klesansvarlig.'));
       } else if (l.valg.length === 1) {
         const v = l.valg[0];
-        boks.append(el('p', { class: 'hint', style: 'margin:0;text-align:left' }, 'Trykk: ' + (trykkNavn(v) || 'logoen, som på bildet') + '. Ingenting å velge her.'));
+        boks.append(el('p', { class: 'hint', style: 'margin:0;text-align:left' }, 'Design: ' + (trykkNavn(v) || 'som på bildet') + '. Ingenting å velge her.'));
         if (v.bilde) {
           const bilde = el('div', { class: 'fliser-bilde' });
           Promise.resolve(S.bilder[v.bilde] || api.bilde(S.gruppeId, v.bilde, S.passord)).then(url => {
@@ -1298,7 +1314,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
           const finnes = (v.storrelser || []).includes(l.storrelse);
           const img = el('div', { class: 'tomt' }, v.bilde ? 'Laster …' : 'Uten bilde');
           const knapp = el('button', {
-            type: 'button', class: 'bilde-flis', 'aria-pressed': String(l.valgt === v.key), 'aria-label': 'Velg ' + (trykkNavn(v) || v.variant) + ' for ' + l.produkt,
+            type: 'button', class: 'bilde-flis', 'aria-pressed': String(l.valgt === v.key), 'aria-label': 'Velg design ' + (trykkNavn(v) || v.variant) + ' for ' + l.produkt,
             onclick: () => { l.valgt = v.key; tegnTrykkvalg(); }
           }, img, (trykkNavn(v) || v.variant) + (finnes ? '' : ' (ikke i ' + l.storrelse + ')'));
           if (!finnes) knapp.disabled = true;
@@ -1318,7 +1334,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     const feil = $('skjema-feil'); feil.textContent = '';
     const mangler = S.tv.linjer.filter(l => l.mangler && l.valg.length > 1 && !l.valgt);
     if (mangler.length) {
-      feil.textContent = 'Velg trykk på ' + (mangler.length === 1 ? mangler[0].produkt : mangler.length + ' plagg') + ' først.';
+      feil.textContent = 'Velg design på ' + (mangler.length === 1 ? mangler[0].produkt : mangler.length + ' plagg') + ' først.';
       $('trykkvalg-seksjon').scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
     }
     const knapp = $('send-knapp'); knapp.disabled = true; knapp.textContent = 'Lagrer …';
@@ -1334,7 +1350,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     lager.slett('frostline-utkast:' + S.gruppeId);
     $('endrer').hidden = true;
     $('takk-tittel').textContent = 'Takk, ' + fornavn(tv.navn) + '!';
-    $('takk-tekst').textContent = 'Trykkene er lagret (nr. ' + svar.ordreId + '). Ta gjerne et skjermbilde.';
+    $('takk-tekst').textContent = 'Designvalget er lagret (nr. ' + svar.ordreId + '). Ta gjerne et skjermbilde.';
     const ul = $('takk-linjer'); ul.textContent = '';
     (svar.linjer || []).forEach(l => ul.append(linjeElement(l.produkt, l.variant, l.storrelse, l.egennavn, l.antall)));
     $('takk-betaling').textContent = svar.differanse > 0
