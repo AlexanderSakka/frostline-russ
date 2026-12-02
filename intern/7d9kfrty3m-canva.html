@@ -79,7 +79,8 @@
 <script id="kjerne">
 /* Kjernen: ren logikk uten DOM, så test.mjs kan kjøre den i node. */
 var PRODUKTER = ['Zip-hoodie', 'Hoodie', 'Crewneck', 'Longsleeve', 'T-skjorte', 'Singlet', 'Bukse herre', 'Bukse dame', 'Shorts herre', 'Shorts dame', 'Bokser', 'Truse', 'Pannebånd', 'Piqué'];
-var FARGER = ['Grey', 'Navy', 'Hvit', 'Svart'];
+// Ingen plagg er svarte (2026-12-02, Mathilde): Svart er ikke et valg.
+var FARGER = ['Grey', 'Navy', 'Hvit'];
 
 // Overskriften på arket → produktnavnet i bestillingsarket. Samme nøkkelord
 // som ftmerch-importen (src/lib/canva-extract.js productForLabel). En Canva-PDF
@@ -283,7 +284,7 @@ function plaggFor(boks, overskrifter) {
 }
 
 // Stoffargen: mørke piksler = Navy, nesten bare hvitt = Hvit, ellers Grey.
-// Svart skilles fra Navy på blått.
+// Ingen plagg er svarte, så alt mørkt er Navy.
 function fargeFor(img, boks) {
   var d = img.data, k = d.length / (img.width * img.height), n = 0, mork = 0, stoff = 0, bla = 0;
   var x0 = Math.round(boks.x + boks.w * 0.1), x1 = Math.round(boks.x + boks.w * 0.9);
@@ -296,7 +297,7 @@ function fargeFor(img, boks) {
     if (L < 236) stoff++;
   }
   if (!n) return 'Hvit';
-  if (mork / n > 0.2) return bla / Math.max(mork, 1) > 0.3 ? 'Navy' : 'Svart';
+  if (mork / n > 0.2) return 'Navy';
   if (stoff / n < 0.35) return 'Hvit';
   return 'Grey';
 }

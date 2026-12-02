@@ -238,6 +238,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <a class="knapp hoved" id="g-canva" target="_blank" rel="noopener">Importer fra Canva</a>
       <span class="hint" id="g-uten-logo-hint" hidden>Gruppen er uten logo: legg til plaggene med «Legg til rad» eller kopier fra en annen gruppe. Bilde er valgfritt. Logo senere: sett Design til «Med logo», lagre og importer fra Canva. Plaggene som er bestilt, får bare bildet, så bestillingene står.</span>
       <button class="knapp" id="g-nytt-plagg">Legg til rad</button>
+      <button class="knapp" id="g-nytt-design" title="Lager en rad med dette designet (i Logo-kolonnen) for hvert plagg og hver farge som er uten design">Nytt design</button>
       <div class="felt smal" style="flex-basis:220px"><select id="g-kopier-fra" aria-label="Kopier plagg fra gruppe"><option value="">Kopier plagg fra …</option></select></div>
       <button class="knapp" id="g-kopier">Kopier</button>
     </div>
@@ -690,45 +691,45 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       return jente ? linjer(
         'Logoen er klar! 💛',
         '',
-        'Nå kan alle gå inn og se bestillingen sin med logo, og velge trykk der det er flere å velge mellom: ' + (d.lenke || ''),
+        'Nå kan alle gå inn og velge design på plaggene de har bestilt, og bestille mer om de vil: ' + (d.lenke || ''),
         pw,
         tvFrist ? 'Frist: ' + tvFrist : null,
         '',
         'Sånn gjør du det:',
-        '• Skriv navnet og mobilnummeret du bestilte med, og trykk «Hent bestillingen din».',
-        '• Velg trykk der du får valget, og lagre.',
+        '• Trykk «Fortsett», skriv navnet og mobilnummeret du bestilte med, og hent bestillingen.',
+        '• Velg design på hvert plagg, og trykk «Lagre designvalg».',
         '• Har du lyst på mer, kan du legge det til samtidig.',
         '• Det du har betalt, står. Legger du til noe, får du beskjed om mellomlegget.',
         '',
-        'Velger du ikke innen fristen, får plaggene det første trykket ✨'
+        'Velger du ikke innen fristen, får plaggene det første designet ✨'
       ) : linjer(
         'Logoen er klar 🔥',
         '',
-        'Gå inn og sjekk bestillingen med logo, og velg trykk der det er flere: ' + (d.lenke || ''),
+        'Gå inn og velg design på plaggene dere har bestilt, og bestill mer hvis dere vil: ' + (d.lenke || ''),
         pw,
         tvFrist ? 'Frist: ' + tvFrist : null,
         '',
         'Kort fortalt:',
-        '• Navn og mobil som da du bestilte, så «Hent bestillingen din».',
-        '• Velg trykk der du får valget, og lagre.',
+        '• «Fortsett», så navn og mobil som da du bestilte.',
+        '• Velg design på hvert plagg og trykk «Lagre designvalg».',
         '• Vil du ha mer, legg det til samtidig.',
         '• Det du har betalt står. Legger du til noe, kommer mellomlegget.',
         '',
-        'Velger du ikke før fristen, blir det første trykket 👊'
+        'Velger du ikke før fristen, blir det første designet 👊'
       );
     }
     if (steg === 'trykkvalg-paminnelse') {
       const tvFrist = dato(d.trykkvalgFrist), mangler = d.mangler || [];
       return jente ? linjer(
-        'Hei! Liten påminnelse om trykkvalget 💛',
-        mangler.length ? 'Disse har ikke valgt trykk ennå: ' + mangler.join(', ') : null,
-        'Gå inn her, skriv navn og mobil og velg trykk: ' + (d.lenke || ''),
-        tvFrist ? 'Frist: ' + tvFrist + '. Etter det får plaggene det første trykket.' : 'Etter fristen får plaggene det første trykket.'
+        'Hei! Liten påminnelse om designvalget 💛',
+        mangler.length ? 'Disse har ikke valgt design ennå: ' + mangler.join(', ') : null,
+        'Gå inn her, trykk «Fortsett» og velg design: ' + (d.lenke || ''),
+        tvFrist ? 'Frist: ' + tvFrist + '. Etter det får plaggene det første designet.' : 'Etter fristen får plaggene det første designet.'
       ) : linjer(
-        'Påminnelse: velg trykk 👊',
+        'Påminnelse: velg design 👊',
         mangler.length ? 'Mangler fortsatt: ' + mangler.join(', ') : null,
-        'Navn og mobil her, så velger dere trykk: ' + (d.lenke || ''),
-        tvFrist ? 'Frist: ' + tvFrist + '. Etter det blir det første trykket.' : 'Etter fristen blir det første trykket.'
+        '«Fortsett» her, så velger dere design: ' + (d.lenke || ''),
+        tvFrist ? 'Frist: ' + tvFrist + '. Etter det blir det første designet.' : 'Etter fristen blir det første designet.'
       );
     }
 
@@ -1657,6 +1658,24 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       gruppe_id: S.valgt.id, produkt: 'Nytt plagg', storrelser: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
       sortering: rader.length ? rader[0].sortering + 1 : 1
     }));
+    await visPlagg();
+  });
+  // Nytt design (f.eks. Slagord, Motiv): én rad per plagg og farge som i dag er uten design, med
+  // designnavnet i Logo-kolonnen. Canva-importen legger bildene på når den bruker samme navn.
+  $('g-nytt-design').addEventListener('click', async () => {
+    const navn = (prompt('Navn på designet, f.eks. Slagord eller Motiv:') || '').trim();
+    if (!navn) return;
+    const rader = sjekk(await sb.from('produkter').select('*').eq('gruppe_id', S.valgt.id).order('sortering').order('id'));
+    const nakne = rader.filter(r => !/\S/.test(String(r.logo || '').replace(/^\(.*\)$/, '')));
+    const finnes = new Set(rader.map(r => [r.produkt, r.farge, String(r.logo || '').toLowerCase()].join('|')));
+    const nye = nakne.filter(r => !finnes.has([r.produkt, r.farge, navn.toLowerCase()].join('|')));
+    if (!nye.length) { status('g-plagg-status', 'Fant ingen plagg uten design å lage «' + navn + '» for.', 'feil'); return; }
+    const maks = rader.reduce((a, r) => Math.max(a, r.sortering || 0), 0);
+    sjekk(await sb.from('produkter').insert(nye.map((r, i) => {
+      const ny = {}; ['produkt', 'kjonn', 'vis_for', 'farge', 'backprint', 'pris', 'storrelser', 'egennavn', 'aktiv'].forEach(k => { ny[k] = r[k]; });
+      return Object.assign(ny, { gruppe_id: S.valgt.id, logo: navn, bilde: '', sortering: maks + i + 1 });
+    })));
+    status('g-plagg-status', nye.length + ' rader med designet «' + navn + '» lagt til. Last opp bilde per rad, eller bruk samme navn i Canva-importen. Åpne så trykkvalget.', 'ok');
     await visPlagg();
   });
   $('g-kopier').addEventListener('click', async () => {
