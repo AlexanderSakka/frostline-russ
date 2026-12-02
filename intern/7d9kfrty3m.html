@@ -1169,7 +1169,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   // Bilder av de blanke plaggene (Canva-designet DAHcHcoEbtY, 2026-12-02), på frostlinenorge.no/plagg/.
   // Bare der fargen finnes i designet; resten står uten bilde.
   const PLAGGBILDE = (() => {
-    const b = n => 'https://frostlinenorge.no/plagg/' + n + '.jpg', m = {};
+    // ?v=: nytt nummer når bildene byttes ut, så nettlesere ikke viser de gamle fra hurtigbufferen.
+    const b = n => 'https://frostlinenorge.no/plagg/' + n + '.jpg?v=2', m = {};
     [['Zip-hoodie', 'zip-hoodie'], ['Hoodie', 'hoodie'], ['Crewneck', 'crewneck'], ['Bukse dame', 'bukse'], ['Bukse herre', 'bukse'], ['Pannebånd', 'pannebaand']]
       .forEach(([p, fil]) => { m[(p + '|Grey').toLowerCase()] = b(fil + '-grey'); m[(p + '|Navy').toLowerCase()] = b(fil + '-navy'); });
     [['Longsleeve', 'longsleeve'], ['Longsleeve dame', 'longsleeve'], ['T-skjorte', 'tskjorte'], ['Singlet', 'singlet']]
