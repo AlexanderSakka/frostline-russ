@@ -147,7 +147,7 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .runde-start .knapp.stor { max-width: 360px; }
 .lenkeknapp { background: none; border: 0; padding: 4px; font: inherit; font-size: 14px; color: var(--dempet); text-decoration: underline; cursor: pointer; }
 .kjonn-merke {
-  justify-self: center; margin-top: -8px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
+  justify-self: center; align-self: start; margin-top: -8px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; border: 1px solid #111111; border-radius: 999px; padding: 2px 10px;
 }
 .valgt-tekst:empty { display: none; }
@@ -219,6 +219,15 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .varsel.cr-endrer { margin-bottom: 16px; }
 .varsel.cr-endrer p { margin: 0 0 8px; }
 .person .mellomlegg { margin: 6px 0 0; font-size: 14px; font-weight: 600; }
+.person .delbetaling { margin: 4px 0 0; font-size: 13px; color: var(--dempet); }
+.faktura-boks { border: 1px solid var(--linje); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; margin-bottom: 12px; }
+.faktura-boks h3 { margin: 0; font-size: 16px; font-weight: 700; }
+.faktura-rader { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.faktura-rad { background: var(--flate, #f5f5f5); border-radius: 6px; padding: 10px; }
+.faktura-rad .etikett { font-size: 13px; color: var(--dempet); }
+.faktura-rad .verdi { font-size: 20px; font-weight: 700; }
+.faktura-rad .under { font-size: 13px; color: var(--dempet); }
+@media (max-width: 640px) { .faktura-rader { grid-template-columns: minmax(0, 1fr); } }
 .person .endret { margin: 4px 0 0; font-size: 13px; color: var(--dempet); }
 .varsel ul.navn-flagg { margin: 6px 0 0; padding-left: 18px; }
 .faner { display: flex; gap: 2px; border-bottom: 1px solid var(--linje); overflow-x: auto; }
@@ -464,6 +473,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
         <div class="chips" id="cr-filter"></div>
         <button type="button" class="knapp" id="kopier-betaling">Kopier betalingsliste</button>
       </div>
+      <div class="faktura-boks" id="cr-faktura"></div>
       <div class="personer" id="personer"></div>
     </section>
     <section id="panel-lev" role="tabpanel" aria-labelledby="fane-lev" hidden>
@@ -1513,8 +1523,25 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     return navn + ': oppga ikke etternavn' + ikke + '.';
   }
 
+  // Fakturaen i to deler (2026-12-02): 50 % betales med en gang, 50 % på datoen personalet har satt
+  // (faktura2), ellers en måned etter. Halvparten rundes opp i første del, så delene går opp i summen.
+  const delSum = sum => { const en = Math.ceil(sum / 2); return [en, sum - en]; };
+  const faktura2Tekst = () => S.cr.faktura2 ? datoTekst(S.cr.faktura2) : 'en måned etter';
+  function tegnFaktura() {
+    const b = S.cr.bestillinger, total = b.reduce((a, x) => a + x.sum, 0), [en, to] = delSum(total);
+    const rad = (etikett, verdi, under) => el('div', { class: 'faktura-rad' }, el('div', { class: 'etikett', text: etikett }), el('div', { class: 'verdi', text: verdi }), el('div', { class: 'under', text: under }));
+    const boks = $('cr-faktura'); boks.textContent = '';
+    boks.append(el('h3', { text: 'Fakturaen' }),
+      el('div', { class: 'faktura-rader' },
+        rad('Faktura 1 (50 %)', kr(en), 'Betales med en gang, når bestillingen er stengt'),
+        rad('Faktura 2 (50 %)', kr(to), 'Betales ' + faktura2Tekst()),
+        rad('Totalt', kr(total), b.length + (b.length === 1 ? ' bestilling' : ' bestillinger'))),
+      el('p', { class: 'hint', style: 'margin:0;text-align:left' }, 'Hver person betaler halvparten nå og resten ' + faktura2Tekst() + '. Beløpene står under hvert navn.'));
+  }
+
   function tegnPersoner() {
     const b = S.cr.bestillinger;
+    tegnFaktura();
     const ikke = b.filter(x => !x.betalt).length;
     const fc = $('cr-filter'); fc.textContent = '';
     [['alle', 'Alle (' + b.length + ')'], ['ikke', 'Ikke betalt (' + ikke + ')'], ['betalt', 'Betalt (' + (b.length - ikke) + ')']]
@@ -1543,6 +1570,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
           el('summary', null, antall + ' plagg'),
           el('ul', null, x.linjer.map(l => el('li', null, l.produkt + ', ' + l.variant + ', ' + l.storrelse + (l.egennavn ? ', «' + l.egennavn + '»' : '') + (l.antall > 1 ? ' × ' + l.antall : ''))))
         ),
+        x.sum > 0 ? el('p', { class: 'delbetaling', text: 'Nå: ' + kr(delSum(x.sum)[0]) + ' · ' + (S.cr.faktura2 ? datoTekst(S.cr.faktura2) : 'En måned etter') + ': ' + kr(delSum(x.sum)[1]) }) : null,
         diff ? el('p', { class: 'mellomlegg', text: diff > 0 ? 'Betalt ' + kr(betaltBelop(x)) + ', skylder ' + kr(diff) + ' i mellomlegg.' : 'Betalt ' + kr(betaltBelop(x)) + ', skal ha tilbake ' + kr(-diff) + '.' }) : null,
         x.endret ? el('p', { class: 'endret', text: 'Endret av klesansvarlig ' + datoTekst(x.endret) + '.' }) : null,
         x.kommentar ? el('p', { class: 'kommentar', text: '«' + x.kommentar + '»' }) : null,
@@ -1592,7 +1620,8 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     const tekst = S.cr.bestillinger.slice().sort((a, c) => a.navn.localeCompare(c.navn, 'nb'))
       .map(x => {
         const diff = x.betalt ? x.sum - betaltBelop(x) : 0;
-        return x.navn + ' – ' + kr(x.sum) + ' – ' + (!x.betalt ? 'ikke betalt'
+        const [en, to] = delSum(x.sum);
+        return x.navn + ' – ' + kr(x.sum) + ' (nå ' + kr(en) + ', ' + faktura2Tekst() + ' ' + kr(to) + ') – ' + (!x.betalt ? 'ikke betalt'
           : diff > 0 ? 'betalt ' + kr(betaltBelop(x)) + ', skylder ' + kr(diff)
           : diff < 0 ? 'betalt ' + kr(betaltBelop(x)) + ', skal ha tilbake ' + kr(-diff) : 'betalt');
       }).join('\n');
