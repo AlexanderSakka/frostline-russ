@@ -143,7 +143,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <div class="felt"><label for="ny-cr">Klesansvarlig</label><input type="text" id="ny-cr"></div>
       <div class="felt smal"><label for="ny-mobil">Mobil</label><input type="tel" id="ny-mobil"></div>
       <div class="felt smal"><label for="ny-frist">Frist</label><input type="date" id="ny-frist"></div>
-      <div class="felt smal"><label for="ny-design">Design</label><select id="ny-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
+      <div class="felt smal"><label for="ny-design">Logo</label><select id="ny-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
       <div class="felt" style="flex-basis:100%"><span class="etikett-tekst">Prisliste</span><div class="prisvalg" id="ny-prisliste" role="radiogroup" aria-label="Prisliste"></div></div>
       <div class="felt" style="flex-basis:100%" id="ny-canva-felt"><label for="ny-canva">Canva-design (lenke, kan legges inn senere)</label><input type="text" id="ny-canva" placeholder="https://www.canva.com/design/..."></div>
       <button class="knapp hoved" type="submit">Lag gruppen</button>
@@ -166,7 +166,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <div class="felt"><label for="fri-lenke">Deltakerlenke</label><input type="text" id="fri-lenke" placeholder="https://frostlinenorge.no/bestilling?..."></div>
       <div class="felt smal"><label for="fri-passord">Passord</label><input type="text" id="fri-passord"></div>
       <div class="felt smal"><label for="fri-frist">Frist</label><input type="date" id="fri-frist"></div>
-      <div class="felt smal"><label for="fri-design">Design</label><select id="fri-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
+      <div class="felt smal"><label for="fri-design">Logo</label><select id="fri-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
       <div class="felt smal"><label for="fri-min">Min. per trykk</label><input type="number" id="fri-min" min="0" value="5"></div>
       <div class="felt"><label for="fri-steg">Melding</label><select id="fri-steg"></select></div>
     </form>
@@ -217,7 +217,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <div class="felt"><label for="g-cr">Klesansvarlig</label><input type="text" id="g-cr"></div>
       <div class="felt smal"><label for="g-mobil">Mobil</label><input type="tel" id="g-mobil"></div>
       <div class="felt smal"><label for="g-frist">Frist</label><input type="date" id="g-frist"></div>
-      <div class="felt smal"><label for="g-design">Design</label><select id="g-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
+      <div class="felt smal"><label for="g-design">Logo</label><select id="g-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
       <div class="felt smal"><label for="g-apen">Bestilling</label><select id="g-apen"><option value="true">Åpen</option><option value="false">Stengt</option></select></div>
       <div class="felt smal" id="g-min-trykk-felt"><label for="g-min-trykk">Min. per trykk</label><input type="number" id="g-min-trykk" min="0" step="1" title="Minst så mange av hvert trykk (plagg + logo + backprint, alle farger). 0 = av."></div>
       <div class="felt" style="flex-basis:100%"><span class="etikett-tekst">Prisliste</span><div class="prisvalg" id="g-prisliste" role="radiogroup" aria-label="Prisliste"></div></div>
@@ -236,9 +236,9 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     </table></div>
     <div class="rad">
       <a class="knapp hoved" id="g-canva" target="_blank" rel="noopener">Importer fra Canva</a>
-      <span class="hint" id="g-uten-logo-hint" hidden>Gruppen er uten logo: legg til plaggene med «Legg til rad» eller kopier fra en annen gruppe. Bilde er valgfritt. Logo senere: sett Design til «Med logo», lagre og importer fra Canva. Plaggene som er bestilt, får bare bildet, så bestillingene står.</span>
+      <span class="hint" id="g-uten-logo-hint" hidden>Gruppen er uten logo: legg til plaggene med «Legg til rad» eller kopier fra en annen gruppe. Bilde er valgfritt. Logo senere: sett Logo til «Med logo», lagre og importer fra Canva. Plaggene som er bestilt, får bare bildet, så bestillingene står.</span>
       <button class="knapp" id="g-nytt-plagg">Legg til rad</button>
-      <button class="knapp" id="g-nytt-design" title="Lager en rad med dette designet (i Logo-kolonnen) for hvert plagg og hver farge som er uten design">Nytt design</button>
+      <button class="knapp" id="g-nytt-design" title="Lager en rad med dette trykket (i Logo-kolonnen) for hvert plagg og hver farge som er uten trykk">Nytt trykk</button>
       <div class="felt smal" style="flex-basis:220px"><select id="g-kopier-fra" aria-label="Kopier plagg fra gruppe"><option value="">Kopier plagg fra …</option></select></div>
       <button class="knapp" id="g-kopier">Kopier</button>
     </div>
@@ -274,7 +274,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
 
   <div class="kort" id="g-trykkvalg-kort">
     <h2>Trykkvalg</h2>
-    <p class="hint">For en gruppe som bestilte uten logo: når logoen er klar og importert fra Canva (Design: Med logo), åpner du trykkvalget. Da er «Hent bestillingen din» eneste inngang på bestillingssiden: hver deltaker henter bestillingen sin med navn og mobil (også betalte), ser plaggene med logo, velger trykk der det er flere og kan bestille mer. Plagg med bare ett mulig trykk får det med en gang.</p>
+    <p class="hint">For en gruppe som bestilte uten logo: når logoen er klar og importert fra Canva (Logo: Med logo), åpner du trykkvalget. Da er «Hent bestillingen din» eneste inngang på bestillingssiden: hver deltaker henter bestillingen sin med navn og mobil (også betalte), ser plaggene med logo, velger trykk der det er flere og kan bestille mer. Plagg med bare ett mulig trykk får det med en gang.</p>
     <p id="g-tv-status"></p>
     <div class="rad">
       <div class="felt smal"><label for="g-tv-frist">Frist for trykkvalg</label><input type="date" id="g-tv-frist"></div>
@@ -691,45 +691,45 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       return jente ? linjer(
         'Logoen er klar! 💛',
         '',
-        'Nå kan alle gå inn og velge design på plaggene de har bestilt, og bestille mer om de vil: ' + (d.lenke || ''),
+        'Nå kan alle gå inn og velge trykk på plaggene de har bestilt, og bestille mer om de vil: ' + (d.lenke || ''),
         pw,
         tvFrist ? 'Frist: ' + tvFrist : null,
         '',
         'Sånn gjør du det:',
         '• Trykk «Fortsett», skriv navnet og mobilnummeret du bestilte med, og hent bestillingen.',
-        '• Velg design på hvert plagg, og trykk «Lagre designvalg».',
+        '• Velg trykk på hvert plagg, og trykk «Lagre trykkvalg».',
         '• Har du lyst på mer, kan du legge det til samtidig.',
         '• Det du har betalt, står. Legger du til noe, får du beskjed om mellomlegget.',
         '',
-        'Velger du ikke innen fristen, får plaggene det første designet ✨'
+        'Velger du ikke innen fristen, får plaggene det første trykket ✨'
       ) : linjer(
         'Logoen er klar 🔥',
         '',
-        'Gå inn og velg design på plaggene dere har bestilt, og bestill mer hvis dere vil: ' + (d.lenke || ''),
+        'Gå inn og velg trykk på plaggene dere har bestilt, og bestill mer hvis dere vil: ' + (d.lenke || ''),
         pw,
         tvFrist ? 'Frist: ' + tvFrist : null,
         '',
         'Kort fortalt:',
         '• «Fortsett», så navn og mobil som da du bestilte.',
-        '• Velg design på hvert plagg og trykk «Lagre designvalg».',
+        '• Velg trykk på hvert plagg og trykk «Lagre trykkvalg».',
         '• Vil du ha mer, legg det til samtidig.',
         '• Det du har betalt står. Legger du til noe, kommer mellomlegget.',
         '',
-        'Velger du ikke før fristen, blir det første designet 👊'
+        'Velger du ikke før fristen, blir det første trykket 👊'
       );
     }
     if (steg === 'trykkvalg-paminnelse') {
       const tvFrist = dato(d.trykkvalgFrist), mangler = d.mangler || [];
       return jente ? linjer(
-        'Hei! Liten påminnelse om designvalget 💛',
-        mangler.length ? 'Disse har ikke valgt design ennå: ' + mangler.join(', ') : null,
-        'Gå inn her, trykk «Fortsett» og velg design: ' + (d.lenke || ''),
-        tvFrist ? 'Frist: ' + tvFrist + '. Etter det får plaggene det første designet.' : 'Etter fristen får plaggene det første designet.'
+        'Hei! Liten påminnelse om trykkvalget 💛',
+        mangler.length ? 'Disse har ikke valgt trykk ennå: ' + mangler.join(', ') : null,
+        'Gå inn her, trykk «Fortsett» og velg trykk: ' + (d.lenke || ''),
+        tvFrist ? 'Frist: ' + tvFrist + '. Etter det får plaggene det første trykket.' : 'Etter fristen får plaggene det første trykket.'
       ) : linjer(
-        'Påminnelse: velg design 👊',
+        'Påminnelse: velg trykk 👊',
         mangler.length ? 'Mangler fortsatt: ' + mangler.join(', ') : null,
-        '«Fortsett» her, så velger dere design: ' + (d.lenke || ''),
-        tvFrist ? 'Frist: ' + tvFrist + '. Etter det blir det første designet.' : 'Etter fristen blir det første designet.'
+        '«Fortsett» her, så velger dere trykk: ' + (d.lenke || ''),
+        tvFrist ? 'Frist: ' + tvFrist + '. Etter det blir det første trykket.' : 'Etter fristen blir det første trykket.'
       );
     }
 
@@ -1660,22 +1660,22 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     }));
     await visPlagg();
   });
-  // Nytt design (f.eks. Slagord, Motiv): én rad per plagg og farge som i dag er uten design, med
-  // designnavnet i Logo-kolonnen. Canva-importen legger bildene på når den bruker samme navn.
+  // Nytt trykk (f.eks. Slagord, Motiv): én rad per plagg og farge som i dag er uten trykk, med
+  // trykknavnet i Logo-kolonnen. Canva-importen legger bildene på når den bruker samme navn.
   $('g-nytt-design').addEventListener('click', async () => {
-    const navn = (prompt('Navn på designet, f.eks. Slagord eller Motiv:') || '').trim();
+    const navn = (prompt('Navn på trykket, f.eks. Slagord eller Motiv:') || '').trim();
     if (!navn) return;
     const rader = sjekk(await sb.from('produkter').select('*').eq('gruppe_id', S.valgt.id).order('sortering').order('id'));
     const nakne = rader.filter(r => !/\S/.test(String(r.logo || '').replace(/^\(.*\)$/, '')));
     const finnes = new Set(rader.map(r => [r.produkt, r.farge, String(r.logo || '').toLowerCase()].join('|')));
     const nye = nakne.filter(r => !finnes.has([r.produkt, r.farge, navn.toLowerCase()].join('|')));
-    if (!nye.length) { status('g-plagg-status', 'Fant ingen plagg uten design å lage «' + navn + '» for.', 'feil'); return; }
+    if (!nye.length) { status('g-plagg-status', 'Fant ingen plagg uten trykk å lage «' + navn + '» for.', 'feil'); return; }
     const maks = rader.reduce((a, r) => Math.max(a, r.sortering || 0), 0);
     sjekk(await sb.from('produkter').insert(nye.map((r, i) => {
       const ny = {}; ['produkt', 'kjonn', 'vis_for', 'farge', 'backprint', 'pris', 'storrelser', 'egennavn', 'aktiv'].forEach(k => { ny[k] = r[k]; });
       return Object.assign(ny, { gruppe_id: S.valgt.id, logo: navn, bilde: '', sortering: maks + i + 1 });
     })));
-    status('g-plagg-status', nye.length + ' rader med designet «' + navn + '» lagt til. Last opp bilde per rad, eller bruk samme navn i Canva-importen. Åpne så trykkvalget.', 'ok');
+    status('g-plagg-status', nye.length + ' rader med trykket «' + navn + '» lagt til. Last opp bilde per rad, eller bruk samme navn i Canva-importen. Åpne så trykkvalget.', 'ok');
     await visPlagg();
   });
   $('g-kopier').addEventListener('click', async () => {

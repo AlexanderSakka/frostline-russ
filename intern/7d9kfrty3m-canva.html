@@ -79,8 +79,11 @@
 <script id="kjerne">
 /* Kjernen: ren logikk uten DOM, så test.mjs kan kjøre den i node. */
 var PRODUKTER = ['Zip-hoodie', 'Hoodie', 'Crewneck', 'Longsleeve', 'T-skjorte', 'Singlet', 'Bukse herre', 'Bukse dame', 'Shorts herre', 'Shorts dame', 'Bokser', 'Truse', 'Pannebånd', 'Piqué'];
-// Ingen plagg er svarte (2026-12-02, Mathilde): Svart er ikke et valg.
-var FARGER = ['Grey', 'Navy', 'Hvit'];
+// Svart finnes bare for singlet og pannebånd; crewneck, hoodie, bukse og resten er grå eller navy
+// (2026-12-02, Mathilde). Et mørkt plagg av en annen sort blir Navy (svartTillatt).
+var FARGER = ['Grey', 'Navy', 'Hvit', 'Svart'];
+var SVART_PLAGG = ['Singlet', 'Pannebånd'];
+function svartTillatt(b) { if (b.farge === 'Svart' && SVART_PLAGG.indexOf(b.produkt) < 0) b.farge = 'Navy'; return b; }
 
 // Overskriften på arket → produktnavnet i bestillingsarket. Samme nøkkelord
 // som ftmerch-importen (src/lib/canva-extract.js productForLabel). En Canva-PDF
@@ -284,7 +287,7 @@ function plaggFor(boks, overskrifter) {
 }
 
 // Stoffargen: mørke piksler = Navy, nesten bare hvitt = Hvit, ellers Grey.
-// Ingen plagg er svarte, så alt mørkt er Navy.
+// Svart skilles fra Navy på blått (svartTillatt gjør det om til Navy der svart ikke finnes).
 function fargeFor(img, boks) {
   var d = img.data, k = d.length / (img.width * img.height), n = 0, mork = 0, stoff = 0, bla = 0;
   var x0 = Math.round(boks.x + boks.w * 0.1), x1 = Math.round(boks.x + boks.w * 0.9);
@@ -297,7 +300,7 @@ function fargeFor(img, boks) {
     if (L < 236) stoff++;
   }
   if (!n) return 'Hvit';
-  if (mork / n > 0.2) return 'Navy';
+  if (mork / n > 0.2) return bla / Math.max(mork, 1) > 0.3 ? 'Navy' : 'Svart';
   if (stoff / n < 0.35) return 'Hvit';
   return 'Grey';
 }
@@ -338,6 +341,7 @@ function lesArk(img, tekster) {
     delete b.nyttProdukt;
   });
   bokser = bokser.filter(function (b) { delete b._o; return b.produkt; });
+  bokser.forEach(svartTillatt);
   bokser = slaSammenVisninger(bokser);
   bokser.sort(lesefolge);
   nummerer(bokser);
@@ -665,6 +669,7 @@ function endre(felt, verdi) {
       S.bokser.forEach(function (o) { if (o.produkt === b.produkt && o[felt] === gammel) o[felt] = verdi; });
     }
     b[felt] = verdi;
+    svartTillatt(b);
   });
   tegnAlt();
 }
@@ -752,6 +757,7 @@ $('tegn').addEventListener('click', function () {
     var ny = { x: x, y: y, w: w, h: h, produkt: PRODUKTER[0], farge: 'Grey', logo: '', backprint: '' };
     var img = $('ark').getContext('2d').getImageData(0, 0, $('ark').width, $('ark').height);
     ny.farge = fargeFor(img, { x: x * S.vis, y: y * S.vis, w: w * S.vis, h: h * S.vis });
+    svartTillatt(ny);
     S.bokser.push(ny); S.bokser.sort(lesefolge);
     S.valgt = [S.bokser.indexOf(ny)];
     S.tegner = false; $('tegn').textContent = 'Tegn ny boks'; inn.classList.remove('tegner');
