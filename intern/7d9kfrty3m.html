@@ -140,8 +140,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <div class="felt"><label for="ny-navn">Navn</label><input type="text" id="ny-navn" placeholder="Oslo jenter, BS"></div>
       <div class="felt smal"><label for="ny-id">Kortnavn</label><input type="text" id="ny-id" placeholder="bs"></div>
       <div class="felt smal"><label for="ny-kjonn">Kjønn</label><select id="ny-kjonn"><option value="">Velg …</option><option value="dame">Jenter (dame)</option><option value="herre">Gutter (herre)</option></select></div>
-      <div class="felt"><label for="ny-cr">Klesansvarlig</label><input type="text" id="ny-cr"></div>
-      <div class="felt smal"><label for="ny-mobil">Mobil</label><input type="tel" id="ny-mobil"></div>
+      <div class="felt"><label for="ny-cr">Klesansvarlig (valgfritt)</label><input type="text" id="ny-cr"></div>
       <div class="felt smal"><label for="ny-frist">Frist</label><input type="date" id="ny-frist"></div>
       <div class="felt smal"><label for="ny-design">Logo</label><select id="ny-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
       <div class="felt" style="flex-basis:100%"><span class="etikett-tekst">Prisliste</span><div class="prisvalg" id="ny-prisliste" role="radiogroup" aria-label="Prisliste"></div></div>
@@ -214,8 +213,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <form id="g-skjema" class="rad" novalidate>
       <div class="felt"><label for="g-navn">Navn</label><input type="text" id="g-navn"></div>
       <div class="felt smal"><label for="g-kjonn">Kjønn</label><select id="g-kjonn"><option value="dame">Jenter (dame)</option><option value="herre">Gutter (herre)</option></select></div>
-      <div class="felt"><label for="g-cr">Klesansvarlig</label><input type="text" id="g-cr"></div>
-      <div class="felt smal"><label for="g-mobil">Mobil</label><input type="tel" id="g-mobil"></div>
+      <div class="felt"><label for="g-cr">Klesansvarlig (valgfritt)</label><input type="text" id="g-cr"></div>
       <div class="felt smal"><label for="g-frist">Frist</label><input type="date" id="g-frist"></div>
       <div class="felt smal"><label for="g-design">Logo</label><select id="g-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
       <div class="felt smal"><label for="g-apen">Bestilling</label><select id="g-apen"><option value="true">Åpen</option><option value="false">Stengt</option></select></div>
@@ -1109,7 +1107,9 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       await visPriser(null, $('std-priser'));
     } catch (e) { status('oversikt-status', e.message, 'feil'); }
   }
-  $('vis-ny').addEventListener('click', () => { $('ny-gruppe').hidden = !$('ny-gruppe').hidden; $('ny-navn').focus(); });
+  // Frist 10 dager frem som standard (2026-12-02); kan endres i skjemaet.
+  const standardFrist = () => { const d = new Date(); d.setDate(d.getDate() + 10); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  $('vis-ny').addEventListener('click', () => { $('ny-gruppe').hidden = !$('ny-gruppe').hidden; if (!$('ny-frist').value) $('ny-frist').value = standardFrist(); $('ny-navn').focus(); });
   let idRort = false;
   $('ny-id').addEventListener('input', () => { idRort = true; });
   $('ny-navn').addEventListener('input', () => { if (!idRort) $('ny-id').value = kortnavn($('ny-navn').value.split(',').pop()); });
@@ -1124,7 +1124,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     try {
       const g = sjekk(await sb.from('grupper').insert({
         id, navn, kjonn: $('ny-kjonn').value, prisliste_id: valgtPrisliste('ny-prisliste'), cr_navn: $('ny-cr').value.trim(),
-        cr_mobil: $('ny-mobil').value.trim(), frist: $('ny-frist').value || null,
+        frist: $('ny-frist').value || standardFrist(),
         uten_logo: $('ny-design').value === 'uten', canva_lenke: $('ny-design').value === 'uten' ? '' : $('ny-canva').value.trim()
       }).select().single());
       // Uten logo: alle standardplaggene ligger inne fra start (slå av det gruppen ikke skal ha).
@@ -1337,7 +1337,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     $('g-canva').href = location.pathname.replace(/\.html$/, '') + '-canva?gruppe=' + encodeURIComponent(g.id);
     if (!S.prislister) await hentPrislister();
     tegnPrisvalg('g-prisliste', g.prisliste_id, false);
-    $('g-navn').value = g.navn; $('g-kjonn').value = g.kjonn; $('g-cr').value = g.cr_navn; $('g-mobil').value = g.cr_mobil;
+    $('g-navn').value = g.navn; $('g-kjonn').value = g.kjonn; $('g-cr').value = g.cr_navn;
     $('g-frist').value = g.frist || ''; $('g-apen').value = String(g.apen); $('g-design').value = g.uten_logo ? 'uten' : 'logo'; visDesign('g'); $('g-canva-lenke').value = g.canva_lenke || ''; $('g-min-trykk').value = g.min_per_trykk == null ? 5 : g.min_per_trykk;
     $('g-canva-apne').hidden = !g.canva_lenke; $('g-canva-apne').href = g.canva_lenke || '#';
     $('g-canva-import').href = $('g-canva').href;
@@ -1392,7 +1392,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
         : { ok: plagg.length > 0 && !utenBilde.length, krav: true, tekst: utenBilde.length ? utenBilde.length + ' varianter mangler bilde: ' + navn(utenBilde) : 'Alle plagg har bilde' },
       { ok: !!g.prisliste_id, krav: true, tekst: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt (Prisliste under Gruppen)' },
       { ok: plagg.length > 0 && !utenPris.length, krav: true, tekst: utenPris.length ? utenPris.length + ' varianter mangler pris: ' + navn(utenPris) : 'Alle plagg har pris' },
-      { ok: !!(g.cr_navn && g.cr_mobil), krav: true, tekst: g.cr_navn && g.cr_mobil ? 'Klesansvarlig: ' + g.cr_navn : 'Klesansvarligs navn og mobil mangler (vises for deltakerne)' },
+      // Klesansvarlig er valgfritt, og mobil brukes ikke (2026-12-02).
+      { ok: !!g.cr_navn, krav: false, tekst: g.cr_navn ? 'Klesansvarlig: ' + g.cr_navn : 'Uten klesansvarligs navn står det «Klesansvarlig» på siden' },
       { ok: !!g.frist && new Date(g.frist + 'T12:00') >= idag, krav: true, tekst: !g.frist ? 'Frist mangler' : new Date(g.frist + 'T12:00') < idag ? 'Fristen er passert' : 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') },
       { ok: !!g.apen, krav: true, tekst: g.apen ? 'Bestillingen er åpen' : 'Bestillingen er stengt (Bestilling: Åpen under Gruppen)' },
       { ok: !!g.passord, krav: false, tekst: g.passord ? 'Passord satt' : 'Uten passord kan alle med lenken bestille' },
@@ -1511,7 +1512,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     if (navn.length < 2) { status('g-status-tekst', 'Skriv navnet på gruppen.', 'feil'); return; }
     try {
       sjekk(await sb.from('grupper').update({
-        navn, kjonn: $('g-kjonn').value, prisliste_id: valgtPrisliste('g-prisliste'), cr_navn: $('g-cr').value.trim(), cr_mobil: $('g-mobil').value.trim(),
+        navn, kjonn: $('g-kjonn').value, prisliste_id: valgtPrisliste('g-prisliste'), cr_navn: $('g-cr').value.trim(),
         frist: $('g-frist').value || null, apen: $('g-apen').value === 'true', uten_logo: $('g-design').value === 'uten',
         canva_lenke: $('g-canva-lenke').value.trim(),
         // Tilbake til med logo: minimum per trykk på igjen (databasen satte det til 0).
