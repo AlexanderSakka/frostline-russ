@@ -357,7 +357,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   </div>
   <section aria-labelledby="t-runde" id="runde-start" class="runde-start" hidden>
     <h2 id="t-runde">Nå er logo klar!</h2>
-    <p>Fortsett for å velge designs og bestille mer.</p>
+    <p>Fortsett for å velge trykk og bestille mer.</p>
     <button type="button" class="knapp hoved stor" id="runde-fortsett">Fortsett</button>
     <button type="button" class="lenkeknapp" id="runde-ny">Har ikke bestilt noe tidligere</button>
   </section>
@@ -383,7 +383,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   </section>
 
   <section aria-labelledby="t-trykkvalg" id="trykkvalg-seksjon" hidden>
-    <h2 id="t-trykkvalg">Velg design</h2>
+    <h2 id="t-trykkvalg">Velg trykk</h2>
     <p class="hint" id="trykkvalg-hint"></p>
     <div class="trykkvalg-liste" id="trykkvalg-liste"></div>
   </section>
@@ -1092,7 +1092,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       ul.append(linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall, () => { S.kurv.splice(i, 1); tegnKurv(); lagreUtkast(); }));
     });
     const n = kurvAntall();
-    const sendTekst = S.crEndrer ? 'Lagre endringen' : S.tv ? 'Lagre designvalg' : S.erstatt ? 'Send endret bestilling' : 'Send bestilling';
+    const sendTekst = S.crEndrer ? 'Lagre endringen' : S.tv ? 'Lagre trykkvalg' : S.erstatt ? 'Send endret bestilling' : 'Send bestilling';
     if (S.crEndrer) tegnCrEndrer();
     $('send-knapp').textContent = n ? sendTekst + (S.tv ? ' (+' + n + ' nye plagg)' : ' (' + n + ' plagg)') : sendTekst;
     S.plagg.forEach(pl => oppdaterLagtTil(pl, false));
@@ -1232,7 +1232,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     $('hent-min').textContent = g.trykkvalg ? 'Hent bestillingen din og bestill mer' : 'Har du bestilt før? Hent bestillingen din og endre den';
     $('hent-min').classList.toggle('hoved', !!g.trykkvalg);
     if (!g.trykkvalg) return;
-    b.textContent = 'Skriv navnet og mobilnummeret du bestilte med, og trykk «Hent bestillingen din og bestill mer». Der velger du design på plaggene dine og kan bestille mer.' +
+    b.textContent = 'Skriv navnet og mobilnummeret du bestilte med, og trykk «Hent bestillingen din og bestill mer». Der velger du trykk på plaggene dine og kan bestille mer.' +
       (g.trykkvalgFrist ? ' Frist: ' + datoTekst(g.trykkvalgFrist) + '.' : '') +
       (g.apen ? '' : ' Har du ikke bestilt ennå, ta kontakt med klesansvarlig.');
   }
@@ -1283,7 +1283,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     $('navn').readOnly = true; $('mobil').readOnly = true; $('hent-min').hidden = true;
     const mangler = S.tv.linjer.filter(l => l.mangler).length;
     $('trykkvalg-hint').textContent = 'Bestilling nr. ' + svar.ordreId + (svar.betalt ? ' (betalt)' : '') + '. ' +
-      (mangler ? 'Velg design på plaggene under. ' : 'Alle plaggene har design; du kan bytte så lenge valget er åpent. ') +
+      (mangler ? 'Velg trykk på plaggene under. ' : 'Alle plaggene har trykk; du kan bytte så lenge trykkvalget er åpent. ') +
       'Vil du bestille mer, legg det til lenger ned, så kommer det med når du lagrer.';
     tegnTrykkvalg(); tegnKurv();
     $('trykkvalg-seksjon').hidden = false; $('bestill').classList.add('med-trykkvalg');
@@ -1300,7 +1300,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
         boks.append(el('p', { class: 'hint', style: 'margin:0;text-align:left' }, 'Dette plagget finnes ikke lenger. Ta kontakt med klesansvarlig.'));
       } else if (l.valg.length === 1) {
         const v = l.valg[0];
-        boks.append(el('p', { class: 'hint', style: 'margin:0;text-align:left' }, 'Design: ' + (trykkNavn(v) || 'som på bildet') + '. Ingenting å velge her.'));
+        boks.append(el('p', { class: 'hint', style: 'margin:0;text-align:left' }, 'Trykk: ' + (trykkNavn(v) || 'som på bildet') + '. Ingenting å velge her.'));
         if (v.bilde) {
           const bilde = el('div', { class: 'fliser-bilde' });
           Promise.resolve(S.bilder[v.bilde] || api.bilde(S.gruppeId, v.bilde, S.passord)).then(url => {
@@ -1314,7 +1314,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
           const finnes = (v.storrelser || []).includes(l.storrelse);
           const img = el('div', { class: 'tomt' }, v.bilde ? 'Laster …' : 'Uten bilde');
           const knapp = el('button', {
-            type: 'button', class: 'bilde-flis', 'aria-pressed': String(l.valgt === v.key), 'aria-label': 'Velg design ' + (trykkNavn(v) || v.variant) + ' for ' + l.produkt,
+            type: 'button', class: 'bilde-flis', 'aria-pressed': String(l.valgt === v.key), 'aria-label': 'Velg trykk ' + (trykkNavn(v) || v.variant) + ' for ' + l.produkt,
             onclick: () => { l.valgt = v.key; tegnTrykkvalg(); }
           }, img, (trykkNavn(v) || v.variant) + (finnes ? '' : ' (ikke i ' + l.storrelse + ')'));
           if (!finnes) knapp.disabled = true;
@@ -1334,7 +1334,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     const feil = $('skjema-feil'); feil.textContent = '';
     const mangler = S.tv.linjer.filter(l => l.mangler && l.valg.length > 1 && !l.valgt);
     if (mangler.length) {
-      feil.textContent = 'Velg design på ' + (mangler.length === 1 ? mangler[0].produkt : mangler.length + ' plagg') + ' først.';
+      feil.textContent = 'Velg trykk på ' + (mangler.length === 1 ? mangler[0].produkt : mangler.length + ' plagg') + ' først.';
       $('trykkvalg-seksjon').scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
     }
     const knapp = $('send-knapp'); knapp.disabled = true; knapp.textContent = 'Lagrer …';
@@ -1350,7 +1350,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     lager.slett('frostline-utkast:' + S.gruppeId);
     $('endrer').hidden = true;
     $('takk-tittel').textContent = 'Takk, ' + fornavn(tv.navn) + '!';
-    $('takk-tekst').textContent = 'Designvalget er lagret (nr. ' + svar.ordreId + '). Ta gjerne et skjermbilde.';
+    $('takk-tekst').textContent = 'Trykkvalget er lagret (nr. ' + svar.ordreId + '). Ta gjerne et skjermbilde.';
     const ul = $('takk-linjer'); ul.textContent = '';
     (svar.linjer || []).forEach(l => ul.append(linjeElement(l.produkt, l.variant, l.storrelse, l.egennavn, l.antall)));
     $('takk-betaling').textContent = svar.differanse > 0
