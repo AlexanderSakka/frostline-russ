@@ -495,7 +495,7 @@ function lagSbApi(k) {
           finnes[nokkel(r)] = -1;
           nye.push({ gruppe_id: gruppe, produkt: p, kjonn: kjonn(p), vis_for: '',
             farge: r.farge, backprint: r.backprint, logo: r.logo,
-            storrelser: p === 'Pannebånd' ? ['One size'] : p === 'Longsleeve dame' ? ['S', 'M', 'L', 'XL', 'XXL'] : ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+            storrelser: p === 'Pannebånd' ? ['One size'] : p === 'Longsleeve dame' ? ['S', 'M', 'L', 'XL', 'XXL'] : p === 'Truse' ? ['XS', 'S', 'M', 'L', 'XL'] : ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
             egennavn: p === 'Zip-hoodie' || p === 'Hoodie', bilde: b.bilde, sortering: ++maks });
         };
         bilder.forEach(function (b) {
