@@ -132,6 +132,12 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .trykk-info { display: block; font-size: 13px; font-weight: 500; color: var(--dempet); margin-top: 2px; }
 .trykk-info.nok { color: var(--tekst); }
 .trykk-liste { margin: 6px 0 0; padding-left: 18px; }
+.gjeng-knapp { justify-self: center; background: none; border: 0; padding: 2px 4px; font: inherit; font-size: 13px; color: var(--dempet); text-decoration: underline; cursor: pointer; }
+.gjeng-boks { border: 1px solid var(--linje); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; font-size: 14px; text-align: left; }
+.gjeng-boks .gjeng-rad { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.gjeng-boks .gjeng-status { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.gjeng-boks .gjeng-status.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.gjeng-boks .gjeng-status.mangler { background: var(--varsel-bg); color: var(--varsel-fg); }
 .endre-del { display: grid; gap: 8px; margin-top: 12px; }
 .trykkvalg-liste { display: grid; gap: 12px; }
 .trykkvalg-linje { border: 1px solid var(--linje); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
@@ -955,6 +961,28 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       pl.utenBilde = !!(S.gruppe && S.gruppe.utenLogo) && !pl.varianter.some(v => v.bilde);
 
       const deler = [el('h3', { text: pl.navn }), el('span', { class: 'kjonn-merke', text: pl.varianter[0].kjonn || 'Unisex' })];
+      // Hva gjengen har bestilt av hvert trykk på dette plagget (alle farger telles sammen),
+      // mot minimumet per trykk. Bare antall, ingen navn (2026-12-03).
+      const plaggTrykk = S.minTrykk > 0 ? (S.trykk || []).filter(t => t.produkt === pl.navn) : [];
+      if (plaggTrykk.length) {
+        const boks = el('div', { class: 'gjeng-boks', hidden: '' });
+        const knapp = el('button', { type: 'button', class: 'gjeng-knapp', 'aria-expanded': 'false' }, 'Se hva gjengen har bestilt');
+        knapp.addEventListener('click', () => {
+          const apen = boks.hidden; boks.hidden = !apen; knapp.setAttribute('aria-expanded', String(apen));
+          knapp.textContent = apen ? 'Skjul hva gjengen har bestilt' : 'Se hva gjengen har bestilt';
+          if (!apen) return;
+          boks.textContent = '';
+          boks.append(el('div', { class: 'hint', style: 'margin:0;text-align:left' }, 'Hvert trykk må bestilles minst ' + S.minTrykk + ' ganger i gjengen til sammen. Alle farger teller.'));
+          plaggTrykk.forEach(t => {
+            const navn = [t.logo, t.backprint].filter(Boolean).join(' · ') || 'Uten trykk';
+            const mangler = Math.max(0, S.minTrykk - t.antall);
+            boks.append(el('div', { class: 'gjeng-rad' },
+              el('span', null, el('b', { text: navn }), ': ' + t.antall + ' bestilt'),
+              el('span', { class: 'gjeng-status ' + (mangler ? 'mangler' : 'ok'), text: mangler ? 'mangler ' + mangler : 'nok' })));
+          });
+        });
+        deler.push(knapp, boks);
+      }
       pl.dims.filter(d => d.verdier.length > 1).forEach(d => {
         const chips = el('div', { class: 'chips' }, d.verdier.map(v => el('button', {
           type: 'button', class: 'chip', 'aria-pressed': 'false', 'data-verdi': v,
