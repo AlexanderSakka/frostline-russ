@@ -132,8 +132,9 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .trykk-info { display: block; font-size: 13px; font-weight: 500; color: var(--dempet); margin-top: 2px; }
 .trykk-info.nok { color: var(--tekst); }
 .trykk-liste { margin: 6px 0 0; padding-left: 18px; }
-.gjeng-antall { display: grid; gap: 2px; font-size: 13px; color: var(--dempet); text-align: center; margin: -4px 0 0; }
-.gjeng-antall .nok { color: var(--tekst); }
+.gjeng-antall { display: grid; gap: 2px; font-size: 13px; font-weight: 600; text-align: center; margin: -4px 0 0; }
+.gjeng-antall .nok { color: #1e7b3c; }
+.gjeng-antall .for-faa { color: #c62828; }
 .endre-del { display: grid; gap: 8px; margin-top: 12px; }
 .trykkvalg-liste { display: grid; gap: 12px; }
 .trykkvalg-linje { border: 1px solid var(--linje); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
@@ -964,8 +965,9 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
         const flere = plaggTrykk.length > 1;
         deler.push(el('div', { class: 'gjeng-antall' }, plaggTrykk.map(t => {
           const navn = [t.logo, t.backprint].filter(Boolean).join(' · ');
-          return el('div', { class: t.antall >= S.minTrykk ? 'nok' : '' },
-            (flere && navn ? navn + ': ' : '') + t.antall + ' har bestilt. ' + S.minTrykk + ' er minimum for at vi trykker opp.');
+          // Grønt når minimumet er nådd, rødt med antallet når det mangler (de vet at minimum er 5 av hvert).
+          const tekst = t.antall > S.minTrykk ? 'Mer enn ' + S.minTrykk + ' bestilt' : t.antall === S.minTrykk ? S.minTrykk + ' bestilt' : t.antall + ' har bestilt';
+          return el('div', { class: t.antall >= S.minTrykk ? 'nok' : 'for-faa' }, (flere && navn ? navn + ': ' : '') + tekst);
         })));
       }
       pl.dims.filter(d => d.verdier.length > 1).forEach(d => {
