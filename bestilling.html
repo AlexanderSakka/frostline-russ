@@ -1015,9 +1015,11 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   // det mangler (de vet at minimum er 5 av hvert). Tegnes på nytt når tallene hentes på nytt.
   function tegnGjeng(pl) {
     const boks = pl.dom && pl.dom.gjeng; if (!boks) return;
-    const plaggTrykk = S.minTrykk > 0 ? (S.trykk || []).filter(t => t.produkt === pl.navn) : [];
+    const alle = S.minTrykk > 0 ? (S.trykk || []).filter(t => t.produkt === pl.navn) : [];
+    // Trykk ingen har bestilt, vises ikke: da er det ingenting gruppen må gjøre.
+    const plaggTrykk = alle.filter(t => t.antall > 0);
     boks.textContent = ''; boks.hidden = !plaggTrykk.length;
-    const flere = plaggTrykk.length > 1;
+    const flere = alle.length > 1;
     plaggTrykk.forEach(t => {
       const navn = [t.logo, t.backprint].filter(Boolean).join(' · ');
       const tekst = t.antall > S.minTrykk ? 'Mer enn ' + S.minTrykk + ' bestilt' : t.antall === S.minTrykk ? S.minTrykk + ' bestilt' : t.antall + ' har bestilt';
@@ -1058,7 +1060,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
         url ? el('img', { src: url, alt: pl.navn + ', ' + v.variant }) : el('div', { class: 'tomt' }, v.bilde && url === null ? 'Laster …' : 'Bilde kommer'),
         // Bildeteksten i grønt når trykket har nådd minimumet, rødt når det mangler (2026-12-03).
         (() => { const tr = S.minTrykk > 0 ? trykkFor(v) : null;
-          return el('span', { class: tr ? (tr.antall >= S.minTrykk ? 'gjeng-nok' : 'gjeng-for-faa') : '' }, tekst || v.variant); })()
+          return el('span', { class: tr && tr.antall > 0 ? (tr.antall >= S.minTrykk ? 'gjeng-nok' : 'gjeng-for-faa') : '' }, tekst || v.variant); })()
       ));
     });
     boks.append(flater);
