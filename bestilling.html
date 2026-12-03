@@ -135,6 +135,8 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .gjeng-antall { display: grid; gap: 2px; font-size: 13px; font-weight: 600; text-align: center; margin: -4px 0 0; }
 .gjeng-antall .nok { color: #1e7b3c; }
 .gjeng-antall .for-faa { color: #c62828; }
+.bilde-flis .gjeng-nok { color: #1e7b3c; }
+.bilde-flis .gjeng-for-faa { color: #c62828; }
 .endre-del { display: grid; gap: 8px; margin-top: 12px; }
 .trykkvalg-liste { display: grid; gap: 12px; }
 .trykkvalg-linje { border: 1px solid var(--linje); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
@@ -960,16 +962,9 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
       const deler = [el('h3', { text: pl.navn }), el('span', { class: 'kjonn-merke', text: pl.varianter[0].kjonn || 'Unisex' })];
       // Hva gjengen har bestilt av hvert trykk på dette plagget (alle farger telles sammen), mot
       // minimumet per trykk, rett på kortet. Bare antall, ingen navn (2026-12-03).
-      const plaggTrykk = S.minTrykk > 0 ? (S.trykk || []).filter(t => t.produkt === pl.navn) : [];
-      if (plaggTrykk.length) {
-        const flere = plaggTrykk.length > 1;
-        deler.push(el('div', { class: 'gjeng-antall' }, plaggTrykk.map(t => {
-          const navn = [t.logo, t.backprint].filter(Boolean).join(' · ');
-          // Grønt når minimumet er nådd, rødt med antallet når det mangler (de vet at minimum er 5 av hvert).
-          const tekst = t.antall > S.minTrykk ? 'Mer enn ' + S.minTrykk + ' bestilt' : t.antall === S.minTrykk ? S.minTrykk + ' bestilt' : t.antall + ' har bestilt';
-          return el('div', { class: t.antall >= S.minTrykk ? 'nok' : 'for-faa' }, (flere && navn ? navn + ': ' : '') + tekst);
-        })));
-      }
+      pl.dom.gjeng = el('div', { class: 'gjeng-antall' });
+      deler.push(pl.dom.gjeng);
+      tegnGjeng(pl);
       pl.dims.filter(d => d.verdier.length > 1).forEach(d => {
         const chips = el('div', { class: 'chips' }, d.verdier.map(v => el('button', {
           type: 'button', class: 'chip', 'aria-pressed': 'false', 'data-verdi': v,
@@ -1016,6 +1011,35 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     });
   }
 
+  // Antall bestilt per trykk på dette plagget: grønt når minimumet er nådd, rødt med antallet når
+  // det mangler (de vet at minimum er 5 av hvert). Tegnes på nytt når tallene hentes på nytt.
+  function tegnGjeng(pl) {
+    const boks = pl.dom && pl.dom.gjeng; if (!boks) return;
+    const plaggTrykk = S.minTrykk > 0 ? (S.trykk || []).filter(t => t.produkt === pl.navn) : [];
+    boks.textContent = ''; boks.hidden = !plaggTrykk.length;
+    const flere = plaggTrykk.length > 1;
+    plaggTrykk.forEach(t => {
+      const navn = [t.logo, t.backprint].filter(Boolean).join(' · ');
+      const tekst = t.antall > S.minTrykk ? 'Mer enn ' + S.minTrykk + ' bestilt' : t.antall === S.minTrykk ? S.minTrykk + ' bestilt' : t.antall + ' har bestilt';
+      boks.append(el('div', { class: t.antall >= S.minTrykk ? 'nok' : 'for-faa' }, (flere && navn ? navn + ': ' : '') + tekst));
+    });
+  }
+
+  // Tallene holdes ferske mens siden er åpen: nye tall hvert 20. sekund når fanen er synlig, og med
+  // en gang man kommer tilbake til den. Bare tall og bildetekster tegnes på nytt, ikke kortene,
+  // så valgene man har gjort står (2026-12-03).
+  async function oppdaterTrykk() {
+    if (document.hidden || $('bestill').hidden || !S.gruppeId || api.demo) return;
+    let svar; try { svar = await api.side(S.gruppeId, S.passord); } catch (e) { return; }
+    if (!svar || !svar.ok || !Array.isArray(svar.trykk)) return;
+    S.trykk = svar.trykk; S.minTrykk = Number(svar.minimumPerTrykk) || 0;
+    (S.plagg || []).forEach(pl => { if (!pl.dom) return; tegnGjeng(pl); if (!pl.utenBilde) tegnBilde(pl); });
+  }
+  if (!window.__trykkTimer) {
+    window.__trykkTimer = setInterval(oppdaterTrykk, 20000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) oppdaterTrykk(); });
+  }
+
   // Viser alle varianter i valgt farge (og backprint, hvis valgt) side om side.
   // Trykk på et bilde for å velge den varianten.
   function tegnBilde(pl) {
@@ -1032,7 +1056,9 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
         onclick: () => { pl.dims.forEach(d => { pl.valg[d.k] = v[d.k]; }); pl.dom.feil.textContent = ''; finnValgt(pl); oppdaterVare(pl); }
       },
         url ? el('img', { src: url, alt: pl.navn + ', ' + v.variant }) : el('div', { class: 'tomt' }, v.bilde && url === null ? 'Laster …' : 'Bilde kommer'),
-        tekst || v.variant
+        // Bildeteksten i grønt når trykket har nådd minimumet, rødt når det mangler (2026-12-03).
+        (() => { const tr = S.minTrykk > 0 ? trykkFor(v) : null;
+          return el('span', { class: tr ? (tr.antall >= S.minTrykk ? 'gjeng-nok' : 'gjeng-for-faa') : '' }, tekst || v.variant); })()
       ));
     });
     boks.append(flater);
