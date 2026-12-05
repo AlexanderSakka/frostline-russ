@@ -150,6 +150,22 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <p class="hint">Kortnavnet er gruppens interne ID (små bokstaver, tall og bindestrek). Lenkekode, passord og klesansvarlig-kode lages automatisk.</p>
     <p class="status" id="ny-status"></p>
   </div>
+  <div class="kort" id="prod-kort">
+    <h2 id="prod-tittel">Klar til produksjon</h2>
+    <p class="hint">Grupper der bestillingen er stengt, av klesansvarlig, av dere eller fordi fristen gikk ut. Du får e-post når en gruppe blir klar. «Godkjenn og last ned» gir fila til produksjonen: last den opp der variantskjemaet går. Endres bestillingen etterpå, må den godkjennes på nytt.</p>
+    <div class="tabell"><table>
+      <thead><tr><th>Gruppe</th><th>Status</th><th>Bestillinger</th><th>Plagg</th><th></th></tr></thead>
+      <tbody id="prod-rader"></tbody>
+    </table></div>
+    <p class="status" id="prod-status"></p>
+    <details id="prod-varsler">
+      <summary><strong id="prod-varsler-tittel">E-postvarsel</strong></summary>
+      <p class="status" id="prod-varsler-tekst"></p>
+      <div class="rad"><button class="knapp" id="prod-ny-nokkel" type="button">Lag nøkkel til varsleren</button></div>
+      <div class="lenke-rad" id="prod-nokkel-rad" hidden><strong>Nøkkel</strong><code id="prod-nokkel"></code><button class="knapp liten" data-kopier="prod-nokkel">Kopier</button></div>
+      <p class="hint">Varsleren er et lite Google Apps Script på kontoen din som spør hvert kvarter og sender e-post (russeklaer/OPPSETT.md, «E-postvarsel»). Nøkkelen vises bare én gang; en ny nøkkel gjør den gamle ugyldig.</p>
+    </details>
+  </div>
   <div class="tabell"><table>
     <thead><tr><th>Gruppe</th><th>Kjønn</th><th>Status</th><th>Frist</th><th>Bestillinger</th><th>Betalt</th><th>Plagg</th><th>Neste melding</th></tr></thead>
     <tbody id="gruppe-rader"></tbody>
@@ -171,6 +187,15 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     </form>
     <textarea id="fri-tekst" class="melding" rows="12" readonly aria-label="Meldingen"></textarea>
     <div class="rad"><button class="knapp hoved" id="fri-kopier" type="button">Kopier meldingen</button></div>
+  </div>
+  <div class="kort">
+    <h2>Til produksjon for grupper i Google-arket</h2>
+    <p class="hint">Samme fil som «Last ned til produksjon» under hver gruppe, for gruppene som fortsatt ligger i Google-arket (BS). Lim inn klesansvarlig-lenken. Bestillingene leses bare, ingenting i arket endres.</p>
+    <form id="gprod-skjema" class="rad" novalidate>
+      <div class="felt"><label for="gprod-lenke">Klesansvarlig-lenke</label><input type="text" id="gprod-lenke" placeholder="https://frostlinenorge.no/bestilling?...&amp;cr=..."></div>
+      <button class="knapp hoved" id="gprod-last" type="submit">Last ned til produksjon</button>
+    </form>
+    <p class="status" id="gprod-status"></p>
   </div>
 
   <div class="kort">
@@ -270,6 +295,10 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <div class="rad"><button class="knapp hoved" id="g-skjema-last">Last ned bestillingsskjema</button></div>
     <p class="hint">Excel-fil i Macan-formatet: totaloversikt, navneblokker for plagg med egennavn og navnelisten i klesansvarligs rekkefølge (bare egennavn som er likt etternavnet). Lages av de aktive bestillingene akkurat nå. Hele oversikten og betaling ligger på klesansvarlig-siden.</p>
     <p class="status" id="g-skjema-status"></p>
+    <div class="rad"><button class="knapp hoved" id="g-prod-last">Last ned til produksjon</button></div>
+    <p class="hint">Hele bestillingen med ett plagg per rad: trykk, størrelse og egennavn, i variantskjemaets oppsett. Last den opp i produksjonen der variantskjemaet går; den erstatter både bestillingsskjemaet og variantskjemaet. Uten navn og mobilnummer på dem som bestilte.</p>
+    <p class="status" id="g-prod-status"></p>
+    <div class="rad" id="g-prod-klar"></div>
   </div>
 
   <div class="kort" id="g-trykkvalg-kort">
@@ -312,8 +341,8 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
  * Samme rutenett som bestillingsskjemaGrid_ i russeklaer/Code.gs (Google-arket), men fra
  * dataene hent_cr_data gir (Supabase eller Apps Script): plaggene med pris, de aktive
  * bestillingene med linjer og klesansvarligs navnerekkefølge. russeklaer/test.mjs sjekker
- * at de to gir likt rutenett og at produksjonens leser (src/lib/order-sheet-view.js) leser
- * filen tilExcel lager.
+ * at de to gir likt rutenett og at produksjonens leser leser filen tilExcel lager (hvilken
+ * leser står i testen; denne koden bygges inn i personalsiden og nevner ikke produksjonens kode).
  *
  * Vanlig skript, ikke modul: legger FrostlineSkjema på globalThis (lag-admin.mjs bygger
  * det inn i admin.html; testene laster det med vm).
@@ -914,6 +943,204 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   rot.FrostlineMeldinger = { STEG, STORRELSER, lagMelding, nesteSteg, dato };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
+<script>/* Produksjonsfil: hele bestillingen til en gruppe, ett plagg per rad med trykk, størrelse og
+ * egennavn, i variantskjemaets oppsett. Produksjonen leser variantskjemaer fra før, så fila
+ * erstatter både bestillingsskjemaet og variantskjemaet, og ingenting der må endres for den.
+ *
+ * Mathilde, 2026-12-04: produksjonen skal lese den ferdige bestillingen direkte, ikke gå via et
+ * bestillingsskjema for hele gruppen. Bestillingsskjemaet (Macan-formatet) mister hvilket trykk
+ * hvert plagg har; denne fila har det på hver rad. Systemene holdes fra hverandre: fila lastes
+ * ned fra personalsiden og lastes opp i produksjonen for hånd, og den nevner ikke produksjonen.
+ * Denne koden bygges inn i personalsiden, så kommentarene her nevner heller ikke produksjonens
+ * kode; hvilke lesere fila er sjekket mot, og hvorfor, står i russeklaer/test-produksjonsfil.mjs.
+ *
+ * Oppsettet, blokk for blokk under hverandre i kolonne A:
+ *   plagg med egennavn   tittel («HOODIE»), «Egenavn print bak | Variant | Str.», ett plagg per rad
+ *   plagg uten egennavn  tittel, «Variant | XS … XXL | Sum» (eller «ONE SIZE»), én rad per trykk
+ * Trykket skrives med navn: «Grå crewneck: Drit og dra · V1 Rød logo». Fargen først og plagget
+ * før kolon er variantskjemaets egen form («Grey crew 3: Motiv gul»), som begge leserne finner
+ * plaggfargen i. Slutter navnet på en parentes, kommer fargen i parentes til slutt, ellers
+ * kunne «(hvit)» i et trykknavn bli lest som plaggets farge.
+ *
+ * Bare det produksjonen trenger: ingen navn på den som bestilte, ingen mobilnummer. Egennavnet
+ * er det som trykkes. Bestillingssystemet anonymiserer etter seks måneder; produksjonen gjør ikke det.
+ *
+ * Vanlig skript, ikke modul: legger FrostlineProduksjon på globalThis (lag-admin.mjs bygger det
+ * inn i personalsiden; russeklaer/test-produksjonsfil.mjs laster det med vm og leser fila med
+ * produksjonens lesere).
+ */
+(function (rot) {
+  const STR = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+  // Plagg i bestillingssystemet → blokktittel slik produksjonen kjenner den. Rekkefølgen her er
+  // rekkefølgen i fila. Longsleeve dame har ikke
+  // eget produkt i produksjonen: den står under LONGSLEEVE, og «dame» står i trykknavnet.
+  const TITLER = [
+    [/^zip/i, 'ZIP-HOODIE'], [/^hoodie/i, 'HOODIE'], [/^crew/i, 'CREWNECK'],
+    [/^longsleeve/i, 'LONGSLEEVE'], [/^t-?\s?skjorte/i, 'T-SKJORTE'], [/^singlet/i, 'SINGLET'],
+    [/^bukse\s+dame.*long/i, 'BUKSE - DAME (LONG)'], [/^bukse\s+dame/i, 'BUKSE - DAME'], [/^bukse/i, 'BUKSE - UNISEX'],
+    [/^shorts\s+dame/i, 'SHORTS - DAME'], [/^shorts/i, 'SHORTS - UNISEX'],
+    [/^bokser/i, 'BOKSER'], [/^truse/i, 'TRUSE - DAME'], [/^pannebånd/i, 'PANNEBÅND']
+  ];
+  const FARGE_REKKE = ['Grå', 'Navy', 'Hvit', 'Svart'];
+
+  function tittelFor(produkt) {
+    const t = TITLER.find(x => x[0].test(String(produkt).trim()));
+    return t ? t[1] : null;
+  }
+  function fargeOrd(farge) {
+    const f = String(farge || '').trim().toLowerCase();
+    if (!f) return 'Hvit';
+    if (/^(grey|gray|grå|gra|light grey|light gray|lys grå)$/.test(f)) return 'Grå';
+    if (/^(navy|navy blue|marine|blå)$/.test(f)) return 'Navy';
+    if (/^(hvit|white)$/.test(f)) return 'Hvit';
+    if (/^(svart|black|sort)$/.test(f)) return 'Svart';
+    return String(farge).trim();
+  }
+  const kjentFarge = f => FARGE_REKKE.includes(f);
+  function storrelse(s) {
+    const t = String(s || '').trim();
+    if (/^one\s*-?\s*size$/i.test(t) || /^os$/i.test(t)) return 'One size';
+    return STR.includes(t.toUpperCase()) ? t.toUpperCase() : t;
+  }
+  function etikett(produkt, farge, trykk) {
+    const del = trykk.map(s => String(s || '').trim()).filter(Boolean).join(' · ') || 'standard';
+    let t = farge + ' ' + String(produkt).trim().toLowerCase() + ': ' + del;
+    if (/\)\s*$/.test(del)) t += ' (' + farge.toLowerCase() + ')';
+    return t;
+  }
+  function tid(d) {
+    const p = new Intl.DateTimeFormat('nb-NO', { timeZone: 'Europe/Oslo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+      .formatToParts(d).reduce((a, x) => { a[x.type] = x.value; return a; }, {});
+    return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+  }
+
+  /**
+   * cr: svaret fra hent_cr_data (Supabase) eller hentCrData (Google-arket), samme form:
+   * { gruppe, produkter: [{key, produkt, farge, backprint, logo, egennavn, storrelser}],
+   *   bestillinger: [{ordreId, navn, linjer: [{produkt, variant, storrelse, egennavn, antall}]}] }.
+   * Gir { rader, fet, advarsler, plagg, bestillinger, gruppenavn, venter }.
+   * venter > 0: plagg som venter på trykkvalg; da skal fila ikke lages (som bestillingsskjemaet).
+   */
+  function lagArk(cr, valg) {
+    valg = valg || {};
+    const gruppenavn = (cr.gruppe && cr.gruppe.navn) || '';
+    const katalog = cr.produkter || [];
+    const iKatalog = {}, katRekke = {};
+    katalog.forEach((p, i) => {
+      const k = p.key || (p.produkt + ' | ' + p.variant);
+      iKatalog[k] = p;
+      if (!(k in katRekke)) katRekke[k] = i;
+    });
+    const advarsler = [];
+    const advar = t => { if (!advarsler.includes(t)) advarsler.push(t); };
+    const venter = ((cr.trykkvalg || {}).mangler || []).filter(m => m.valg > 0).length;
+
+    // Én post per plagg (antall foldes ut), med blokk, trykknavn, størrelse og egennavn.
+    const plagg = [];
+    const bestillinger = cr.bestillinger || [];
+    bestillinger.forEach(b => (b.linjer || []).forEach(l => {
+      const produkt = String(l.produkt || '').trim();
+      const variant = String(l.variant || '').trim();
+      const nokkel = produkt + ' | ' + variant;
+      const p = iKatalog[nokkel];
+      let farge, trykk;
+      if (p) {
+        farge = fargeOrd(p.farge);
+        trykk = [p.backprint, p.logo];
+      } else {
+        // Plagget er ikke aktivt lenger: les varianten («farge · backprint · logo»).
+        const deler = variant.split(' · ').map(s => s.trim()).filter(Boolean);
+        farge = deler.length && kjentFarge(fargeOrd(deler[0])) ? fargeOrd(deler.shift()) : fargeOrd('');
+        trykk = deler;
+      }
+      const tittel = tittelFor(produkt);
+      if (!tittel) advar(`«${produkt}» er et plagg produksjonen ikke kjenner. Det står i fila under eget navn, sjekk det for hånd.`);
+      if (!kjentFarge(farge)) advar(`«${produkt}» i fargen «${farge}»: produksjonen kjenner bare grå, navy, hvit og svart.`);
+      const egennavn = String(l.egennavn || '').trim();
+      if (/\*\s*$|EKSEMPEL/i.test(egennavn)) {
+        advar(`Egennavnet «${egennavn}» (${produkt}) slutter på * eller inneholder EKSEMPEL. Produksjonen leser slike rader som malens eksempelrad og hopper over dem.`);
+      }
+      const antall = Math.max(1, Math.floor(Number(l.antall) || 0));
+      for (let i = 0; i < antall; i++) {
+        plagg.push({
+          produkt, tittel: tittel || produkt.toUpperCase(), farge, egennavn,
+          str: storrelse(l.storrelse), etikett: etikett(produkt, farge, trykk),
+          rekke: p ? katRekke[nokkel] : 1e6, harEgennavnFelt: !!(p && p.egennavn)
+        });
+      }
+    }));
+
+    // Blokker i fast rekkefølge, ukjente plagg til slutt.
+    const titler = [];
+    TITLER.forEach(t => { if (!titler.includes(t[1]) && plagg.some(x => x.tittel === t[1])) titler.push(t[1]); });
+    plagg.forEach(x => { if (!titler.includes(x.tittel)) titler.push(x.tittel); });
+
+    const rader = [], fet = [];
+    const legg = (rad, bold) => { rader.push(rad); if (bold) fet.push(rader.length); };
+    legg(['VARIANTSKJEMA'], true);
+    legg([(gruppenavn ? gruppenavn + ': ' : '') + 'hele bestillingen, ' + bestillinger.length + ' bestillinger og ' + plagg.length
+      + ' plagg, laget ' + (valg.tidstekst || tid(valg.na || new Date()))]);
+
+    const fargeIdx = f => { const i = FARGE_REKKE.indexOf(f); return i < 0 ? 99 : i; };
+    const strIdx = s => { const i = STR.indexOf(s); return s === 'One size' ? -1 : i < 0 ? 99 : i; };
+    const etikettRekke = liste => {
+      const forst = {};
+      liste.forEach(x => { if (!(x.etikett in forst) || x.rekke < forst[x.etikett].rekke) forst[x.etikett] = x; });
+      return Object.keys(forst).sort((a, b) => fargeIdx(forst[a].farge) - fargeIdx(forst[b].farge)
+        || forst[a].rekke - forst[b].rekke || a.localeCompare(b, 'nb'));
+    };
+
+    titler.forEach(tittel => {
+      const egne = plagg.filter(x => x.tittel === tittel);
+      const rekke = etikettRekke(egne);
+      // Egennavn-blokk når plagget har egennavnfelt eller noen har skrevet et egennavn, og når en
+      // størrelse ikke passer i XS–XXL-kolonnene (da står størrelsen på raden som skrevet).
+      const enSize = egne.every(x => x.str === 'One size');
+      const rarStr = egne.some(x => x.str !== 'One size' && !STR.includes(x.str));
+      const blandet = !enSize && egne.some(x => x.str === 'One size');
+      const navngitt = egne.some(x => x.harEgennavnFelt || x.egennavn) || rarStr || blandet;
+      legg([]);
+      // Antallet står i kolonne B på tittelraden med vilje: uten det ble siste trykk i en
+      // egennavn-blokk lest som tittelen på en ny blokk, og egennavn-blokkene forsvant.
+      // Hvorfor står i russeklaer/test-produksjonsfil.mjs.
+      legg([tittel, egne.length + ' plagg'], true);
+      if (navngitt) {
+        legg(['Egenavn print bak', 'Variant', 'Str.'], true);
+        egne.slice().sort((a, b) => rekke.indexOf(a.etikett) - rekke.indexOf(b.etikett)
+          || strIdx(a.str) - strIdx(b.str) || a.egennavn.localeCompare(b.egennavn, 'nb'))
+          .forEach(x => legg([x.egennavn, x.etikett, x.str]));
+        if (rarStr) advar(`${tittel}: en størrelse utenfor XS–XXL, så plaggene står én per rad med størrelsen som skrevet.`);
+        return;
+      }
+      const kolonner = enSize ? ['One size'] : STR;
+      legg(['Variant'].concat(enSize ? ['ONE SIZE'] : STR, ['Sum']), true);
+      rekke.forEach(e => {
+        const mine = egne.filter(x => x.etikett === e);
+        const tall = kolonner.map(s => mine.filter(x => x.str === s).length);
+        legg([e].concat(tall.map(n => n || ''), [mine.length]));
+      });
+    });
+
+    return { rader, fet, advarsler, plagg: plagg.length, bestillinger: bestillinger.length, gruppenavn, venter };
+  }
+
+  /** Skriver arket som .xlsx med ExcelJS (nettleser eller Node). Gir en ArrayBuffer/Buffer. */
+  async function tilExcel(ExcelJS, ark) {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Variantskjema');
+    ark.rader.forEach((rad, i) => rad.forEach((v, j) => { if (v !== '' && v != null) ws.getCell(i + 1, j + 1).value = v; }));
+    ark.fet.forEach(r => { ws.getRow(r).font = { bold: true }; });
+    ws.getColumn(1).width = 26; ws.getColumn(2).width = 46;
+    for (let c = 3; c <= 9; c++) ws.getColumn(c).width = 7;
+    return wb.xlsx.writeBuffer();
+  }
+
+  /** «Variantskjema, <gruppe>.xlsx»: lastes opp i produksjonen der variantskjemaet går. */
+  const filnavn = gruppenavn => ('Variantskjema, ' + gruppenavn).slice(0, 99).replace(/[\\/:*?"<>|]/g, '-') + '.xlsx';
+
+  rot.FrostlineProduksjon = { lagArk, tilExcel, filnavn };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
 (() => {
   const SUPABASE = { url: "https://qgkjmbhqcxdppxnzehti.supabase.co", nokkel: "sb_publishable_yuqEq50eErg7tW5tjwWn3A_TcMNDU5M" };
@@ -1115,7 +1342,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       )));
       if (!grupper.length) rot.append(el('tr', {}, el('td', { colspan: 8, class: 'hint', text: 'Ingen grupper ennå. Trykk «Ny gruppe».' })));
       status('oversikt-status', '');
-      await visPriser(null, $('std-priser'));
+      await Promise.all([visPriser(null, $('std-priser')), visProduksjon()]);
     } catch (e) { status('oversikt-status', e.message, 'feil'); }
   }
   // Frist 10 dager frem som standard (2026-12-02); kan endres i skjemaet.
@@ -1383,7 +1610,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     $('g-best-tekst').textContent = best.length
       ? best.length + ' bestillinger, ' + best.filter(b => b.betalt).length + ' betalt, til sammen ' + sum.toLocaleString('nb-NO') + ' kr.'
       : 'Ingen bestillinger ennå.';
-    await Promise.all([visPlagg(), visPriser(g.id, $('g-priser')), visCanvaLogg(g.id), visTrykk(g)]);
+    status('g-prod-status', '');
+    await Promise.all([visPlagg(), visPriser(g.id, $('g-priser')), visCanvaLogg(g.id), visTrykk(g), visProduksjonGruppe(g)]);
   }
 
   // Minimum per trykk: tellingen fra klesansvarlig-dataene. Personalet kan stenge likevel
@@ -1616,6 +1844,178 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       status('g-skjema-status', 'Lastet ned: ' + window.FrostlineSkjema.filnavn(g.navn) + ' (' + cr.bestillinger.length + ' bestillinger).', 'ok');
     } catch (e) { status('g-skjema-status', e.message, 'feil'); }
     knapp.disabled = false;
+  });
+
+  /* ---------------- Til produksjon ---------------- */
+  // Hele bestillingen som ett variantskjema: ett plagg per rad med trykk, størrelse og
+  // egennavn (skjema/produksjonsfil.js). Erstatter bestillingsskjemaet og variantskjemaet
+  // i produksjonen. Fila nevner ikke produksjonen, og bestillerne står ikke i den.
+  async function lagProduksjonsfil(cr, reserveNavn) {
+    if (!cr || !cr.ok) throw new Error((cr && cr.feil) || 'Fikk ikke hentet bestillingene.');
+    const P = window.FrostlineProduksjon;
+    const ark = P.lagArk(cr, {});
+    if (ark.venter) throw new Error(ark.venter + ' plaggrader venter fortsatt på trykkvalg. Avslutt trykkvalget først (under Trykkvalg).');
+    if (!ark.plagg) throw new Error('Ingen plagg å sende: gruppen har ingen aktive bestillinger.');
+    const data = await P.tilExcel(await lastExcel(), ark);
+    return { ark, data, navn: P.filnavn(ark.gruppenavn || reserveNavn || 'gruppe') };
+  }
+  function lastNedFil(f) {
+    const url = URL.createObjectURL(new Blob([f.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const a = el('a', { href: url, download: f.navn });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    window.__sisteProduksjon = f.ark;
+  }
+  function filStatus(statusId, forst, f) {
+    const tekst = forst + f.navn + ' (' + f.ark.bestillinger + ' bestillinger, ' + f.ark.plagg + ' plagg).';
+    if (f.ark.advarsler.length) status(statusId, tekst + ' Sjekk før opplasting: ' + f.ark.advarsler.join(' '), 'feil');
+    else status(statusId, tekst, 'ok');
+  }
+  async function lastNedProduksjon(cr, statusId, reserveNavn) {
+    const f = await lagProduksjonsfil(cr, reserveNavn);
+    lastNedFil(f);
+    filStatus(statusId, 'Lastet ned: ', f);
+  }
+  $('g-prod-last').addEventListener('click', async () => {
+    const g = S.valgt, knapp = $('g-prod-last');
+    knapp.disabled = true; status('g-prod-status', 'Lager fila …');
+    try { await lastNedProduksjon(sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode })), 'g-prod-status', g.navn); }
+    catch (e) { status('g-prod-status', e.message, 'feil'); }
+    knapp.disabled = false;
+  });
+
+  // Gruppene i Google-arket (BS): klesansvarlig-lenken gir gruppekoden og CR-koden, og
+  // web-appens hentCrData gir de samme dataene som klesansvarlig-siden viser. Bare lesing:
+  // ingenting i arket endres herfra.
+  const GOOGLE_API = "https://script.google.com/macros/s/AKfycbwm148jNpLfmUWGaFp22zspT_Y_d4cDUUTJi8vSRL-mhRIJRvocZkDNnI0QJWY5JPDohQ/exec";
+  function lesCrLenke(tekst) {
+    const t = String(tekst || '').trim();
+    const p = new URLSearchParams((t.includes('?') ? t.slice(t.indexOf('?') + 1) : t).split('#')[0]);
+    // Kort lenke: ?k7m2xq&cr=... Gammel form: ?g=kode&cr=... (som bestillingssiden).
+    const kort = [...p.keys()].find(k => /^[a-z0-9]{4,16}$/i.test(k) && !p.get(k) && !['g', 'gruppe', 'cr'].includes(k));
+    return { kode: String(p.get('g') || p.get('gruppe') || kort || '').trim(), cr: String(p.get('cr') || '').trim() };
+  }
+  $('gprod-skjema').addEventListener('submit', async e => {
+    e.preventDefault();
+    const knapp = $('gprod-last'), { kode, cr } = lesCrLenke($('gprod-lenke').value);
+    if (!kode || !cr) { status('gprod-status', 'Lim inn hele klesansvarlig-lenken, den som slutter på &cr=...', 'feil'); return; }
+    knapp.disabled = true; status('gprod-status', 'Henter bestillingene fra Google-arket …');
+    try {
+      let svar;
+      try {
+        const r = await fetch(GOOGLE_API, { method: 'POST', body: JSON.stringify({ fn: 'hentCrData', args: [kode, cr] }) });
+        svar = await r.json();
+      } catch (err) { throw new Error('Får ikke kontakt med Google-arket. Sjekk nettet og prøv igjen.'); }
+      if (!svar.ok) throw new Error((svar.feil || 'Noe gikk galt.') + ' Grupper i systemet her har egen knapp under gruppen.');
+      await lastNedProduksjon(svar.data, 'gprod-status', kode);
+    } catch (err) { status('gprod-status', err.message, 'feil'); }
+    knapp.disabled = false;
+  });
+
+  /* ---------------- Klar til produksjon ---------------- */
+  // Grupper der bestillingen er stengt (klesansvarlig, personalet eller fristen). Varsleren
+  // (varsler/Varsler.gs) sender e-post når en blir klar; her godkjennes den, og godkjenningen
+  // laster ned fila. Opplastingen i produksjonen gjøres for hånd (Mathilde, 2026-12-04).
+  // Databasen: produksjon_oversikt, godkjenn_produksjon, angre_produksjon, ny_varselnokkel
+  // (migrasjonen produksjon_klar). Grupper i Google-arket (BS) er ikke med.
+  const PROD_REKKE = { klar: 0, endret: 1, venter: 2, godkjent: 3 };
+  const tidspunkt = t => new Date(t).toLocaleString('nb-NO', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const prodKlar = p => p.status === 'klar' || p.status === 'endret';
+  function prodStatusTekst(p) {
+    if (p.status === 'klar') return 'Klar' + (p.fristUte ? ' (fristen gikk ut)' : '');
+    if (p.status === 'endret') return 'Endret etter godkjenning, må godkjennes på nytt';
+    if (p.status === 'venter') return 'Venter: ' + p.grunn;
+    if (p.status === 'godkjent') return 'Godkjent ' + tidspunkt(p.godkjent) + (p.godkjentAv ? ' av ' + p.godkjentAv : '');
+    return p.grunn || p.status;
+  }
+  function prodKnapper(p, statusId) {
+    const knapp = (tekst, hoved, fn) => el('button', { class: 'knapp liten' + (hoved ? ' hoved' : ''), type: 'button',
+      onclick: e => { e.stopPropagation(); fn(e.currentTarget); } }, tekst);
+    if (prodKlar(p)) return [knapp('Godkjenn og last ned', true, b => godkjennProduksjon(p, b, statusId))];
+    if (p.status === 'godkjent') return [knapp('Last ned igjen', false, b => lastNedGodkjent(p, b, statusId)), knapp('Angre', false, () => angreProduksjon(p, statusId))];
+    return [];
+  }
+  async function produksjonsfilFor(id) {
+    const g = S.grupper.find(x => x.id === id) || sjekk(await sb.from('grupper').select('*').eq('id', id).single());
+    return lagProduksjonsfil(sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode })), g.navn);
+  }
+  // Fila lages først og telles mot listen; så godkjennes avtrykket listen viste, og først da lastes
+  // fila ned. Er bestillingen endret i mellomtiden, nekter databasen, og ingenting lastes ned.
+  async function godkjennProduksjon(p, knapp, statusId) {
+    if (!confirm('Godkjenne ' + p.navn + ' til produksjon (' + p.bestillinger + ' bestillinger, ' + p.plagg + ' plagg)? Fila lastes ned, og du laster den opp i produksjonen der variantskjemaet går.')) return;
+    knapp.disabled = true; status(statusId, 'Lager fila …');
+    try {
+      const f = await produksjonsfilFor(p.id);
+      if (f.ark.plagg !== p.plagg) throw new Error('Bestillingen er endret siden listen ble hentet (fila har ' + f.ark.plagg + ' plagg, listen ' + p.plagg + '). Se over tallene og godkjenn igjen.');
+      const r = sjekk(await sb.rpc('godkjenn_produksjon', { gruppe: p.id, avtrykk: p.avtrykk }));
+      if (!r.ok) throw new Error(r.feil);
+      lastNedFil(f);
+      filStatus(statusId, 'Godkjent og lastet ned: ', f);
+    } catch (e) { status(statusId, e.message, 'feil'); }
+    knapp.disabled = false;
+    await oppdaterProduksjon();
+  }
+  async function lastNedGodkjent(p, knapp, statusId) {
+    knapp.disabled = true; status(statusId, 'Lager fila …');
+    try { const f = await produksjonsfilFor(p.id); lastNedFil(f); filStatus(statusId, 'Lastet ned: ', f); }
+    catch (e) { status(statusId, e.message, 'feil'); }
+    knapp.disabled = false;
+  }
+  async function angreProduksjon(p, statusId) {
+    if (!confirm('Angre godkjenningen av ' + p.navn + '? Gruppen står som klar igjen. Er fila lastet opp i produksjonen, må den fjernes der for hånd.')) return;
+    try { sjekk(await sb.rpc('angre_produksjon', { gruppe: p.id })); status(statusId, 'Godkjenningen av ' + p.navn + ' er angret.', 'ok'); }
+    catch (e) { status(statusId, e.message, 'feil'); }
+    await oppdaterProduksjon();
+  }
+  function oppdaterProduksjon() { return $('gruppe').hidden ? visProduksjon() : visProduksjonGruppe(S.valgt); }
+  function visVarsler(v) {
+    const sist = v.sistSjekket ? new Date(v.sistSjekket) : null;
+    const gammel = !!sist && Date.now() - sist.getTime() > 60 * 60 * 1000;
+    const problem = !v.nokkel || !sist || gammel;
+    $('prod-varsler-tittel').textContent = 'E-postvarsel: ' + (!v.nokkel ? 'ikke satt opp' : !sist ? 'venter på varsleren' : gammel ? 'har stoppet?' : 'på');
+    status('prod-varsler-tekst', !v.nokkel ? 'Lag en nøkkel og sett opp varsleren, så får du e-post når en gruppe er klar.'
+      : !sist ? 'Nøkkelen er laget, men varsleren har ikke spurt ennå. Lim nøkkelen inn i varsleren og kjør «oppsett».'
+      : gammel ? 'Varsleren spurte sist ' + tidspunkt(sist) + ', for over en time siden. Sjekk at den kjører (Apps Script, Utløsere).'
+      : 'Varsleren spurte sist ' + tidspunkt(sist) + '. Den spør hvert kvarter.', problem ? 'feil' : 'ok');
+    $('prod-ny-nokkel').textContent = v.nokkel ? 'Lag ny nøkkel' : 'Lag nøkkel til varsleren';
+    if (problem) $('prod-varsler').open = true;
+  }
+  async function visProduksjon() {
+    const rot = $('prod-rader');
+    let ov;
+    try { ov = sjekk(await sb.rpc('produksjon_oversikt')); }
+    catch (e) { status('prod-status', 'Fikk ikke hentet produksjonslisten: ' + e.message, 'feil'); return; }
+    S.produksjon = ov;
+    const liste = ov.grupper.filter(p => p.status in PROD_REKKE)
+      .sort((a, b) => PROD_REKKE[a.status] - PROD_REKKE[b.status] || a.navn.localeCompare(b.navn, 'nb'));
+    rot.textContent = '';
+    liste.forEach(p => rot.append(el('tr', { class: 'klikkbar', onclick: () => visGruppe(p.id) },
+      el('td', {}, el('strong', { text: p.navn })),
+      el('td', { class: prodKlar(p) ? 'status ok' : p.status === 'venter' ? 'hint' : '', text: prodStatusTekst(p) }),
+      el('td', { text: p.bestillinger }), el('td', { text: p.plagg }),
+      el('td', {}, prodKnapper(p, 'prod-status')))));
+    if (!liste.length) rot.append(el('tr', {}, el('td', { colspan: 5, class: 'hint', text: 'Ingen grupper er stengt med bestillinger ennå. Når klesansvarlig stenger, kommer gruppen hit.' })));
+    const klare = liste.filter(prodKlar).length;
+    $('prod-tittel').textContent = 'Klar til produksjon' + (klare ? ' (' + klare + ')' : '');
+    visVarsler(ov.varsler);
+  }
+  async function visProduksjonGruppe(g) {
+    const rot = $('g-prod-klar'); rot.textContent = '';
+    if (!g || g.anonymisert) return;
+    try {
+      const p = sjekk(await sb.rpc('produksjon_oversikt')).grupper.find(x => x.id === g.id);
+      if (!p) { rot.append(el('span', { class: 'hint', text: 'Produksjon: bestillingen er åpen. Når den stenges, får du e-post og kan godkjenne her.' })); return; }
+      rot.append(el('span', { class: prodKlar(p) ? 'status ok' : 'hint', text: 'Produksjon: ' + prodStatusTekst(p) }), ...prodKnapper(p, 'g-prod-status'));
+    } catch (e) { rot.append(el('span', { class: 'status feil', text: e.message })); }
+  }
+  $('prod-ny-nokkel').addEventListener('click', async () => {
+    if (S.produksjon && S.produksjon.varsler.nokkel && !confirm('Lage ny nøkkel? Den gamle slutter å virke, og du må lime den nye inn i varsleren.')) return;
+    try {
+      $('prod-nokkel').textContent = sjekk(await sb.rpc('ny_varselnokkel'));
+      $('prod-nokkel-rad').hidden = false;
+      status('prod-status', 'Ny nøkkel laget. Kopier den og lim den inn øverst i varsleren (NOKKEL), og kjør «oppsett». Den vises bare nå.', 'ok');
+      await visProduksjon();
+    } catch (e) { status('prod-status', e.message, 'feil'); }
   });
 
   /* ---------------- Canva-importer ---------------- */
