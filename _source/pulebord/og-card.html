@@ -1,0 +1,52 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Graduate&family=DM+Sans:wght@700&display=block" rel="stylesheet">
+<style>
+html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#09090b}
+body{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Graduate,serif;color:#e9eef6}
+body::before{content:"";position:absolute;left:50%;top:-140px;width:1300px;height:760px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(150,185,255,.10),rgba(150,185,255,.03) 55%,transparent)}
+canvas{position:absolute;inset:0}
+.k{position:relative;font-size:37px;letter-spacing:.1em;text-transform:uppercase;margin:0 0 30px}
+.lock{position:relative;width:880px}
+.pb-lockup{display:block;width:100%;height:auto;overflow:visible}
+.f{position:relative;margin:30px 0 0;font-size:21px;letter-spacing:.32em;color:#8e8e97;display:flex;align-items:center;gap:22px}
+.f::before,.f::after{content:"";width:70px;height:1px;background:linear-gradient(90deg,transparent,#5d6b85)}
+.f::after{transform:scaleX(-1)}
+</style></head><body>
+<canvas id="c" width="1200" height="630"></canvas>
+<p class="k">"Årets aller aller siste happening."</p>
+<div class="lock"><svg class="pb-lockup" viewBox="0 0 1000 374" focusable="false">
+<defs>
+<text id="pb-t1" font-family="'Luckiest Guy', 'DM Sans', Impact, sans-serif" x="27.6" y="157.4" font-size="179.6" textLength="941.9" lengthAdjust="spacingAndGlyphs" stroke-width="3" stroke-linejoin="round">FROSTLINES</text>
+<text id="pb-t2" font-family="'Luckiest Guy', 'DM Sans', Impact, sans-serif" x="32.9" y="341.5" font-size="209.3" textLength="936.5" lengthAdjust="spacingAndGlyphs" stroke-width="3" stroke-linejoin="round">JULEBORD</text>
+<linearGradient id="pb-ice1" gradientUnits="userSpaceOnUse" x1="0" y1="26.0" x2="0" y2="160.2"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#d3dce8"/><stop offset="1" stop-color="#f4f7fb"/></linearGradient>
+<linearGradient id="pb-ice2" gradientUnits="userSpaceOnUse" x1="0" y1="190.2" x2="0" y2="347.7"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#d3dce8"/><stop offset="1" stop-color="#f4f7fb"/></linearGradient>
+<filter id="pb-snowcap" filterUnits="userSpaceOnUse" x="0" y="0" width="1000" height="374" color-interpolation-filters="sRGB">
+<feOffset in="SourceAlpha" dy="-9" result="up"/>
+<feOffset in="SourceAlpha" dy="3" result="down"/>
+<feComposite in="up" in2="down" operator="out" result="band"/>
+<feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="7" result="noise"/>
+<feDisplacementMap in="band" in2="noise" scale="9" xChannelSelector="R" yChannelSelector="G" result="lumpy"/>
+<feGaussianBlur in="lumpy" stdDeviation="2" result="soft"/>
+<feComponentTransfer in="soft" result="cap"><feFuncA type="linear" slope="4" intercept="-1.4"/></feComponentTransfer>
+<feOffset in="cap" dy="2.5" result="low"/>
+<feFlood flood-color="#6a8fc3" flood-opacity=".6"/>
+<feComposite in2="low" operator="in"/>
+<feComposite in2="SourceAlpha" operator="in" result="shade"/>
+<feFlood flood-color="#fff" flood-opacity=".96"/>
+<feComposite in2="cap" operator="in" result="snow"/>
+<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/><feMergeNode in="snow"/></feMerge>
+</filter>
+<filter id="pb-haze" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1200" height="574"><feGaussianBlur stdDeviation="16"/></filter>
+</defs>
+<g filter="url(#pb-haze)" fill="#9fc0ff" stroke="#9fc0ff" opacity=".14"><use href="#pb-t1"/><use href="#pb-t2"/></g>
+<g filter="url(#pb-snowcap)"><use href="#pb-t1" fill="url(#pb-ice1)" stroke="url(#pb-ice1)"/><use href="#pb-t2" fill="url(#pb-ice2)" stroke="url(#pb-ice2)"/></g>
+</svg></div>
+<p class="f">PÅMELDING</p>
+<script>
+// still snow, the same soft dots the page lets fall; seeded so every render is the same
+let s=11; const r=()=>((s=(s*16807)%2147483647)/2147483647);
+const c=document.getElementById('c').getContext('2d');
+for(let i=0;i<120;i++){const x=r()*1200,y=r()*630,rad=.6+r()*r()*2.6,a=.12+r()*.45;
+  c.beginPath();c.arc(x,y,rad,0,7);c.fillStyle=`rgba(235,242,255,${a})`;c.fill();}
+document.fonts.load("100px 'Luckiest Guy'").then(()=>document.fonts.load("37px Graduate")).then(()=>document.body.dataset.ready=1);
+</script></body></html>

@@ -15,6 +15,13 @@ only forward to the new addresses, keeping the #fragment. The AWS names below an
 say pulebord; nobody outside sees them. Both pages are written by hand, not by `build.py`, and like `personvern.html`
 they are in no menu, not in `sitemap.xml`, and `noindex`: the link goes out in DMs.
 
+When the link is sent in Messenger, iMessage or Snapchat, the preview shows
+`assets/julebord-og.jpg` (1200x630: the tagline over the white snow-capped title) with the title
+"\"Årets aller aller siste happening.\" Frostlines julebord". The image is `og-card.html` here,
+screenshotted at 1200x630; after changing it, bump the `?v=` on `og:image` in `julebord.html` and
+`pulebord.html`. Messenger keeps an old preview for a while: Facebook's Sharing Debugger
+(developers.facebook.com/tools/debug, "Scrape again") refreshes it.
+
 ## Pieces
 
 - `julebord.html`, `julebord-liste.html` at the repo root: the form and the list. Each has the
