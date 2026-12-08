@@ -54,10 +54,10 @@ SITE = os.environ.get("SITE", "https://frostlinenorge.no")
 NOTIFY = [a.strip() for a in os.environ.get("NOTIFY", "post@frostlinenorge.no").split(",") if a.strip()]
 CLOSES_AT = os.environ.get("CLOSES_AT", "")  # ISO 8601, e.g. 2027-04-20T23:59:00+02:00
 CLOSED = os.environ.get("CLOSED", "") == "1"
-EVENT = "Frostlines julebord"
+EVENT = "Frostlines julefest"
 TAGLINE = '"Årets aller aller siste happening."'
 WHEN = "Sandvika, 19. desember kl. 22:00"   # place, date and start, shown under the event name in the e-mail
-DRESS = "Dresscode: pent/julebord"          # and under that
+DRESS = "Dresscode: russegenser"          # and under that
 
 SMTP_HOST = "mail.frostlinenorge.no"
 SMTP_PORT = 465
@@ -280,7 +280,7 @@ def confirmation(rec, token, updated):
 def notice(rec, updated):
     c = rec["contact"]
     head = "Endret" if updated else "Ny påmelding"
-    subject = f"Julebord, {head.lower()}: {rec['group']} ({len(rec['people'])})"
+    subject = f"Julefest, {head.lower()}: {rec['group']} ({len(rec['people'])})"
     numbered = "\n".join(f"{i}. {p}" for i, p in enumerate(rec["people"], 1))
     plain = (
         f"{head}: {rec['group']}, {persons(len(rec['people']))}\n\n"

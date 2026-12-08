@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Julebord, påmeldte | Frostline</title>
+<title>Julefest, påmeldte | Frostline</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#09090b">
@@ -52,7 +52,7 @@
 <a class="home" href="./" aria-label="Frostline, til forsiden"><img src="assets/frostline-logo-white.png" alt="Frostline" width="992" height="142"></a>
 </div></header>
 <main class="pl">
-<h1>Julebord</h1>
+<h1>Julefest</h1>
 <form class="pl-key" id="pl-key" hidden>
 <label class="sr" for="pl-k">Nøkkel</label>
 <input class="pl-in" id="pl-k" type="password" placeholder="Nøkkel" autocomplete="off">
@@ -123,7 +123,7 @@ function csv(){
   data.groups.forEach(function(g){g.people.forEach(function(p,i){rows.push([g.group,i+1,p,g.contact.name,g.contact.phone,g.contact.email,g.created,g.updated])})});
   var text='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')}).join('\r\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
-  a.download='julebord-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();
+  a.download='julefest-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();
 }
 
 $('pl-key').addEventListener('submit',function(e){e.preventDefault();var v=$('pl-k').value.trim();if(v){localStorage.setItem(KEY,v);$('pl-k').value='';load()}});
