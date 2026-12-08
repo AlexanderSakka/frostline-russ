@@ -44,7 +44,7 @@ NOTIFY = [a.strip() for a in os.environ.get("NOTIFY", "post@frostlinenorge.no").
 CLOSES_AT = os.environ.get("CLOSES_AT", "")  # ISO 8601, e.g. 2027-04-20T23:59:00+02:00
 CLOSED = os.environ.get("CLOSED", "") == "1"
 EVENT = "Frostlines julebord"
-TAGLINE = "Årets absolutt aller siste happening"
+TAGLINE = '"Årets absolutt aller siste happening"'
 
 SMTP_HOST = "mail.frostlinenorge.no"
 SMTP_PORT = 465
