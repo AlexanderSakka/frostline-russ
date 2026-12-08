@@ -45,6 +45,7 @@ CLOSES_AT = os.environ.get("CLOSES_AT", "")  # ISO 8601, e.g. 2027-04-20T23:59:0
 CLOSED = os.environ.get("CLOSED", "") == "1"
 EVENT = "Frostlines julebord"
 TAGLINE = '"Årets aller aller siste happening."'
+WHEN = "Sandvika, 19. desember"   # place and date, shown under the event name in the e-mail
 
 SMTP_HOST = "mail.frostlinenorge.no"
 SMTP_PORT = 465
@@ -226,7 +227,7 @@ def confirmation(rec, token, updated):
         lead = f"{group} er påmeldt {EVENT} med {persons(len(people))}:"
     numbered = "\n".join(f"{i}. {p}" for i, p in enumerate(people, 1))
     plain = (
-        f"Hei {first},\n\n{lead}\n\n{numbered}\n\n"
+        f"{EVENT}\n{WHEN}\n\nHei {first},\n\n{lead}\n\n{numbered}\n\n"
         f"Kontaktperson: {contact['name']}, {contact['phone']}\n\n"
         f"Endre listen: {link}\n\nFrostline\nfrostlinenorge.no\n"
     )
@@ -242,7 +243,8 @@ def confirmation(rec, token, updated):
 <img src="{LOGO_URL}" alt="FROSTLINE" width="220" height="30" style="display:block;width:220px;height:30px;border:0;margin:0 0 28px 0">
 <div style="background:#fff;border-radius:14px;padding:26px 24px">
 <p style="margin:0 0 4px 0;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#8e8e97">{e(TAGLINE)}</p>
-<p style="margin:0 0 20px 0;font-size:22px;font-weight:bold">{e(EVENT)}</p>
+<p style="margin:0 0 2px 0;font-size:22px;font-weight:bold">{e(EVENT)}</p>
+<p style="margin:0 0 20px 0;font-size:15px;font-weight:bold;color:#52525b">{e(WHEN)}</p>
 <p style="margin:0 0 14px 0">Hei {e(first)},</p>
 <p style="margin:0 0 16px 0;font-weight:bold">{e(lead)}</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px 0;font-size:15px">{rows}</table>
