@@ -61,8 +61,18 @@ function ago(iso){
   if(m<60)return 'for '+m+' min siden';
   var h=Math.floor(m/60);return 'for '+h+' t '+(m%60)+' min siden';
 }
+// Born: the birth date Vipps gave at sign-up, with the age today; none means the Vipps plan did not
+// give it then, so the door checks ID.
+function born(d){
+  var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');
+  if(!m)return '<p class="sub"><b>Fødselsdato ikke sjekket: be om legitimasjon</b></p>';
+  var t=new Date(),age=t.getFullYear()-m[1];
+  if(t.getMonth()+1<+m[2]||(t.getMonth()+1==+m[2]&&t.getDate()<+m[3]))age--;
+  var d=m[3]+'.'+m[2]+'.'+m[1];
+  return '<p class="sub">Født '+(m[1]==='2008'?d:'<b>'+d+', ikke 2008</b>')+' · '+(age<18?'<b>'+age+' år</b>':age+' år')+'</p>';
+}
 function person(j){
-  return '<p class="name">'+esc(j.name)+'</p><p class="grp">'+esc(j.group)+'</p><p class="sub">'+esc(j.phone)+' · '+esc(j.ticket)+'</p>';
+  return '<p class="name">'+esc(j.name)+'</p><p class="grp">'+esc(j.group)+'</p>'+born(j.born)+'<p class="sub">'+esc(j.phone)+' · '+esc(j.ticket)+'</p>';
 }
 var NEXT='<p class="next">Skann neste billett med kameraet.</p>';
 

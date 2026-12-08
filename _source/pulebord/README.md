@@ -72,6 +72,23 @@ into a white block. Its source is `title.html` here; after changing it run
   title at the top of the PDF is `ticket-head.jpg`, made from the page title by
   `python3.14 _source/pulebord/render-ticket-head.py`; run it and `./deploy.sh` after the title changes.
 
+## Born in 2008 only
+
+Asked for on 2026-12-08: only people born in 2008 get a ticket (`BORN_YEAR` in lambda_function.py).
+The Lambda asks Vipps for `birthDate` too, which Vipps checks against Folkeregisteret. A login whose
+birth date is another year is refused (`403 born`, the page says the party is only for those born in
+2008, log line `vipps_login: wrong_year`), and so is a sign-up with such a pass. The date is kept as
+`born` in the person's file; the list shows it and the CSV has a Født column, and the door page shows
+"Født dd.mm.yyyy · N år" (age in bold under 18: anyone born after 19 Dec 2008 is 17 at the party).
+
+**Vipps only sends the birth date on a Login plan that has it (PLUS or ADVANCED).** The sales unit was
+on BASIC on 2026-12-08; there Vipps leaves `birthDate` out without an error, the login goes through
+unchecked, `born` is "" and the door page says "Fødselsdato ikke sjekket: be om legitimasjon". The log
+line `vipps_login` has `"born": true/false`, which shows whether Vipps sends it. The plan is changed in
+portal.vippsmobilepay.com > For developers > the sales unit > Login overview > Your plan; no deploy is
+needed after. A later login with the date fills in `born` for someone who signed up unchecked,
+even a wrong year (that login is still refused), so the door page shows it, in bold when not 2008.
+
 ## Pieces
 
 - `julefest.html`, `julebord-liste.html`, `billett.html` at the repo root: the form, the list and
@@ -133,7 +150,7 @@ How it runs: the page asks the Lambda for the Vipps address (`GET /vipps/start`,
 15 minutes), Vipps sends the browser back to `https://frostlinenorge.no/julebord?code=...&state=...`,
 which forwards to /julefest with the query,
 the page posts both to `POST /vipps/login`, and the Lambda checks the state's signature and age,
-swaps the code for the person's name and phone (`openid name phoneNumber`) and returns a signed pass
+swaps the code for the person's name, phone and birth date (`openid name phoneNumber birthDate`) and returns a signed pass
 (6 hours) with their sign-up if they have one. `POST /meg` gives the same for a pass the tab kept,
 and `POST /pamelding` saves the sign-up, taking name and phone from the pass. The page also compares
 the state with the copy the tab kept, but goes on when the tab has none: a phone can come back from

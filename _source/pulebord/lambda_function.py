@@ -97,7 +97,12 @@ VIPPS = os.environ.get("VIPPS", "") == "1"
 VIPPS_PARAM = os.environ.get("VIPPS_PARAM", "/frostline/vipps-login")
 VIPPS_BASE = os.environ.get("VIPPS_BASE", "https://api.vipps.no")  # https://apitest.vipps.no with test keys
 VIPPS_REDIRECT = f"{SITE}/julebord"   # registered in the Vipps portal; forwards to /julefest
-VIPPS_SCOPE = "openid name phoneNumber"
+VIPPS_SCOPE = "openid name phoneNumber birthDate"
+# Only people born this year get a ticket. Vipps sends the birth date (checked against Folkeregisteret)
+# only on a Login plan that has it (PLUS or ADVANCED); on BASIC it leaves it out without an error, and
+# the login goes through unchecked, marked so in the person's record and at the door.
+BORN_YEAR = "2008"
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PASS_HOURS = 6     # how long a Vipps login lasts on the page before it asks again
 KEYS_TTL = 600     # seconds before the Vipps keys and the mail password are read from SSM again
 GROUPS_TTL = 60    # seconds the list of group names is kept between reads of the bucket
@@ -527,9 +532,18 @@ def vipps_login(event):
     if st != 200 or not info.get("sub") or len(name) < 2 or not phone:
         print(json.dumps({"vipps_userinfo_failed": st, "has": sorted(info)[:12]}))
         return reply(502, {"error": "vipps"})
-    p = sign({"k": "pass", "sub": info["sub"], "name": name, "phone": phone, "exp": in_seconds(PASS_HOURS * 3600)})
+    born = str(info.get("birthdate") or "")
+    born = born if DATE_RE.match(born) else ""
     me = load(person_key(person_id(info["sub"])))
-    print(json.dumps({"vipps_login": "ok", "known": bool(me)}))
+    if me and born and not me.get("born"):
+        me["born"] = born   # signed up before Vipps gave the date: the door sees it from now on
+        save_person(me)
+    if born and not born.startswith(BORN_YEAR + "-"):
+        print(json.dumps({"vipps_login": "wrong_year", "known": bool(me)}))
+        return reply(403, {"error": "born", "year": BORN_YEAR})
+    p = sign({"k": "pass", "sub": info["sub"], "name": name, "phone": phone, "born": born,
+              "exp": in_seconds(PASS_HOURS * 3600)})
+    print(json.dumps({"vipps_login": "ok", "known": bool(me), "born": bool(born)}))
     return reply(200, {"ok": True, "pass": p, "name": name, "phone": phone, "me": mine(me), "groups": group_list()})
 
 
@@ -557,6 +571,9 @@ def sign_up(event):
     who = who_is(data)
     if not who:
         return reply(401, {"error": "vipps_required"})
+    born = who.get("born") or ""
+    if born and not born.startswith(BORN_YEAR + "-"):
+        return reply(403, {"error": "born", "year": BORN_YEAR})
     group = clean(data.get("group"), 60)
     email = clean(data.get("email"), 120).lower()
     errors = {}
@@ -582,6 +599,7 @@ def sign_up(event):
         "group_slug": slug,
         "name": who["name"],      # name and phone are the ones Vipps verified
         "phone": who["phone"],
+        "born": born or (old or {}).get("born", ""),   # from Vipps; "" when the plan did not give it
         "email": email,
         "created": old["created"] if old else stamp,
         "updated": stamp,
@@ -620,7 +638,7 @@ def check_in(event):
     if not rec:
         print(json.dumps({"check_in": "invalid"}))
         return reply(200, {"ok": True, "status": "invalid"})
-    who = {k: rec[k] for k in ("name", "phone", "group")}
+    who = {k: rec.get(k, "") for k in ("name", "phone", "group", "born")}
     who["ticket"] = ticket_no(pid)
     if rec.get("checked_in"):
         print(json.dumps({"check_in": "used"}))

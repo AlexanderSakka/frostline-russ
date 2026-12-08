@@ -140,7 +140,7 @@
 <section class="pb-card pb-gate" id="pb-gate" hidden aria-labelledby="pb-gate-t">
 <span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
 <p class="pb-gate-t" id="pb-gate-t">Få gratisbillett</p>
-<p class="pb-gate-s">Du trenger billetten for å komme inn.</p>
+<p class="pb-gate-s">Du trenger billetten for å komme inn. Bare for de som er født i 2008.</p>
 <button class="pb-vipps" id="pb-vipps" type="button">Logg inn med <b>Vipps</b></button>
 <p class="pb-status" id="pb-gate-status" role="alert"></p>
 </section>
@@ -189,6 +189,7 @@ var gateEl=$('pb-gate'),gateMsg=$('pb-gate-status'),vbtn=$('pb-vipps');
 var vipps=null; // {pass, name, phone} once logged in with Vipps
 var me=null;    // this person's sign-up, once there is one
 var VKEY='pb-vipps',SKEY='pb-vipps-state',DKEY='pb-draft';
+var BORN='Julefesten er bare for de som er født i 2008, og Vipps viser et annet fødselsår.';
 function store(k,v){try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}}
 function stored(k){try{return sessionStorage.getItem(k)}catch(e){return null}}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -278,6 +279,7 @@ form.addEventListener('submit',function(ev){
     if(j.error==='invalid'&&j.fields){showErrs(j.fields);return}
     if(j.error==='closed'){closed();return}
     if(j.error==='vipps_required'){saveDraft();logout('Logg inn med Vipps på nytt.');return}
+    if(j.error==='born'){logout(BORN);return}
     status.textContent='Noe gikk galt. Prøv igjen om litt.';
   }).catch(function(){busy(false);status.textContent='Fikk ikke kontakt. Sjekk nettet og prøv igjen.'});
 });
@@ -311,7 +313,7 @@ function back(q){ // Vipps sent the browser back here with ?code&state, or ?erro
   if(!q.get('code')||(want&&st!==want)){gate('Fikk ikke logget inn med Vipps. Prøv igjen.');return}
   gate('');vbtn.disabled=true;gateMsg.textContent='Henter navn og nummer fra Vipps…';
   call('POST','/vipps/login',{code:q.get('code'),state:st}).then(function(j){
-    if(!j.ok){gate('Fikk ikke logget inn med Vipps. Prøv igjen.');return}
+    if(!j.ok){gate(j.error==='born'?BORN:'Fikk ikke logget inn med Vipps. Prøv igjen.');return}
     signedIn(j);
   }).catch(function(){gate('Fikk ikke kontakt. Sjekk nettet og prøv igjen.')});
 }

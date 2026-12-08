@@ -144,7 +144,7 @@ function render(){
     if(!gHit&&!pHit.length)return;
     var open=allOpen||(q&&pHit.length);
     var ppl=g.people.map(function(p){
-      return '<li class="pl-p"><b>'+hl(p.name,q)+'</b><a href="tel:'+esc(p.phone.replace(/[^\d+]/g,''))+'">'+hl(p.phone,q)+'</a><a href="mailto:'+esc(p.email)+'">'+hl(p.email,q)+'</a>'+(p.ticket?'<span class="pl-tk">'+hl(p.ticket,q)+'</span>':'')+(p.checked_in?'<span class="pl-inn">Inne '+when(p.checked_in)+'</span>':'')+'<i>'+when(p.created)+(p.edits?' · endret '+when(p.updated):'')+'</i></li>';
+      return '<li class="pl-p"><b>'+hl(p.name,q)+'</b><a href="tel:'+esc(p.phone.replace(/[^\d+]/g,''))+'">'+hl(p.phone,q)+'</a><a href="mailto:'+esc(p.email)+'">'+hl(p.email,q)+'</a>'+(p.ticket?'<span class="pl-tk">'+hl(p.ticket,q)+'</span>':'')+(p.born?'<span class="pl-tk">f. '+esc(p.born.split('-').reverse().join('.'))+'</span>':'')+(p.checked_in?'<span class="pl-inn">Inne '+when(p.checked_in)+'</span>':'')+'<i>'+when(p.created)+(p.edits?' · endret '+when(p.updated):'')+'</i></li>';
     }).join('');
     out.push('<details class="pl-g"'+(open?' open':'')+'><summary><span class="pl-name">'+hl(g.name,q)+'</span><span class="pl-n">'+g.people.length+'</span>'+
       '<span class="pl-meta"><span>Sist påmeldt '+when(g.last)+'</span></span></summary><ol class="pl-ppl">'+ppl+'</ol></details>');
@@ -165,8 +165,8 @@ function render(){
 }
 
 function csv(){
-  var rows=[['Gruppe','Navn','Telefon','E-post','Påmeldt','Sist endret','Kilde','Billett','Sjekket inn']];
-  groups().forEach(function(g){g.people.forEach(function(p){rows.push([g.name,p.name,p.phone,p.email,p.created,p.updated,'Vipps',p.ticket||'',p.checked_in||''])})});
+  var rows=[['Gruppe','Navn','Telefon','Født','E-post','Påmeldt','Sist endret','Kilde','Billett','Sjekket inn']];
+  groups().forEach(function(g){g.people.forEach(function(p){rows.push([g.name,p.name,p.phone,p.born||'',p.email,p.created,p.updated,'Vipps',p.ticket||'',p.checked_in||''])})});
   (data.old||[]).forEach(function(g){g.people.forEach(function(p){rows.push([g.group,p,'','',g.created,g.updated,'Gruppeliste fra '+g.contact.name,'',''])})});
   var text='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')}).join('\r\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
