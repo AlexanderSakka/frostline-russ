@@ -94,6 +94,16 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 .pb-again{display:inline-flex;margin-top:22px;padding:10px 18px;border-radius:999px;box-shadow:inset 0 0 0 1px #3a3a44;font-size:14px;font-weight:800;letter-spacing:.04em;transition:box-shadow .2s}
 .pb-again:hover{box-shadow:inset 0 0 0 1px #fff}
 .pb-closed{text-align:center;padding:40px 20px;color:var(--soft);font-weight:700}
+/* Vipps login in front of a new sign-up (when the backend says vipps: true) */
+.pb-gate{text-align:center;padding:34px 20px 30px}
+.pb-gate-t{margin:0 0 6px;font-size:17px;font-weight:800;color:#fff}
+.pb-gate-s{margin:0 auto 22px;max-width:22em;font-size:15px;color:var(--muted)}
+.pb-vipps{display:inline-flex;align-items:center;justify-content:center;gap:.3em;width:100%;max-width:340px;height:54px;border:0;border-radius:999px;background:#ff5b24;color:#fff;font:600 17px/1 "DM Sans",system-ui,sans-serif;cursor:pointer;transition:filter .2s,opacity .2s}
+.pb-vipps b{font-weight:800}
+.pb-vipps:hover{filter:brightness(1.06)}
+.pb-vipps:disabled{opacity:.55;cursor:default}
+.pb-from{margin:10px 0 0;font-size:14px;color:var(--muted)}
+.pb-from button{margin-left:4px;padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 </style>
 </head>
 <body class="v-b pp-page">
@@ -154,6 +164,14 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 <p class="pb-dress">Start kl. 22:00<br>Dresscode: pent/julebord</p>
 </div>
 
+<section class="pb-card pb-gate" id="pb-gate" hidden aria-labelledby="pb-gate-t">
+<span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
+<p class="pb-gate-t" id="pb-gate-t">Meld på gruppen</p>
+<p class="pb-gate-s">Logg inn med Vipps først. Navnet og nummeret ditt fylles inn av seg selv.</p>
+<button class="pb-vipps" id="pb-vipps" type="button">Logg inn med <b>Vipps</b></button>
+<p class="pb-status" id="pb-gate-status" role="alert"></p>
+</section>
+
 <form class="pb-card" id="pb-form" novalidate>
 <span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
 <div class="pb-f">
@@ -168,6 +186,7 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 <div><label class="sr" for="pb-email">E-post</label><input class="pb-in" id="pb-email" name="email" type="email" maxlength="120" placeholder="E-post" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-describedby="pb-email-err"><p class="pb-err" id="pb-email-err"></p></div>
 <div><label class="sr" for="pb-phone">Telefon</label><input class="pb-in" id="pb-phone" name="phone" type="tel" maxlength="30" placeholder="Telefon" autocomplete="tel" inputmode="tel" enterkeyhint="next" aria-describedby="pb-phone-err"><p class="pb-err" id="pb-phone-err"></p></div>
 </div>
+<p class="pb-from" id="pb-from" hidden>Navn og telefon fra Vipps.<button type="button" id="pb-out">Ikke deg?</button></p>
 </fieldset>
 <div class="pb-f">
 <div class="pb-lab"><label for="pb-people">Deltakere</label><span class="pb-count" id="pb-count" aria-live="polite">0 personer</span></div>
@@ -202,6 +221,11 @@ var form=$('pb-form'),done=$('pb-done'),go=$('pb-go'),status=$('pb-status'),peop
 var f={group:$('pb-group'),name:$('pb-name'),email:$('pb-email'),phone:$('pb-phone'),people:people};
 var edit=null; // {slug, token} when changing a sign-up
 var last=null;
+var gateEl=$('pb-gate'),gateMsg=$('pb-gate-status'),vbtn=$('pb-vipps');
+var vipps=null; // {pass, name, phone} once logged in with Vipps
+var VKEY='pb-vipps',SKEY='pb-vipps-state',DKEY='pb-draft';
+function store(k,v){try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}}
+function stored(k){try{return sessionStorage.getItem(k)}catch(e){return null}}
 
 function persons(n){return n===1?'1 person':n+' personer'}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -272,6 +296,7 @@ form.addEventListener('submit',function(ev){
   var d={group:f.group.value.replace(/\s+/g,' ').trim(),
     contact:{name:f.name.value.replace(/\s+/g,' ').trim(),email:f.email.value.trim().toLowerCase(),phone:f.phone.value.trim()},
     people:names(people.value),website:$('pb-website').value};
+  if(vipps&&!edit)d.vipps=vipps.pass;
   var e=check(d);
   if(Object.keys(e).length){showErrs(e);return}
   busy(true,edit?'Lagrer…':'Sender…');
@@ -282,6 +307,7 @@ form.addEventListener('submit',function(ev){
     if(j.error==='invalid'&&j.fields){showErrs(j.fields);return}
     if(j.error==='taken'){status.innerHTML=esc(j.group||d.group)+' er allerede påmeldt. Bruk lenken i e-posten for å endre listen, eller <a href="'+DM+'" target="_blank" rel="noopener">send oss en DM</a>.';return}
     if(j.error==='closed'){closed();return}
+    if(j.error==='vipps_required'){saveDraft();store(VKEY,null);setVipps(null);f.name.value='';f.phone.value='';gate('Logg inn med Vipps på nytt for å melde på.');return}
     if(j.error==='not_found'){status.innerHTML='Lenken virker ikke lenger. <a href="'+DM+'" target="_blank" rel="noopener">Send oss en DM</a>.';return}
     status.textContent='Noe gikk galt. Prøv igjen om litt.';
   }).catch(function(){busy(false);status.textContent='Fikk ikke kontakt. Sjekk nettet og prøv igjen.'});
@@ -294,7 +320,8 @@ function finish(j,updated){
   var m=$('pb-done-mail');
   if(j.email_sent){m.className='';m.textContent='Bekreftelse sendt til '+j.email+'.'}
   else{m.className='pb-warn';m.textContent='Vi fikk ikke sendt e-post til '+j.email+'. Sjekk adressen under Endre listen.'}
-  form.hidden=true;done.hidden=false;done.focus();window.scrollTo({top:0,behavior:'smooth'});
+  store(DKEY,null);
+  form.hidden=true;gateEl.hidden=true;done.hidden=false;done.focus();window.scrollTo({top:0,behavior:'smooth'});
   if(window.pbSnowBurst)window.pbSnowBurst();
 }
 $('pb-again').addEventListener('click',function(){
@@ -308,7 +335,7 @@ function startEdit(slug,token,fromDone){
   edit={slug:slug,token:token};
   $('pb-kicker').textContent='Endre påmelding';
   f.group.readOnly=true;
-  done.hidden=true;form.hidden=false;
+  done.hidden=true;gateEl.hidden=true;form.hidden=false;
   busy(true,'Henter…');
   call('GET','/pamelding/'+encodeURIComponent(slug),null,token).then(function(j){
     busy(false);
@@ -316,24 +343,87 @@ function startEdit(slug,token,fromDone){
       edit=null;f.group.readOnly=false;$('pb-kicker').textContent=KICK;busy(false);
       history.replaceState(null,'',location.pathname);
       status.innerHTML='Lenken virker ikke lenger. <a href="'+DM+'" target="_blank" rel="noopener">Send oss en DM</a>.';
+      initNew();
       return;
     }
     var r=j.registration;
     f.group.value=r.group;f.name.value=r.contact.name;f.email.value=r.contact.email;f.phone.value=r.contact.phone;
+    if(r.vipps)setVipps({pass:'',name:r.contact.name,phone:r.contact.phone},true);
     people.value=r.people.join('\n');count();
     if(j.open===false)closed();
     else if(fromDone)people.focus();
   }).catch(function(){busy(false);status.textContent='Fikk ikke kontakt. Sjekk nettet og prøv igjen.'});
 }
+// ---- Vipps login: the backend turns it on (/status says vipps: true). The login is a pass the
+// backend signed, kept for this tab in sessionStorage; what was typed survives the trip to Vipps.
+function passOk(v){
+  try{
+    var b=v.pass.split('.')[0].replace(/-/g,'+').replace(/_/g,'/');
+    var o=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),function(c){return c.charCodeAt(0)})));
+    return o.exp*1000>Date.now()+120000;
+  }catch(e){return false}
+}
+function setVipps(v,fromRecord){
+  vipps=v;var on=!!v;
+  f.name.readOnly=on;f.phone.readOnly=on;
+  if(on){f.name.value=v.name;f.phone.value=v.phone}
+  $('pb-from').hidden=!on;$('pb-out').hidden=!!fromRecord;
+}
+function gate(msg){form.hidden=true;done.hidden=true;gateEl.hidden=false;gateMsg.textContent=msg||'';vbtn.disabled=false}
+function ungate(){gateEl.hidden=true;form.hidden=false}
+function saveDraft(){store(DKEY,JSON.stringify({group:f.group.value,email:f.email.value,people:people.value}))}
+function loadDraft(){
+  try{var d=JSON.parse(stored(DKEY)||'null');if(d){f.group.value=f.group.value||d.group||'';f.email.value=f.email.value||d.email||'';people.value=people.value||d.people||'';count()}}catch(e){}
+  store(DKEY,null);
+}
+vbtn.addEventListener('click',function(){
+  vbtn.disabled=true;gateMsg.textContent='';
+  call('GET','/vipps/start').then(function(j){
+    if(!j.ok||!j.url){vbtn.disabled=false;gateMsg.textContent='Vipps-innloggingen virker ikke akkurat nå. Prøv igjen om litt.';return}
+    store(SKEY,j.state);location.href=j.url;
+  }).catch(function(){vbtn.disabled=false;gateMsg.textContent='Fikk ikke kontakt. Sjekk nettet og prøv igjen.'});
+});
+$('pb-out').addEventListener('click',function(){
+  saveDraft();store(VKEY,null);setVipps(null);f.name.value='';f.phone.value='';gate();
+});
+function back(q){ // Vipps sent the browser back here with ?code&state, or ?error
+  history.replaceState(null,'',location.pathname);
+  var want=stored(SKEY);store(SKEY,null);
+  if(q.get('error')){gate(q.get('error')==='access_denied'?'Innloggingen ble avbrutt. Prøv igjen.':'Fikk ikke logget inn med Vipps. Prøv igjen.');return}
+  if(!want||q.get('state')!==want){gate('Fikk ikke logget inn med Vipps. Prøv igjen.');return}
+  gate('');vbtn.disabled=true;gateMsg.textContent='Henter navn og nummer fra Vipps…';
+  call('POST','/vipps/login',{code:q.get('code'),state:want}).then(function(j){
+    if(!j.ok){gate('Fikk ikke logget inn med Vipps. Prøv igjen.');return}
+    var v={pass:j.pass,name:j.name,phone:j.phone};store(VKEY,JSON.stringify(v));
+    setVipps(v);ungate();loadDraft();
+    (f.group.value?(f.email.value?people:f.email):f.group).focus();
+  }).catch(function(){gate('Fikk ikke kontakt. Sjekk nettet og prøv igjen.')});
+}
+function initNew(){ // a new sign-up: ask the backend whether it is open and whether Vipps is on
+  form.style.visibility='hidden';
+  var shown=false,show=function(){if(!shown){shown=true;form.style.visibility=''}};
+  setTimeout(show,2500);
+  call('GET','/status').then(function(j){
+    if(j.open===false){closed();show();return}
+    if(j.vipps){
+      var v=null;try{v=JSON.parse(stored(VKEY)||'null')}catch(e){}
+      if(v&&passOk(v))setVipps(v);else{store(VKEY,null);gate()}
+    }
+    show();
+  }).catch(show);
+}
+
 function closed(){
-  form.hidden=true;done.hidden=true;
+  form.hidden=true;done.hidden=true;gateEl.hidden=true;
   var c=document.createElement('div');c.className='pb-card pb-closed';c.textContent='Påmeldingen er stengt.';
   form.parentNode.insertBefore(c,form);
 }
 
 var m=/^#endre=([a-z0-9-]{1,60})\.([A-Za-z0-9_-]{10,})$/.exec(location.hash);
+var q=new URLSearchParams(location.search);
 if(m)startEdit(m[1],m[2],false);
-else call('GET','/status').then(function(j){if(j.open===false)closed()}).catch(function(){});
+else if(q.has('code')||q.has('error'))back(q);
+else initNew();
 count();
 })();
 

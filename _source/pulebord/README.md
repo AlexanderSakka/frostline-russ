@@ -58,11 +58,43 @@ screenshotted at 1200x630; after changing it, bump the `?v=` on `og:image` in `j
 - `CLOSES_AT`: an ISO time such as `2027-04-20T23:59:00+02:00`; after it the form says
   "Påmeldingen er stengt" and new sign-ups and edits are refused. `CLOSED=1` closes it at once.
 - `BUCKET`, `SITE`, `ADMIN_KEY`.
+- `VIPPS`: `1` puts the Vipps login in front of a new sign-up (below). Unset, the form works without it.
+  `VIPPS_PARAM` (default `/frostline/vipps-login`) and `VIPPS_BASE` (default `https://api.vipps.no`;
+  `https://apitest.vipps.no` with test keys) rarely need changing.
 
 Change one without touching the others (the call replaces the whole environment, so read it
 first):
 
     aws lambda get-function-configuration --region eu-north-1 --function-name frostline-pulebord --query Environment
+
+## Vipps login
+
+Asked for on 2026-12-08: whoever signs a group up logs in with Vipps first, and the contact's name
+and phone come from Vipps (verified, and locked on the form); the e-mail is still typed. The Vipps
+login on the Shopify stores is the Shopify app and cannot be borrowed by this page, so the page
+uses the Vipps Login API directly with the Frostline sales unit's own keys.
+
+How it runs: the page asks the Lambda for the Vipps address (`GET /vipps/start`, a signed `state`),
+Vipps sends the browser back to `https://frostlinenorge.no/julebord?code=...&state=...`, the page
+checks the state against the one it kept and posts both to `POST /vipps/login`, and the Lambda swaps
+the code for the person's name and phone (`openid name phoneNumber`) and returns a signed pass
+(6 hours). `POST /pamelding` then refuses a sign-up without a good pass and takes the name and
+phone from it, whatever the page sent; the record gets `"vipps": {"sub", "at"}`. Edits through
+the e-mail link need no Vipps, and a Vipps-verified name and phone cannot be changed there.
+What was typed survives the trip to Vipps (sessionStorage). The passes are signed with a key made
+from `ADMIN_KEY`, so there is no extra secret.
+
+To switch it on (Alexander, in this order):
+
+1. portal.vippsmobilepay.com > For developers > the Frostline sales unit > Set up login (or
+   Activate Login) > Settings > Edit: add the redirect URI `https://frostlinenorge.no/julebord`
+   exactly (no slash at the end), and `http://localhost:8765/julebord` for testing here. Save.
+2. In Terminal: `sh ~/frostline-russ/_source/pulebord/vipps-keys.sh`, and paste the MSN, Client ID,
+   Client Secret and subscription key from Show keys on the same sales unit. They go straight into
+   the SSM SecureString `/frostline/vipps-login`, which the Lambda's role may read.
+3. Set `VIPPS=1` on the Lambda (read the environment first, as above, and send it back whole).
+
+To switch it off again, remove `VIPPS` from the environment.
 
 ## Changing the code
 

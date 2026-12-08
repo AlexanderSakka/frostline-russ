@@ -16,6 +16,14 @@ Routes:
   GET  /pamelding/<slug>  one sign-up; header X-Token: the edit token from the e-mail
   PUT  /pamelding/<slug>  replace contact and people; same header
   GET  /liste             every sign-up; header Authorization: Bearer <ADMIN_KEY>
+  GET  /vipps/start       {url, state}: where to send the browser to log in with Vipps
+  POST /vipps/login       {code, state} from Vipps' redirect -> {pass, name, phone}
+
+Vipps login (on when the env VIPPS is "1"): a new sign-up needs a pass from /vipps/login, and its
+contact name and phone are the ones Vipps verified, not what the page sends. The keys are the SSM
+SecureString VIPPS_PARAM, JSON {client_id, client_secret, subscription_key, msn}, from the sales
+unit in portal.vippsmobilepay.com; Vipps redirects back to SITE/julebord, which must be registered
+there exactly. Edits through the e-mail link need no Vipps.
 """
 import base64
 import concurrent.futures
@@ -30,6 +38,9 @@ import secrets
 import smtplib
 import ssl
 import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 
@@ -55,6 +66,13 @@ SMTP_PARAM = os.environ.get("SMTP_PARAM", "/frostline/post-smtp-password")
 FROM_NAME = "Frostline"
 LOGO_URL = "https://frostlinenorge.no/cdn/shop/t/2/assets/frostline-logo-navy-email.png"
 
+VIPPS = os.environ.get("VIPPS", "") == "1"
+VIPPS_PARAM = os.environ.get("VIPPS_PARAM", "/frostline/vipps-login")
+VIPPS_BASE = os.environ.get("VIPPS_BASE", "https://api.vipps.no")  # https://apitest.vipps.no with test keys
+VIPPS_REDIRECT = f"{SITE}/julebord"
+VIPPS_SCOPE = "openid name phoneNumber"
+PASS_HOURS = 6   # how long a Vipps login lasts on the page before it asks again
+
 MAX_PEOPLE = 400
 MAX_BODY = 64 * 1024
 EMAIL_RE = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$")
@@ -62,6 +80,7 @@ EMAIL_RE = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$")
 s3 = boto3.client("s3")
 ssm = boto3.client("ssm")
 _smtp_password = None
+_vipps = None
 
 
 # ---------- helpers ----------
@@ -308,6 +327,126 @@ def send_mail(rec, token, updated):
         return False
 
 
+# ---------- Vipps login ----------
+
+def vipps_on():
+    return VIPPS and bool(ADMIN_KEY)
+
+
+def vipps_conf():
+    global _vipps
+    if _vipps is None:
+        _vipps = json.loads(ssm.get_parameter(Name=VIPPS_PARAM, WithDecryption=True)["Parameter"]["Value"])
+    return _vipps
+
+
+def b64(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def unb64(s):
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def pass_key():
+    # its own key, made from ADMIN_KEY so there is no second secret to keep
+    return hmac.new(ADMIN_KEY.encode(), b"julebord-vipps-pass", hashlib.sha256).digest()
+
+
+def sign(obj):
+    body = b64(json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode())
+    return body + "." + b64(hmac.new(pass_key(), body.encode(), hashlib.sha256).digest())
+
+
+def unsign(s, kind):
+    """The object signed by sign(), if the signature holds, it is of this kind and not expired."""
+    try:
+        body, sig = str(s or "").split(".")
+        good = b64(hmac.new(pass_key(), body.encode(), hashlib.sha256).digest())
+        if not hmac.compare_digest(sig, good):
+            return None
+        obj = json.loads(unb64(body))
+    except (ValueError, TypeError):
+        return None
+    if obj.get("k") != kind or obj.get("exp", 0) < int(dt.datetime.now(dt.timezone.utc).timestamp()):
+        return None
+    return obj
+
+
+def in_seconds(s):
+    return int(dt.datetime.now(dt.timezone.utc).timestamp()) + s
+
+
+def vipps_http(method, url, headers, data=None):
+    """One call to Vipps; returns (status, parsed JSON or {})."""
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except ValueError:
+            return e.code, {}
+
+
+def vipps_headers(c):
+    h = {"Vipps-System-Name": "frostline", "Vipps-System-Version": "1.0",
+         "Vipps-System-Plugin-Name": "julebord", "Vipps-System-Plugin-Version": "1.0"}
+    if c.get("msn"):
+        h["Merchant-Serial-Number"] = str(c["msn"])
+    return h
+
+
+def tidy_phone(raw):
+    d = re.sub(r"\D", "", str(raw or ""))
+    if len(d) == 10 and d.startswith("47"):
+        return f"+47 {d[2:5]} {d[5:7]} {d[7:]}"
+    return "+" + d if d else ""
+
+
+def vipps_start(event):
+    if not vipps_on():
+        return reply(404, {"error": "vipps_off"})
+    c = vipps_conf()
+    state = sign({"k": "state", "n": secrets.token_urlsafe(9), "exp": in_seconds(900)})
+    q = urllib.parse.urlencode({"client_id": c["client_id"], "response_type": "code", "scope": VIPPS_SCOPE,
+                                "state": state, "redirect_uri": VIPPS_REDIRECT})
+    return reply(200, {"ok": True, "state": state,
+                       "url": f"{VIPPS_BASE}/access-management-1.0/access/oauth2/auth?{q}"})
+
+
+def vipps_login(event):
+    if not vipps_on():
+        return reply(404, {"error": "vipps_off"})
+    data = body_json(event)
+    code = clean(data.get("code"), 2000)
+    if not code or not unsign(data.get("state"), "state"):
+        return reply(400, {"error": "vipps_state"})
+    c = vipps_conf()
+    basic = base64.b64encode(f"{c['client_id']}:{c['client_secret']}".encode()).decode()
+    form = urllib.parse.urlencode({"grant_type": "authorization_code", "code": code,
+                                   "redirect_uri": VIPPS_REDIRECT}).encode()
+    st, tok = vipps_http("POST", f"{VIPPS_BASE}/access-management-1.0/access/oauth2/token",
+                         dict(vipps_headers(c), **{"Authorization": f"Basic {basic}",
+                              "Content-Type": "application/x-www-form-urlencoded"}), form)
+    if st != 200 or not tok.get("access_token"):
+        print(json.dumps({"vipps_token_failed": st, "error": tok.get("error"), "detail": str(tok.get("error_description", ""))[:200]}))
+        return reply(502, {"error": "vipps"})
+    h = dict(vipps_headers(c), **{"Authorization": f"Bearer {tok['access_token']}"})
+    if c.get("subscription_key"):
+        h["Ocp-Apim-Subscription-Key"] = c["subscription_key"]
+    st, info = vipps_http("GET", f"{VIPPS_BASE}/vipps-userinfo-api/userinfo", h)
+    name = clean(info.get("name") or f"{info.get('given_name', '')} {info.get('family_name', '')}", 80)
+    phone = tidy_phone(info.get("phone_number"))
+    if st != 200 or not info.get("sub") or len(name) < 2 or not phone:
+        print(json.dumps({"vipps_userinfo_failed": st, "has": sorted(info)[:12]}))
+        return reply(502, {"error": "vipps"})
+    p = sign({"k": "pass", "sub": info["sub"], "name": name, "phone": phone, "exp": in_seconds(PASS_HOURS * 3600)})
+    print(json.dumps({"vipps_login": "ok"}))
+    return reply(200, {"ok": True, "pass": p, "name": name, "phone": phone})
+
+
 # ---------- routes ----------
 
 def create(event):
@@ -316,6 +455,13 @@ def create(event):
     data = body_json(event)
     if clean(data.get("website"), 200):  # the honeypot field people never see
         return reply(200, {"ok": True, "slug": "x", "token": "x", "email_sent": True})
+    who = None
+    if vipps_on():
+        who = unsign(data.get("vipps"), "pass")
+        if not who:
+            return reply(401, {"error": "vipps_required"})
+        contact = data.get("contact") if isinstance(data.get("contact"), dict) else {}
+        data["contact"] = dict(contact, name=who["name"], phone=who["phone"])
     fields, errors = validate(data)
     if errors:
         return reply(400, {"error": "invalid", "fields": errors})
@@ -332,6 +478,8 @@ def create(event):
         "edits": 0,
         "token_hash": token_hash(token),
     }
+    if who:
+        rec["vipps"] = {"sub": who["sub"], "at": stamp}   # name and phone came from Vipps
     if not save(rec, create=True):
         return reply(409, {"error": "taken", "group": (load(rec["slug"]) or {}).get("group", fields["group"])})
     sent = send_mail(rec, token, updated=False)
@@ -361,7 +509,11 @@ def update(event, slug):
         return reply(404, {"error": "not_found"})
     if not is_open():
         return reply(403, {"error": "closed"})
-    fields, errors = validate(body_json(event), group_required=False)
+    data = body_json(event)
+    if rec.get("vipps"):  # the name and phone Vipps verified stay; the e-mail can change
+        contact = data.get("contact") if isinstance(data.get("contact"), dict) else {}
+        data["contact"] = dict(contact, name=rec["contact"]["name"], phone=rec["contact"]["phone"])
+    fields, errors = validate(data, group_required=False)
     if errors:
         return reply(400, {"error": "invalid", "fields": errors})
     rec.update(contact=fields["contact"], people=fields["people"], updated=now(), edits=rec.get("edits", 0) + 1)
@@ -388,7 +540,11 @@ def lambda_handler(event, context):
     path = (event.get("rawPath") or "/").rstrip("/") or "/"
     try:
         if path == "/status" and method == "GET":
-            return reply(200, {"open": is_open()})
+            return reply(200, {"open": is_open(), "vipps": vipps_on()})
+        if path == "/vipps/start" and method == "GET":
+            return vipps_start(event)
+        if path == "/vipps/login" and method == "POST":
+            return vipps_login(event)
         if path == "/pamelding" and method == "POST":
             return create(event)
         m = re.fullmatch(r"/pamelding/([^/]+)", path)
