@@ -45,8 +45,8 @@ CLOSES_AT = os.environ.get("CLOSES_AT", "")  # ISO 8601, e.g. 2027-04-20T23:59:0
 CLOSED = os.environ.get("CLOSED", "") == "1"
 EVENT = "Frostlines julebord"
 TAGLINE = '"Årets aller aller siste happening."'
-WHEN = "Sandvika, 19. desember"   # place and date, shown under the event name in the e-mail
-DRESS = "Dresscode: julebord"     # and under that
+WHEN = "Sandvika, 19. desember kl. 22:00"   # place, date and start, shown under the event name in the e-mail
+DRESS = "Dresscode: pent/julebord"          # and under that
 
 SMTP_HOST = "mail.frostlinenorge.no"
 SMTP_PORT = 465
