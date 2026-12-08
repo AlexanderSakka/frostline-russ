@@ -1,4 +1,6 @@
-"""Pulebord påmelding: the backend behind frostlinenorge.no/pulebord.
+"""Julebord påmelding: the backend behind frostlinenorge.no/julebord ("Årets absolutt aller siste
+happening, Frostlines julebord"; built as "Pulebord" on 2026-12-08 and renamed the same day, which is
+why the AWS names below still say pulebord).
 
 One sign-up per russ group. Each is a JSON file in S3 (BUCKET, key reg/<slug>.json; the bucket
 is versioned, so an edit never loses the list before it). The group's contact gets a
@@ -41,7 +43,8 @@ SITE = os.environ.get("SITE", "https://frostlinenorge.no")
 NOTIFY = [a.strip() for a in os.environ.get("NOTIFY", "post@frostlinenorge.no").split(",") if a.strip()]
 CLOSES_AT = os.environ.get("CLOSES_AT", "")  # ISO 8601, e.g. 2027-04-20T23:59:00+02:00
 CLOSED = os.environ.get("CLOSED", "") == "1"
-EVENT = "Pulebord"
+EVENT = "Frostlines julebord"
+TAGLINE = "Årets absolutt aller siste happening"
 
 SMTP_HOST = "mail.frostlinenorge.no"
 SMTP_PORT = 465
@@ -208,7 +211,7 @@ def persons(n):
 
 
 def edit_link(slug, token):
-    return f"{SITE}/pulebord#endre={slug}.{token}"
+    return f"{SITE}/julebord#endre={slug}.{token}"
 
 
 def confirmation(rec, token, updated):
@@ -238,6 +241,8 @@ def confirmation(rec, token, updated):
 <div style="max-width:560px;margin:0 auto;padding:28px 20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#09090b">
 <img src="{LOGO_URL}" alt="FROSTLINE" width="220" height="30" style="display:block;width:220px;height:30px;border:0;margin:0 0 28px 0">
 <div style="background:#fff;border-radius:14px;padding:26px 24px">
+<p style="margin:0 0 4px 0;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#8e8e97">{e(TAGLINE)}</p>
+<p style="margin:0 0 20px 0;font-size:22px;font-weight:bold">{e(EVENT)}</p>
 <p style="margin:0 0 14px 0">Hei {e(first)},</p>
 <p style="margin:0 0 16px 0;font-weight:bold">{e(lead)}</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px 0;font-size:15px">{rows}</table>
@@ -252,12 +257,12 @@ def confirmation(rec, token, updated):
 def notice(rec, updated):
     c = rec["contact"]
     head = "Endret" if updated else "Ny påmelding"
-    subject = f"{EVENT} {head.lower()}: {rec['group']} ({len(rec['people'])})"
+    subject = f"Julebord, {head.lower()}: {rec['group']} ({len(rec['people'])})"
     numbered = "\n".join(f"{i}. {p}" for i, p in enumerate(rec["people"], 1))
     plain = (
         f"{head}: {rec['group']}, {persons(len(rec['people']))}\n\n"
         f"Kontakt: {c['name']}\nTelefon: {c['phone']}\nE-post: {c['email']}\n\n{numbered}\n\n"
-        f"Hele listen: {SITE}/pulebord-liste\n"
+        f"Hele listen: {SITE}/julebord-liste\n"
     )
     return subject, plain
 
