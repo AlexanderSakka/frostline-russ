@@ -1,5 +1,5 @@
-"""Julebord påmelding: the backend behind frostlinenorge.no/julebord ("Årets absolutt aller siste
-happening, Frostlines julebord"; built as "Pulebord" on 2026-12-08 and renamed the same day, which is
+"""Julebord påmelding: the backend behind frostlinenorge.no/julebord (Frostlines julebord, "Årets aller aller siste
+happening."; built as "Pulebord" on 2026-12-08 and renamed the same day, which is
 why the AWS names below still say pulebord).
 
 One sign-up per russ group. Each is a JSON file in S3 (BUCKET, key reg/<slug>.json; the bucket
@@ -44,7 +44,7 @@ NOTIFY = [a.strip() for a in os.environ.get("NOTIFY", "post@frostlinenorge.no").
 CLOSES_AT = os.environ.get("CLOSES_AT", "")  # ISO 8601, e.g. 2027-04-20T23:59:00+02:00
 CLOSED = os.environ.get("CLOSED", "") == "1"
 EVENT = "Frostlines julebord"
-TAGLINE = '"Årets absolutt aller siste happening"'
+TAGLINE = '"Årets aller aller siste happening."'
 
 SMTP_HOST = "mail.frostlinenorge.no"
 SMTP_PORT = 465
