@@ -31,14 +31,30 @@
      sitemap.xml, and noindex: the link goes out in DMs. The backend is the Lambda in
      _source/pulebord/ (README.md there); the list is at /julebord-liste. -->
 <style>
+/* falling snow: a canvas behind the content, drawn by the script at the bottom */
+.pb-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.pb,.foot{position:relative;z-index:2}
 .pb{max-width:640px;margin:0 auto;padding:calc(var(--bar) + 40px) 16px 72px}
-.pb-head{text-align:center;margin:0 0 28px}
-.pb-kicker{margin:0 auto 14px;max-width:26em;font-family:var(--varsity);font-size:clamp(11px,3.1vw,14px);line-height:1.5;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);text-wrap:balance}
-.pb-title{margin:0;font-family:var(--varsity);font-weight:400;font-size:clamp(38px,11.5vw,86px);line-height:.98;letter-spacing:.01em;text-transform:uppercase;text-shadow:0 0 42px rgba(255,255,255,.12)}
-.pb-title span{display:inline-block}
-.pb-sub{margin:16px 0 0;font-family:var(--varsity);font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
-.pb-card{background:var(--card);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line),0 24px 60px rgba(0,0,0,.35);padding:22px 18px 24px}
+.pb-head{position:relative;text-align:center;margin:0 0 34px}
+.pb-head::before{content:"";position:absolute;left:50%;top:-60px;width:min(980px,160vw);height:520px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(150,185,255,.17),rgba(150,185,255,.05) 55%,transparent);pointer-events:none;z-index:-1}
+.pb-kicker{margin:0 auto 22px;max-width:21em;font-family:var(--varsity);font-size:clamp(16px,4.6vw,23px);line-height:1.35;letter-spacing:.1em;text-transform:uppercase;color:#e9eef6;text-wrap:balance;text-shadow:0 0 24px rgba(170,200,255,.25)}
+.pb-title{margin:0;font-weight:400}
+.pb-lock{position:relative;width:min(100%,600px);margin:0 auto}
+.pb-lockup{display:block;width:100%;height:auto;overflow:visible}
+.pb-spark{position:absolute;width:var(--s,18px);height:var(--s,18px);color:#fff;opacity:0;animation:pb-tw 4.2s ease-in-out infinite;animation-delay:var(--d,0s);filter:drop-shadow(0 0 6px rgba(190,215,255,.9));pointer-events:none}
+@keyframes pb-tw{0%,62%,100%{opacity:0;transform:scale(.3) rotate(0)}74%{opacity:1;transform:scale(1) rotate(45deg)}86%{opacity:0;transform:scale(.4) rotate(90deg)}}
+.pb-sub{display:flex;align-items:center;justify-content:center;gap:14px;margin:22px 0 0;font-family:var(--varsity);font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
+.pb-sub::before,.pb-sub::after{content:"";width:40px;height:1px;background:linear-gradient(90deg,transparent,rgba(220,232,255,.45))}
+.pb-sub::after{transform:scaleX(-1)}
+.pb-card{position:relative;border:1px solid transparent;background:linear-gradient(180deg,#18181e,#121216) padding-box,linear-gradient(180deg,rgba(214,228,255,.3),rgba(255,255,255,.06) 30%,rgba(255,255,255,.04)) border-box;border-radius:var(--r);box-shadow:0 30px 90px rgba(0,0,0,.5),0 0 60px rgba(140,180,255,.05);padding:22px 18px 24px}
 @media(min-width:560px){.pb-card{padding:30px 28px 30px}}
+/* snow resting on the card's top edge */
+.pb-ledge{position:absolute;left:18px;right:18px;top:-9px;height:16px;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.pb-ledge svg{display:block;width:100%;height:100%}
+.pb-go{position:relative;overflow:hidden}
+.pb-go::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:45%;background:linear-gradient(100deg,transparent,rgba(150,185,235,.38),transparent);transform:skewX(-20deg);transition:left .8s ease}
+.pb-go:hover::after,.pb-go:focus-visible::after{left:130%}
+@media(prefers-reduced-motion:reduce){.pb-spark{display:none}.pb-go::after{display:none}}
 .pb-card[hidden]{display:none}
 .pb-f{margin:0 0 20px;min-width:0}
 .pb-set{border:0;margin:0 0 20px;padding:0;min-width:0}
@@ -51,7 +67,7 @@
 .pb-f>label{margin:0 0 8px}
 .pb-in{display:block;width:100%;height:52px;padding:0 16px;border:0;border-radius:14px;background:var(--bg2);box-shadow:inset 0 0 0 1px #2e2e37;color:#fff;font:600 16px/1.2 "DM Sans",system-ui,sans-serif;transition:box-shadow .2s;-webkit-appearance:none;appearance:none}
 .pb-in::placeholder{color:#6b6b74;font-weight:500}
-.pb-in:focus{outline:0;box-shadow:inset 0 0 0 1.5px #fff}
+.pb-in:focus{outline:0;box-shadow:inset 0 0 0 1.5px #fff,0 0 0 4px rgba(170,200,255,.13)}
 .pb-in[aria-invalid="true"]{box-shadow:inset 0 0 0 1.5px #ff6b6b}
 .pb-in[readonly]{color:var(--soft);box-shadow:inset 0 0 0 1px var(--line);background:transparent}
 textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;resize:vertical}
@@ -68,7 +84,7 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 .pb-status a{color:#fff;text-underline-offset:3px}
 .pb-busy .pb-in{opacity:.5}
 .pb-done{text-align:center;padding-top:36px;padding-bottom:34px}
-.pb-check{width:64px;height:64px;margin:0 auto 20px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#09090b}
+.pb-check{width:64px;height:64px;margin:0 auto 20px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#09090b;box-shadow:0 0 0 8px rgba(200,220,255,.06),0 0 40px rgba(170,200,255,.35)}
 .pb-check svg{width:30px;height:30px}
 .pb-done h2{margin:0 0 12px;font-family:var(--varsity);font-weight:400;font-size:clamp(24px,6.4vw,34px);line-height:1.1;text-transform:uppercase;overflow-wrap:anywhere}
 .pb-done p{margin:0 0 6px;color:var(--soft)}
@@ -79,6 +95,7 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 </style>
 </head>
 <body class="v-b pp-page">
+<canvas class="pb-snow" id="pb-snow" aria-hidden="true"></canvas>
 <a class="skip" href="#julebord">Hopp til innholdet</a>
 <header class="bar"><div class="bar-in">
 <a class="home" href="./" aria-label="Frostline, til forsiden"><img src="assets/frostline-logo-white.png" alt="Frostline" width="992" height="142"></a>
@@ -87,11 +104,50 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 <main class="pb" id="julebord">
 <div class="pb-head">
 <p class="pb-kicker">"Årets absolutt aller siste happening"</p>
-<h1 class="pb-title"><span>Frostlines</span> <span>julebord</span></h1>
+<h1 class="pb-title"><span class="sr">Frostlines julebord</span>
+<!-- The title as one lockup: both words the same width (Graduate's ink is 5.97 em for FROSTLINES
+     and 5.095 em for JULEBORD, cap height .75 em), icy letters, and the pb-snowcap filter laying
+     snow on every edge that faces up: the letters moved up, minus the letters moved down, made
+     lumpy with noise, then blurred and cut back so the lumps come out round. -->
+<span class="pb-lock" aria-hidden="true">
+<svg class="pb-lockup" viewBox="0 0 1000 340" focusable="false">
+<defs>
+<text id="pb-t1" font-family="Graduate, 'DM Sans', Georgia, serif" x="17.4" y="144" font-size="157.5" textLength="964" lengthAdjust="spacingAndGlyphs">FROSTLINES</text>
+<text id="pb-t2" font-family="Graduate, 'DM Sans', Georgia, serif" x="26.3" y="318" font-size="184.5" textLength="958.5" lengthAdjust="spacingAndGlyphs">JULEBORD</text>
+<linearGradient id="pb-ice1" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="144"><stop offset="0" stop-color="#f6f9fd"/><stop offset=".55" stop-color="#bccbe0"/><stop offset="1" stop-color="#eaf0f8"/></linearGradient>
+<linearGradient id="pb-ice2" gradientUnits="userSpaceOnUse" x1="0" y1="180" x2="0" y2="318"><stop offset="0" stop-color="#f6f9fd"/><stop offset=".55" stop-color="#bccbe0"/><stop offset="1" stop-color="#eaf0f8"/></linearGradient>
+<filter id="pb-snowcap" filterUnits="userSpaceOnUse" x="0" y="0" width="1000" height="340" color-interpolation-filters="sRGB">
+<feOffset in="SourceAlpha" dy="-11" result="up"/>
+<feOffset in="SourceAlpha" dy="4" result="down"/>
+<feComposite in="up" in2="down" operator="out" result="band"/>
+<feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="7" result="noise"/>
+<feDisplacementMap in="band" in2="noise" scale="11" xChannelSelector="R" yChannelSelector="G" result="lumpy"/>
+<feGaussianBlur in="lumpy" stdDeviation="2.4" result="soft"/>
+<feComponentTransfer in="soft" result="cap"><feFuncA type="linear" slope="6" intercept="-2.3"/></feComponentTransfer>
+<feOffset in="cap" dy="3" result="low"/>
+<feFlood flood-color="#5f86bd" flood-opacity=".75"/>
+<feComposite in2="low" operator="in"/>
+<feComposite in2="SourceAlpha" operator="in" result="shade"/>
+<feFlood flood-color="#fff"/>
+<feComposite in2="cap" operator="in" result="snow"/>
+<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/><feMergeNode in="snow"/></feMerge>
+</filter>
+<filter id="pb-haze" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1200" height="540"><feGaussianBlur stdDeviation="16"/></filter>
+</defs>
+<g filter="url(#pb-haze)" fill="#8fb4ff" opacity=".42"><use href="#pb-t1"/><use href="#pb-t2"/></g>
+<g filter="url(#pb-snowcap)"><use href="#pb-t1" fill="url(#pb-ice1)"/><use href="#pb-t2" fill="url(#pb-ice2)"/></g>
+</svg>
+<svg class="pb-spark" style="left:-2%;top:-4%;--s:20px;--d:.3s" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C12.6 7 17 11.4 24 12 17 12.6 12.6 17 12 24 11.4 17 7 12.6 0 12 7 11.4 11.4 7 12 0Z"/></svg>
+<svg class="pb-spark" style="left:95%;top:2%;--s:15px;--d:1.6s" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C12.6 7 17 11.4 24 12 17 12.6 12.6 17 12 24 11.4 17 7 12.6 0 12 7 11.4 11.4 7 12 0Z"/></svg>
+<svg class="pb-spark" style="left:44%;top:40%;--s:13px;--d:2.7s" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C12.6 7 17 11.4 24 12 17 12.6 12.6 17 12 24 11.4 17 7 12.6 0 12 7 11.4 11.4 7 12 0Z"/></svg>
+<svg class="pb-spark" style="left:97%;top:66%;--s:18px;--d:3.4s" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C12.6 7 17 11.4 24 12 17 12.6 12.6 17 12 24 11.4 17 7 12.6 0 12 7 11.4 11.4 7 12 0Z"/></svg>
+<svg class="pb-spark" style="left:6%;top:90%;--s:14px;--d:2.1s" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C12.6 7 17 11.4 24 12 17 12.6 12.6 17 12 24 11.4 17 7 12.6 0 12 7 11.4 11.4 7 12 0Z"/></svg>
+</span></h1>
 <p class="pb-sub" id="pb-kicker">Påmelding</p>
 </div>
 
 <form class="pb-card" id="pb-form" novalidate>
+<span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
 <div class="pb-f">
 <label for="pb-group">Dekknavn</label>
 <input class="pb-in" id="pb-group" name="group" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="pb-group-err">
@@ -117,6 +173,7 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 </form>
 
 <section class="pb-card pb-done" id="pb-done" hidden tabindex="-1" aria-labelledby="pb-done-title">
+<span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
 <div class="pb-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
 <h2 id="pb-done-title"></h2>
 <p id="pb-done-count"></p>
@@ -230,6 +287,7 @@ function finish(j,updated){
   if(j.email_sent){m.className='';m.textContent='Bekreftelse sendt til '+j.email+'.'}
   else{m.className='pb-warn';m.textContent='Vi fikk ikke sendt e-post til '+j.email+'. Sjekk adressen under Endre listen.'}
   form.hidden=true;done.hidden=false;done.focus();window.scrollTo({top:0,behavior:'smooth'});
+  if(window.pbSnowBurst)window.pbSnowBurst();
 }
 $('pb-again').addEventListener('click',function(){
   if(!last)return;
@@ -268,6 +326,38 @@ var m=/^#endre=([a-z0-9-]{1,60})\.([A-Za-z0-9_-]{10,})$/.exec(location.hash);
 if(m)startEdit(m[1],m[2],false);
 else call('GET','/status').then(function(j){if(j.open===false)closed()}).catch(function(){});
 count();
+})();
+
+// Snow: small, slow, faint flakes falling from the top, bigger ones a little faster. None when
+// the visitor's system asks for reduced motion. pbSnowBurst() sends a flurry after a sign-up.
+(function(){
+var c=document.getElementById('pb-snow');
+if(!c||!c.getContext||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){if(c)c.remove();return}
+var x=c.getContext('2d'),W=0,H=0,flakes=[],last=0;
+function size(){var d=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+function make(y){var r=Math.random();return{x:Math.random()*W,y:y,r:.6+r*r*2.1,s:.35+r*.8+Math.random()*.25,ph:Math.random()*6.283,sw:.4+Math.random()*.8,a:.14+Math.random()*.4}}
+function fill(){
+  var n=Math.round(Math.min(100,Math.max(26,W*H/15000))),own=flakes.filter(function(f){return!f.burst});
+  while(own.length<n){var f=make(-Math.random()*H);flakes.push(f);own.push(f)}
+  if(own.length>n)flakes=flakes.filter(function(f){return f.burst||own.indexOf(f)<n});
+}
+size();fill();
+flakes.forEach(function(f,i){if(i%2)f.y=Math.random()*H}); // half already on screen, half still to come down
+addEventListener('resize',function(){size();fill()});
+function tick(t){
+  var dt=Math.min(48,t-(last||t));last=t;
+  x.clearRect(0,0,W,H);x.fillStyle='#fff';
+  for(var i=0;i<flakes.length;i++){
+    var f=flakes[i];
+    f.y+=f.s*dt*.032;f.x+=Math.sin(t*.0005*f.sw+f.ph)*dt*.012;
+    if(f.y>H+6){if(f.burst){flakes.splice(i--,1);continue}f.y=-6;f.x=Math.random()*W}
+    if(f.x<-6)f.x=W+6;else if(f.x>W+6)f.x=-6;
+    x.globalAlpha=f.a;x.beginPath();x.arc(f.x,f.y,f.r,0,6.283);x.fill();
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+window.pbSnowBurst=function(){for(var i=0;i<80;i++){var f=make(-8-Math.random()*H*.6);f.burst=1;f.s*=1.6;f.a=Math.min(.8,f.a+.25);flakes.push(f)}};
 })();
 </script>
 </body>
