@@ -17,10 +17,15 @@ they are in no menu, not in `sitemap.xml`, and `noindex`: the link goes out in D
 
 When the link is sent in Messenger, iMessage or Snapchat, the preview shows
 `assets/julefest-og.jpg` (was julebord-og.jpg, kept with the same picture for old cached previews) (1200x630: the tagline over the white snow-capped title) with the title
-"\"Årets aller aller siste happening.\" Frostlines julebord". The image is `og-card.html` here,
+"\"Årets aller aller siste happening.\" Frostlines julefest". The image is `og-card.html` here,
 screenshotted at 1200x630; after changing it, bump the `?v=` on `og:image` in `julebord.html` and
 `pulebord.html`. Messenger keeps an old preview for a while: Facebook's Sharing Debugger
 (developers.facebook.com/tools/debug, "Scrape again") refreshes it.
+
+The FROSTLINES / JULEFEST title on the page is a picture, `assets/julefest-title.png`, not live SVG:
+iPhones (Safari's engine, which every in-app browser uses) smeared the FROSTLINES line of the SVG
+into a white block. Its source is `title.html` here; after changing it run
+`python3.14 _source/pulebord/render-title.py` and bump the `?v=` on the image in `julebord.html`.
 
 ## Pieces
 
