@@ -106,17 +106,20 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 <p class="pb-kicker">"Årets absolutt aller siste happening"</p>
 <h1 class="pb-title"><span class="sr">Frostlines julebord</span>
 <!-- The title as one lockup: both words the same width (Graduate's ink is 5.97 em for FROSTLINES
-     and 5.095 em for JULEBORD, cap height .75 em), icy letters, and the pb-snowcap filter laying
+     and 5.095 em for JULEBORD, cap height .75 em). Graduate has one weight, so the letters are
+     made 13 units thicker with an outline in their own paint, and each letter is placed on its
+     own (the x lists: Graduate's advances plus 13 per gap) so they keep their spacing. Icy
+     letters, and the pb-snowcap filter laying
      snow on every edge that faces up: the letters moved up, minus the letters moved down, made
      lumpy with noise, then blurred and cut back so the lumps come out round. -->
 <span class="pb-lock" aria-hidden="true">
-<svg class="pb-lockup" viewBox="0 0 1000 340" focusable="false">
+<svg class="pb-lockup" viewBox="0 0 1000 339" focusable="false">
 <defs>
-<text id="pb-t1" font-family="Graduate, 'DM Sans', Georgia, serif" x="17.4" y="144" font-size="157.5" textLength="964" lengthAdjust="spacingAndGlyphs">FROSTLINES</text>
-<text id="pb-t2" font-family="Graduate, 'DM Sans', Georgia, serif" x="26.3" y="318" font-size="184.5" textLength="958.5" lengthAdjust="spacingAndGlyphs">JULEBORD</text>
-<linearGradient id="pb-ice1" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="144"><stop offset="0" stop-color="#f6f9fd"/><stop offset=".55" stop-color="#bccbe0"/><stop offset="1" stop-color="#eaf0f8"/></linearGradient>
-<linearGradient id="pb-ice2" gradientUnits="userSpaceOnUse" x1="0" y1="180" x2="0" y2="318"><stop offset="0" stop-color="#f6f9fd"/><stop offset=".55" stop-color="#bccbe0"/><stop offset="1" stop-color="#eaf0f8"/></linearGradient>
-<filter id="pb-snowcap" filterUnits="userSpaceOnUse" x="0" y="0" width="1000" height="340" color-interpolation-filters="sRGB">
+<text id="pb-t1" font-family="Graduate, 'DM Sans', Georgia, serif" x="25.6 119.5 227.3 328.5 422.9 514.6 603.0 669.2 792.3 891.6" y="134.2" font-size="135.7" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="2">FROSTLINES</text>
+<text id="pb-t2" font-family="Graduate, 'DM Sans', Georgia, serif" x="33.2 134.8 269.2 373.5 490.8 616.1 735.7 863.4" y="306.3" font-size="164.1" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="2">JULEBORD</text>
+<linearGradient id="pb-ice1" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="140.7"><stop offset="0" stop-color="#f6f9fd"/><stop offset=".55" stop-color="#bccbe0"/><stop offset="1" stop-color="#eaf0f8"/></linearGradient>
+<linearGradient id="pb-ice2" gradientUnits="userSpaceOnUse" x1="0" y1="176.7" x2="0" y2="312.8"><stop offset="0" stop-color="#f6f9fd"/><stop offset=".55" stop-color="#bccbe0"/><stop offset="1" stop-color="#eaf0f8"/></linearGradient>
+<filter id="pb-snowcap" filterUnits="userSpaceOnUse" x="0" y="0" width="1000" height="339" color-interpolation-filters="sRGB">
 <feOffset in="SourceAlpha" dy="-11" result="up"/>
 <feOffset in="SourceAlpha" dy="4" result="down"/>
 <feComposite in="up" in2="down" operator="out" result="band"/>
@@ -134,8 +137,8 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 </filter>
 <filter id="pb-haze" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1200" height="540"><feGaussianBlur stdDeviation="16"/></filter>
 </defs>
-<g filter="url(#pb-haze)" fill="#8fb4ff" opacity=".42"><use href="#pb-t1"/><use href="#pb-t2"/></g>
-<g filter="url(#pb-snowcap)"><use href="#pb-t1" fill="url(#pb-ice1)"/><use href="#pb-t2" fill="url(#pb-ice2)"/></g>
+<g filter="url(#pb-haze)" fill="#8fb4ff" stroke="#8fb4ff" opacity=".42"><use href="#pb-t1"/><use href="#pb-t2"/></g>
+<g filter="url(#pb-snowcap)"><use href="#pb-t1" fill="url(#pb-ice1)" stroke="url(#pb-ice1)"/><use href="#pb-t2" fill="url(#pb-ice2)" stroke="url(#pb-ice2)"/></g>
 </svg>
 <svg class="pb-spark" style="left:-2%;top:-4%;--s:20px;--d:.3s" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C12.6 7 17 11.4 24 12 17 12.6 12.6 17 12 24 11.4 17 7 12.6 0 12 7 11.4 11.4 7 12 0Z"/></svg>
 <svg class="pb-spark" style="left:95%;top:2%;--s:15px;--d:1.6s" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C12.6 7 17 11.4 24 12 17 12.6 12.6 17 12 24 11.4 17 7 12.6 0 12 7 11.4 11.4 7 12 0Z"/></svg>
