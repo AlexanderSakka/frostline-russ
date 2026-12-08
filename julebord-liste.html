@@ -14,8 +14,9 @@
 <link rel="stylesheet" href="style.css?v=649c0059">
 <link rel="stylesheet" href="v-b.css?v=ccf621e3">
 <link rel="stylesheet" href="shop.css?v=a2c7cbe4">
-<!-- The julebord sign-ups (built as Pulebord, renamed 2026-12-08), for Frostline only. Hand-written; in no menu, not in sitemap.xml,
-     noindex. Opens with the key in the fragment (#<key>), which the Keychain item
+<!-- The julefest sign-ups (built as Pulebord, renamed 2026-12-08), for Frostline only. Hand-written; in no menu, not in sitemap.xml,
+     noindex. One row per person (each signs up with Vipps), grouped by the group they gave; the group
+     sign-ups from before that (a contact and a list of names) are listed under them. Opens with the key in the fragment (#<key>), which the Keychain item
      "frostline-pulebord-admin" holds; the browser keeps it in localStorage after that.
      The data comes from the Lambda in _source/pulebord/ and never sits in this file. -->
 <style>
@@ -37,9 +38,19 @@
 .pl-meta{grid-column:1/-1;font-size:14px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px}
 .pl-meta a{color:var(--soft);text-decoration:none}
 .pl-meta a:hover{color:#fff;text-decoration:underline}
-.pl-ppl{margin:0;padding:4px 16px 16px 44px;columns:220px;column-gap:28px;color:var(--soft);font-size:15px}
-.pl-ppl li{break-inside:avoid;padding:2px 0}
-.pl-ppl mark{background:#fff;color:#09090b;border-radius:3px;padding:0 2px}
+.pl-ppl{margin:0;padding:2px 16px 14px 44px;color:var(--soft);font-size:15px}
+.pl-ppl li{padding:5px 0;border-top:1px solid var(--line)}
+.pl-ppl li:first-child{border-top:0}
+.pl-p{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline}
+.pl-p b{color:#fff;font-weight:700;min-width:12em}
+.pl-p a{color:var(--soft);text-decoration:none}
+.pl-p a:hover{color:#fff;text-decoration:underline}
+.pl-p i{font-style:normal;font-size:13px;color:var(--muted)}
+.pl-names{margin:0;padding:4px 16px 16px 44px;columns:220px;column-gap:28px;color:var(--soft);font-size:15px}
+.pl-names li{break-inside:avoid;padding:2px 0}
+.pl-h2{margin:34px 0 4px;font-family:var(--varsity);font-weight:400;font-size:20px;text-transform:uppercase}
+.pl-h2+p{margin:0 0 12px;color:var(--muted);font-size:14px}
+.pl-list mark{background:#fff;color:#09090b;border-radius:3px;padding:0 2px}
 .pl-empty,.pl-msg{padding:28px 16px;text-align:center;color:var(--muted);font-weight:700}
 .pl-key{max-width:420px;margin:12px auto 0;display:flex;gap:10px}
 .pl-key[hidden],.pl-main[hidden]{display:none}
@@ -63,7 +74,7 @@
 <p class="pl-sum" id="pl-sum"></p>
 <div class="pl-bar">
 <label class="sr" for="pl-q">Søk</label>
-<input class="pl-in" id="pl-q" type="search" placeholder="Søk etter dekknavn eller navn" autocomplete="off">
+<input class="pl-in" id="pl-q" type="search" placeholder="Søk etter gruppe, navn, telefon eller e-post" autocomplete="off">
 <button class="pl-b" id="pl-open" type="button">Vis alle navn</button>
 <button class="pl-b" id="pl-reload" type="button">Oppdater</button>
 <button class="pl-b w" id="pl-csv" type="button">Last ned CSV</button>
@@ -96,31 +107,62 @@ function load(){
   }).catch(function(){$('pl-err').textContent='Fikk ikke kontakt.'});
 }
 
+function hit(v,q){return q&&String(v||'').toLowerCase().indexOf(q)>=0}
+function hl(v,q){ // v with the first q marked
+  v=String(v||'');var i=q?v.toLowerCase().indexOf(q):-1;
+  return i<0?esc(v):esc(v.slice(0,i))+'<mark>'+esc(v.slice(i,i+q.length))+'</mark>'+esc(v.slice(i+q.length));
+}
+function groups(){ // the people by group (the backend saves each group in one spelling), A to Z
+  var by={},list=[];
+  data.people.forEach(function(p){
+    var g=by[p.group_slug];
+    if(!g){g=by[p.group_slug]={name:p.group,spell:{},people:[],last:''};list.push(g)}
+    g.spell[p.group]=(g.spell[p.group]||0)+1;
+    g.people.push(p);if(p.created>g.last)g.last=p.created;
+  });
+  list.forEach(function(g){
+    g.people.sort(function(a,b){return a.name.localeCompare(b.name,'nb')});
+    var low=function(s){return s===s.toLowerCase()?0:1};  // capitals first, then the most used
+    g.name=Object.keys(g.spell).sort(function(a,b){return (low(b)-low(a))||(g.spell[b]-g.spell[a])})[0];
+  });
+  return list.sort(function(a,b){return a.name.localeCompare(b.name,'nb')});
+}
 function render(){
-  var q=$('pl-q').value.trim().toLowerCase(),groups=data.groups.slice().reverse();
-  $('pl-sum').textContent=data.groups.length+(data.groups.length===1?' gruppe':' grupper')+' · '+persons(data.people)+(data.open?'':' · stengt');
-  var out=[],shown=0;
-  groups.forEach(function(g){
-    var gHit=!q||g.group.toLowerCase().indexOf(q)>=0||g.contact.name.toLowerCase().indexOf(q)>=0;
-    var pHit=q?g.people.filter(function(p){return p.toLowerCase().indexOf(q)>=0}):[];
+  var q=$('pl-q').value.trim().toLowerCase(),gs=groups(),old=(data.old||[]).slice().reverse();
+  var oldN=old.reduce(function(n,g){return n+g.people.length},0);
+  $('pl-sum').textContent=gs.length+(gs.length===1?' gruppe':' grupper')+' · '+persons(data.people.length)+
+    (oldN?' · '+persons(oldN)+' på gruppelister fra før':'')+(data.open?'':' · stengt');
+  var out=[];
+  gs.forEach(function(g){
+    var gHit=!q||hit(g.name,q);
+    var pHit=q?g.people.filter(function(p){return hit(p.name,q)||hit(p.phone,q)||hit(p.email,q)||hit(p.phone.replace(/\D/g,''),q.replace(/\D/g,'')||'§')}):[];
     if(!gHit&&!pHit.length)return;
-    shown++;
     var open=allOpen||(q&&pHit.length);
     var ppl=g.people.map(function(p){
-      var s=esc(p);
-      if(q&&p.toLowerCase().indexOf(q)>=0){var i=p.toLowerCase().indexOf(q);s=esc(p.slice(0,i))+'<mark>'+esc(p.slice(i,i+q.length))+'</mark>'+esc(p.slice(i+q.length))}
-      return '<li>'+s+'</li>';
+      return '<li class="pl-p"><b>'+hl(p.name,q)+'</b><a href="tel:'+esc(p.phone.replace(/[^\d+]/g,''))+'">'+hl(p.phone,q)+'</a><a href="mailto:'+esc(p.email)+'">'+hl(p.email,q)+'</a><i>'+when(p.created)+(p.edits?' · endret '+when(p.updated):'')+'</i></li>';
     }).join('');
-    out.push('<details class="pl-g"'+(open?' open':'')+'><summary><span class="pl-name">'+esc(g.group)+'</span><span class="pl-n">'+g.people.length+'</span>'+
-      '<span class="pl-meta"><span>'+esc(g.contact.name)+'</span><a href="tel:'+esc(g.contact.phone.replace(/[^\d+]/g,''))+'">'+esc(g.contact.phone)+'</a><a href="mailto:'+esc(g.contact.email)+'">'+esc(g.contact.email)+'</a><span>'+when(g.created)+(g.edits?' · endret '+when(g.updated):'')+'</span></span></summary>'+
-      '<ol class="pl-ppl">'+ppl+'</ol></details>');
+    out.push('<details class="pl-g"'+(open?' open':'')+'><summary><span class="pl-name">'+hl(g.name,q)+'</span><span class="pl-n">'+g.people.length+'</span>'+
+      '<span class="pl-meta"><span>Sist påmeldt '+when(g.last)+'</span></span></summary><ol class="pl-ppl">'+ppl+'</ol></details>');
   });
-  $('pl-list').innerHTML=out.length?out.join(''):'<p class="pl-empty">'+(data.groups.length?'Ingen treff.':'Ingen påmeldte ennå.')+'</p>';
+  var oldOut=[];
+  old.forEach(function(g){
+    var gHit=!q||hit(g.group,q)||hit(g.contact.name,q);
+    var pHit=q?g.people.filter(function(p){return hit(p,q)}):[];
+    if(!gHit&&!pHit.length)return;
+    var ppl=g.people.map(function(p){return '<li>'+hl(p,q)+'</li>'}).join('');
+    oldOut.push('<details class="pl-g"'+((allOpen||(q&&pHit.length))?' open':'')+'><summary><span class="pl-name">'+hl(g.group,q)+'</span><span class="pl-n">'+g.people.length+'</span>'+
+      '<span class="pl-meta"><span>'+esc(g.contact.name)+'</span><a href="tel:'+esc(g.contact.phone.replace(/[^\d+]/g,''))+'">'+esc(g.contact.phone)+'</a><a href="mailto:'+esc(g.contact.email)+'">'+esc(g.contact.email)+'</a><span>'+when(g.created)+(g.edits?' · endret '+when(g.updated):'')+'</span></span></summary>'+
+      '<ol class="pl-names">'+ppl+'</ol></details>');
+  });
+  var html=out.length?out.join(''):'<p class="pl-empty">'+(data.people.length?'Ingen treff.':'Ingen påmeldte ennå.')+'</p>';
+  if(oldOut.length)html+='<h2 class="pl-h2">Gruppelister fra før</h2><p>Meldt på av én person for hele gruppen, før påmeldingen ble per person.</p>'+oldOut.join('');
+  $('pl-list').innerHTML=html;
 }
 
 function csv(){
-  var rows=[['Dekknavn','Nr','Navn','Kontaktperson','Telefon','E-post','Påmeldt','Sist endret']];
-  data.groups.forEach(function(g){g.people.forEach(function(p,i){rows.push([g.group,i+1,p,g.contact.name,g.contact.phone,g.contact.email,g.created,g.updated])})});
+  var rows=[['Gruppe','Navn','Telefon','E-post','Påmeldt','Sist endret','Kilde']];
+  groups().forEach(function(g){g.people.forEach(function(p){rows.push([g.name,p.name,p.phone,p.email,p.created,p.updated,'Vipps'])})});
+  (data.old||[]).forEach(function(g){g.people.forEach(function(p){rows.push([g.group,p,'','',g.created,g.updated,'Gruppeliste fra '+g.contact.name])})});
   var text='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')}).join('\r\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
   a.download='julefest-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();

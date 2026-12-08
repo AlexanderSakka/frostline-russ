@@ -10,7 +10,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Frostline">
 <meta property="og:title" content="&quot;Årets aller aller siste happening.&quot; Frostlines julefest">
-<meta property="og:description" content="Sandvika, 19. desember kl. 22:00. Dresscode: russegenser. Meld på gjengen din.">
+<meta property="og:description" content="Sandvika, 19. desember kl. 22:00. Dresscode: russegenser. Meld deg på.">
 <meta property="og:image" content="https://frostlinenorge.no/assets/julefest-og.jpg?v=70b9e8f4">
 <meta property="og:image:alt" content="&quot;Årets aller aller siste happening.&quot; Frostlines julefest, påmelding">
 <meta property="og:image:width" content="1200">
@@ -29,8 +29,10 @@
 <link rel="stylesheet" href="shop.css?v=a2c7cbe4">
 <!-- Sign-up for Frostlines julefest, "Årets aller aller siste happening." (built as Pulebord, then Julebord, renamed Julefest 2026-12-08;
      /pulebord forwards here). Hand-written, not made by build.py; on purpose in no menu, not in
-     sitemap.xml, and noindex: the link goes out in DMs. The backend is the Lambda in
-     _source/pulebord/ (README.md there); the list is at /julebord-liste. -->
+     sitemap.xml, and noindex: the link goes out in DMs. Since the evening of 2026-12-08 everyone signs
+     up for themselves: Vipps login (name and phone), then group and e-mail; logging in again opens
+     their sign-up to change. The backend is the Lambda in _source/pulebord/ (README.md there); the
+     list is at /julebord-liste. -->
 <style>
 /* falling snow: a canvas behind the content, drawn by the script at the bottom */
 .pb-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
@@ -59,25 +61,17 @@
 @media(prefers-reduced-motion:reduce){.pb-spark{display:none}.pb-go::after{display:none}}
 .pb-card[hidden]{display:none}
 .pb-f{margin:0 0 20px;min-width:0}
-.pb-set{border:0;margin:0 0 20px;padding:0;min-width:0}
 .pb-grid{display:grid;gap:12px}
 @media(min-width:560px){.pb-grid{grid-template-columns:1fr 1fr}.pb-grid .pb-wide{grid-column:1/-1}}
-.pb-lab{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 8px}
-.pb label,.pb legend{display:block;font-family:var(--varsity);font-size:12px;line-height:1.2;letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
-.pb legend{margin:0 0 8px;padding:0}
-.pb-lab label{margin:0}
+.pb label{display:block;font-family:var(--varsity);font-size:12px;line-height:1.2;letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
 .pb-f>label{margin:0 0 8px}
 .pb-in{display:block;width:100%;height:52px;padding:0 16px;border:0;border-radius:14px;background:var(--bg2);box-shadow:inset 0 0 0 1px #2e2e37;color:#fff;font:600 16px/1.2 "DM Sans",system-ui,sans-serif;transition:box-shadow .2s;-webkit-appearance:none;appearance:none}
 .pb-in::placeholder{color:#6b6b74;font-weight:500}
 .pb-in:focus{outline:0;box-shadow:inset 0 0 0 1.5px #fff,0 0 0 4px rgba(170,200,255,.13)}
 .pb-in[aria-invalid="true"]{box-shadow:inset 0 0 0 1.5px #ff6b6b}
 .pb-in[readonly]{color:var(--soft);box-shadow:inset 0 0 0 1px var(--line);background:transparent}
-textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;resize:vertical}
-.pb-count{font-size:14px;font-weight:700;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-.pb-count.on{color:#fff}
-.pb-note{margin:8px 0 0;font-size:14px;color:var(--muted)}
 .pb-err{margin:8px 0 0;font-size:14px;font-weight:700;color:#ff8a8a}
-.pb-err:empty,.pb-note:empty{display:none}
+.pb-err:empty{display:none}
 .pb-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .pb-go{width:100%;margin-top:6px}
 .pb-go[disabled]{opacity:.55;cursor:default;transform:none}
@@ -90,18 +84,19 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 .pb-check svg{width:30px;height:30px}
 .pb-done h2{margin:0 0 12px;font-family:var(--varsity);font-weight:400;font-size:clamp(24px,6.4vw,34px);line-height:1.1;text-transform:uppercase;overflow-wrap:anywhere}
 .pb-done p{margin:0 0 6px;color:var(--soft)}
+.pb-done .pb-grp{margin:0 0 10px;font-size:19px;font-weight:800;color:#fff;overflow-wrap:anywhere}
 .pb-done .pb-warn{color:#ffb4b4}
 .pb-again{display:inline-flex;margin-top:22px;padding:10px 18px;border-radius:999px;box-shadow:inset 0 0 0 1px #3a3a44;font-size:14px;font-weight:800;letter-spacing:.04em;transition:box-shadow .2s}
 .pb-again:hover{box-shadow:inset 0 0 0 1px #fff}
 .pb-closed{text-align:center;padding:40px 20px;color:var(--soft);font-weight:700}
-/* Vipps login in front of a new sign-up (when the backend says vipps: true) */
+/* Vipps login, before anything else */
 .pb-gate{text-align:center;padding:34px 20px 30px}
 .pb-gate-t{margin:0 0 20px;font-size:17px;font-weight:800;color:#fff}
 .pb-vipps{display:inline-flex;align-items:center;justify-content:center;gap:.3em;width:100%;max-width:340px;height:54px;border:0;border-radius:999px;background:#ff5b24;color:#fff;font:600 17px/1 "DM Sans",system-ui,sans-serif;cursor:pointer;transition:filter .2s,opacity .2s}
 .pb-vipps b{font-weight:800}
 .pb-vipps:hover{filter:brightness(1.06)}
 .pb-vipps:disabled{opacity:.55;cursor:default}
-.pb-from{margin:10px 0 0;font-size:14px;color:var(--muted)}
+.pb-from{margin:-8px 0 20px;font-size:14px;color:var(--muted)}
 .pb-from button{margin-left:4px;padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 </style>
 </head>
@@ -135,45 +130,38 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 
 <section class="pb-card pb-gate" id="pb-gate" hidden aria-labelledby="pb-gate-t">
 <span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
-<p class="pb-gate-t" id="pb-gate-t">Meld på gjengen din</p>
+<p class="pb-gate-t" id="pb-gate-t">Meld deg på</p>
 <button class="pb-vipps" id="pb-vipps" type="button">Logg inn med <b>Vipps</b></button>
 <p class="pb-status" id="pb-gate-status" role="alert"></p>
 </section>
 
-<form class="pb-card" id="pb-form" novalidate>
+<form class="pb-card" id="pb-form" novalidate hidden>
 <span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
 <div class="pb-f">
-<label for="pb-group">Dekknavn</label>
-<input class="pb-in" id="pb-group" name="group" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="pb-group-err">
+<label for="pb-group">Gruppe</label>
+<input class="pb-in" id="pb-group" name="group" type="text" maxlength="60" list="pb-groups" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="pb-group-err">
+<datalist id="pb-groups"></datalist>
 <p class="pb-err" id="pb-group-err"></p>
 </div>
-<fieldset class="pb-set">
-<legend>Kontaktperson</legend>
-<div class="pb-grid">
-<div class="pb-wide"><label class="sr" for="pb-name">Navn</label><input class="pb-in" id="pb-name" name="name" type="text" maxlength="80" placeholder="Navn" autocomplete="name" autocapitalize="words" enterkeyhint="next" aria-describedby="pb-name-err"><p class="pb-err" id="pb-name-err"></p></div>
-<div><label class="sr" for="pb-email">E-post</label><input class="pb-in" id="pb-email" name="email" type="email" maxlength="120" placeholder="E-post" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-describedby="pb-email-err"><p class="pb-err" id="pb-email-err"></p></div>
-<div><label class="sr" for="pb-phone">Telefon</label><input class="pb-in" id="pb-phone" name="phone" type="tel" maxlength="30" placeholder="Telefon" autocomplete="tel" inputmode="tel" enterkeyhint="next" aria-describedby="pb-phone-err"><p class="pb-err" id="pb-phone-err"></p></div>
+<div class="pb-f pb-grid">
+<div class="pb-wide"><label class="sr" for="pb-name">Navn</label><input class="pb-in" id="pb-name" type="text" readonly tabindex="-1"></div>
+<div><label class="sr" for="pb-phone">Telefon</label><input class="pb-in" id="pb-phone" type="tel" readonly tabindex="-1"></div>
+<div><label class="sr" for="pb-email">E-post</label><input class="pb-in" id="pb-email" name="email" type="email" maxlength="120" placeholder="E-post" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-describedby="pb-email-err"><p class="pb-err" id="pb-email-err"></p></div>
 </div>
-<p class="pb-from" id="pb-from" hidden>Navn og telefon fra Vipps.<button type="button" id="pb-out">Ikke deg?</button></p>
-</fieldset>
-<div class="pb-f">
-<div class="pb-lab"><label for="pb-people">Deltakere</label><span class="pb-count" id="pb-count" aria-live="polite">0 personer</span></div>
-<textarea class="pb-in" id="pb-people" name="people" rows="10" placeholder="Ett navn per linje" autocomplete="off" autocapitalize="words" spellcheck="false" aria-describedby="pb-people-note pb-people-err"></textarea>
-<p class="pb-note" id="pb-people-note"></p>
-<p class="pb-err" id="pb-people-err"></p>
-</div>
+<p class="pb-from" id="pb-from">Navn og telefon fra Vipps.<button type="button" id="pb-out">Ikke deg?</button></p>
 <div class="pb-hp" aria-hidden="true"><label for="pb-website">Nettside</label><input id="pb-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
-<button class="btn pb-go" id="pb-go" type="submit">Meld på</button>
+<button class="btn pb-go" id="pb-go" type="submit">Meld meg på</button>
 <p class="pb-status" id="pb-status" role="alert"></p>
 </form>
 
 <section class="pb-card pb-done" id="pb-done" hidden tabindex="-1" aria-labelledby="pb-done-title">
 <span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
 <div class="pb-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-<h2 id="pb-done-title"></h2>
-<p id="pb-done-count"></p>
+<h2 id="pb-done-title">Du er påmeldt</h2>
+<p class="pb-grp" id="pb-done-group"></p>
+<p id="pb-done-who"></p>
 <p id="pb-done-mail"></p>
-<button class="pb-again" id="pb-again" type="button">Endre listen</button>
+<button class="pb-again" id="pb-again" type="button">Endre påmeldingen</button>
 </section>
 </main>
 <footer class="foot">
@@ -182,166 +170,106 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 <script>
 (function(){
 var API='https://cgjuyrmveyj4kgqodybvo3754y0nutdg.lambda-url.eu-north-1.on.aws';
-var DM='https://ig.me/m/frostlineno';
 var $=function(id){return document.getElementById(id)};
-var form=$('pb-form'),done=$('pb-done'),go=$('pb-go'),status=$('pb-status'),people=$('pb-people');
-var f={group:$('pb-group'),name:$('pb-name'),email:$('pb-email'),phone:$('pb-phone'),people:people};
-var edit=null; // {slug, token} when changing a sign-up
-var last=null;
+var form=$('pb-form'),done=$('pb-done'),go=$('pb-go'),status=$('pb-status');
+var f={group:$('pb-group'),name:$('pb-name'),phone:$('pb-phone'),email:$('pb-email')};
 var gateEl=$('pb-gate'),gateMsg=$('pb-gate-status'),vbtn=$('pb-vipps');
 var vipps=null; // {pass, name, phone} once logged in with Vipps
+var me=null;    // this person's sign-up, once there is one
 var VKEY='pb-vipps',SKEY='pb-vipps-state',DKEY='pb-draft';
 function store(k,v){try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}}
 function stored(k){try{return sessionStorage.getItem(k)}catch(e){return null}}
-
-function persons(n){return n===1?'1 person':n+' personer'}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 
-// one name per line; a single pasted line with commas is split on them; numbering and bullets go
-function names(v){
-  var lines=v.split(/\r?\n/);
-  if(lines.filter(function(l){return l.trim()}).length===1&&v.indexOf(',')>=0)lines=v.split(',');
-  return lines.map(function(s){return s.replace(/^\s*(\d{1,3}\s*[.):]|[-–•*·])\s*/,'').replace(/\s+/g,' ').trim()}).filter(Boolean);
-}
-function count(){
-  var list=names(people.value),seen={},twice=[];
-  list.forEach(function(n){var k=n.toLowerCase();if(seen[k]===1)twice.push(n);seen[k]=(seen[k]||0)+1});
-  var c=$('pb-count');c.textContent=persons(list.length);c.classList.toggle('on',list.length>0);
-  $('pb-people-note').textContent=twice.length?twice.join(', ')+' står to ganger.':'';
-  return list;
-}
-people.addEventListener('input',count);
-people.addEventListener('blur',function(){
-  var list=names(people.value);
-  if(list.length&&people.value.trim()!==list.join('\n'))people.value=list.join('\n');
-  count();
-});
-
-var MSG={
-  group:{required:'Skriv dekknavnet.'},
-  name:{required:'Skriv navnet ditt.'},
-  email:{invalid:'Sjekk e-postadressen.'},
-  phone:{invalid:'Sjekk telefonnummeret.'},
-  people:{required:'Legg til minst én person.',too_many:'Maks 400 personer per gruppe.'}
-};
+var MSG={group:{required:'Skriv gruppen din.'},email:{invalid:'Sjekk e-postadressen.'}};
 function setErr(k,code){
   var el=$('pb-'+k+'-err');if(!el)return;
   el.textContent=code?((MSG[k]&&MSG[k][code])||'Sjekk feltet.'):'';
   f[k].setAttribute('aria-invalid',code?'true':'false');
 }
-function clearErrs(){Object.keys(f).forEach(function(k){setErr(k,'')});status.textContent=''}
-Object.keys(f).forEach(function(k){f[k].addEventListener('input',function(){if(f[k].getAttribute('aria-invalid')==='true')setErr(k,'')})});
-
-function check(d){
-  var e={};
-  if(!edit&&d.group.length<2)e.group='required';
-  if(d.contact.name.length<2)e.name='required';
-  if(!/^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$/.test(d.contact.email))e.email='invalid';
-  var digits=d.contact.phone.replace(/\D/g,'');
-  if(digits.length<8||digits.length>15||/[^\d\s+().-]/.test(d.contact.phone))e.phone='invalid';
-  if(!d.people.length)e.people='required';else if(d.people.length>400)e.people='too_many';
-  return e;
-}
+function clearErrs(){setErr('group','');setErr('email','');status.textContent=''}
+['group','email'].forEach(function(k){f[k].addEventListener('input',function(){if(f[k].getAttribute('aria-invalid')==='true')setErr(k,'')})});
 function showErrs(e){
   var first=null;
-  ['group','name','email','phone','people'].forEach(function(k){if(e[k]){setErr(k,e[k]);first=first||f[k]}});
+  ['group','email'].forEach(function(k){if(e[k]){setErr(k,e[k]);first=first||f[k]}});
   if(first)first.focus();
+}
+function show(which){ // 'gate', 'form', 'done' or nothing
+  gateEl.hidden=which!=='gate';form.hidden=which!=='form';done.hidden=which!=='done';
 }
 function busy(on,label){
   go.disabled=on;form.classList.toggle('pb-busy',on);
-  go.textContent=on?label:(edit?'Lagre':'Meld på');
+  go.textContent=on?label:(me?'Lagre':'Meld meg på');
 }
-function call(method,path,body,token){
-  var h={};if(body)h['Content-Type']='application/json';if(token)h['X-Token']=token;
-  return fetch(API+path,{method:method,headers:h,body:body?JSON.stringify(body):undefined}).then(function(r){
+function call(method,path,body){
+  return fetch(API+path,{method:method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined}).then(function(r){
     return r.json().catch(function(){return{}}).then(function(j){j._status=r.status;return j});
   });
+}
+function gate(msg){show('gate');gateMsg.textContent=msg||'';vbtn.disabled=false}
+function saveDraft(){store(DKEY,JSON.stringify({group:f.group.value,email:f.email.value}))}
+function loadDraft(){
+  try{var d=JSON.parse(stored(DKEY)||'null');if(d){f.group.value=f.group.value||d.group||'';f.email.value=f.email.value||d.email||''}}catch(e){}
+  store(DKEY,null);
+}
+function logout(msg){store(VKEY,null);vipps=null;me=null;f.name.value='';f.phone.value='';f.group.value='';f.email.value='';gate(msg)}
+
+// Logged in: j is the backend's answer from /vipps/login or /meg ({pass?, name, phone, me, groups}).
+// Someone already signed up sees their sign-up; anyone else gets the form.
+function signedIn(j){
+  if(j.pass){vipps={pass:j.pass,name:j.name,phone:j.phone};store(VKEY,JSON.stringify(vipps))}
+  f.name.value=j.name||vipps.name;f.phone.value=j.phone||vipps.phone;
+  $('pb-groups').innerHTML=(j.groups||[]).map(function(g){return '<option value="'+esc(g)+'">'}).join('');
+  me=j.me||null;
+  if(me){showDone(null);return}
+  loadDraft();busy(false);show('form');
+  if(!f.group.value)f.group.focus();
+}
+function showDone(sent){ // sent: true/false right after saving, null when showing an earlier sign-up
+  f.group.value=me.group;f.email.value=me.email;
+  $('pb-done-group').textContent=me.group;
+  $('pb-done-who').textContent=me.name+' · '+me.phone;
+  var m=$('pb-done-mail');
+  if(sent===false){m.className='pb-warn';m.textContent='Vi fikk ikke sendt e-post til '+me.email+'. Sjekk adressen under Endre påmeldingen.'}
+  else{m.className='';m.textContent=sent?'Bekreftelse sendt til '+me.email+'.':me.email}
+  show('done');
 }
 
 form.addEventListener('submit',function(ev){
   ev.preventDefault();clearErrs();
-  var d={group:f.group.value.replace(/\s+/g,' ').trim(),
-    contact:{name:f.name.value.replace(/\s+/g,' ').trim(),email:f.email.value.trim().toLowerCase(),phone:f.phone.value.trim()},
-    people:names(people.value),website:$('pb-website').value};
-  if(vipps&&!edit)d.vipps=vipps.pass;
-  var e=check(d);
+  if(!vipps){saveDraft();gate();return}
+  var d={pass:vipps.pass,group:f.group.value.replace(/\s+/g,' ').trim(),email:f.email.value.trim().toLowerCase(),website:$('pb-website').value};
+  var e={};
+  if(d.group.length<2)e.group='required';
+  if(!/^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$/.test(d.email))e.email='invalid';
   if(Object.keys(e).length){showErrs(e);return}
-  busy(true,edit?'Lagrer…':'Sender…');
-  var req=edit?call('PUT','/pamelding/'+encodeURIComponent(edit.slug),d,edit.token):call('POST','/pamelding',d);
-  req.then(function(j){
+  busy(true,me?'Lagrer…':'Sender…');
+  call('POST','/pamelding',d).then(function(j){
     busy(false);
-    if(j.ok){finish(j,!!edit);return}
+    if(j.ok&&j.me){
+      var first=!me;me=j.me;busy(false);store(DKEY,null);
+      showDone(j.email_sent);done.focus();window.scrollTo({top:0,behavior:'smooth'});
+      if(first&&window.pbSnowBurst)window.pbSnowBurst();
+      return;
+    }
     if(j.error==='invalid'&&j.fields){showErrs(j.fields);return}
-    if(j.error==='taken'){status.innerHTML=esc(j.group||d.group)+' er allerede påmeldt. Bruk lenken i e-posten for å endre listen, eller <a href="'+DM+'" target="_blank" rel="noopener">send oss en DM</a>.';return}
     if(j.error==='closed'){closed();return}
-    if(j.error==='vipps_required'){saveDraft();store(VKEY,null);setVipps(null);f.name.value='';f.phone.value='';gate('Logg inn med Vipps på nytt for å melde på.');return}
-    if(j.error==='not_found'){status.innerHTML='Lenken virker ikke lenger. <a href="'+DM+'" target="_blank" rel="noopener">Send oss en DM</a>.';return}
+    if(j.error==='vipps_required'){saveDraft();logout('Logg inn med Vipps på nytt.');return}
     status.textContent='Noe gikk galt. Prøv igjen om litt.';
   }).catch(function(){busy(false);status.textContent='Fikk ikke kontakt. Sjekk nettet og prøv igjen.'});
 });
-
-function finish(j,updated){
-  last=j;
-  $('pb-done-title').textContent=updated?'Listen er oppdatert':j.group+' er påmeldt';
-  $('pb-done-count').textContent=persons(j.count)+'.';
-  var m=$('pb-done-mail');
-  if(j.email_sent){m.className='';m.textContent='Bekreftelse sendt til '+j.email+'.'}
-  else{m.className='pb-warn';m.textContent='Vi fikk ikke sendt e-post til '+j.email+'. Sjekk adressen under Endre listen.'}
-  store(DKEY,null);
-  form.hidden=true;gateEl.hidden=true;done.hidden=false;done.focus();window.scrollTo({top:0,behavior:'smooth'});
-  if(window.pbSnowBurst)window.pbSnowBurst();
-}
 $('pb-again').addEventListener('click',function(){
-  if(!last)return;
-  startEdit(last.slug,last.token,true);
-  history.replaceState(null,'','#endre='+last.slug+'.'+last.token);
+  busy(false);show('form');f.group.focus();
 });
+$('pb-out').addEventListener('click',function(){logout()});
 
-var KICK=$('pb-kicker').textContent;   // Sandvika · 19. desember; edit mode shows Endre påmelding there
-function startEdit(slug,token,fromDone){
-  edit={slug:slug,token:token};
-  $('pb-kicker').textContent='Endre påmelding';
-  f.group.readOnly=true;
-  done.hidden=true;gateEl.hidden=true;form.hidden=false;
-  busy(true,'Henter…');
-  call('GET','/pamelding/'+encodeURIComponent(slug),null,token).then(function(j){
-    busy(false);
-    if(!j.ok){
-      edit=null;f.group.readOnly=false;$('pb-kicker').textContent=KICK;busy(false);
-      history.replaceState(null,'',location.pathname);
-      status.innerHTML='Lenken virker ikke lenger. <a href="'+DM+'" target="_blank" rel="noopener">Send oss en DM</a>.';
-      initNew();
-      return;
-    }
-    var r=j.registration;
-    f.group.value=r.group;f.name.value=r.contact.name;f.email.value=r.contact.email;f.phone.value=r.contact.phone;
-    if(r.vipps)setVipps({pass:'',name:r.contact.name,phone:r.contact.phone},true);
-    people.value=r.people.join('\n');count();
-    if(j.open===false)closed();
-    else if(fromDone)people.focus();
-  }).catch(function(){busy(false);status.textContent='Fikk ikke kontakt. Sjekk nettet og prøv igjen.'});
-}
-// ---- Vipps login: the backend turns it on (/status says vipps: true). The login is a pass the
-// backend signed, kept for this tab in sessionStorage; what was typed survives the trip to Vipps.
+// ---- Vipps login. The login is a pass the backend signed, kept for this tab in sessionStorage.
 function passOk(v){
   try{
     var b=v.pass.split('.')[0].replace(/-/g,'+').replace(/_/g,'/');
     var o=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),function(c){return c.charCodeAt(0)})));
     return o.exp*1000>Date.now()+120000;
   }catch(e){return false}
-}
-function setVipps(v,fromRecord){
-  vipps=v;var on=!!v;
-  f.name.readOnly=on;f.phone.readOnly=on;
-  if(on){f.name.value=v.name;f.phone.value=v.phone}
-  $('pb-from').hidden=!on;$('pb-out').hidden=!!fromRecord;
-}
-function gate(msg){form.hidden=true;done.hidden=true;gateEl.hidden=false;gateMsg.textContent=msg||'';vbtn.disabled=false}
-function ungate(){gateEl.hidden=true;form.hidden=false}
-function saveDraft(){store(DKEY,JSON.stringify({group:f.group.value,email:f.email.value,people:people.value}))}
-function loadDraft(){
-  try{var d=JSON.parse(stored(DKEY)||'null');if(d){f.group.value=f.group.value||d.group||'';f.email.value=f.email.value||d.email||'';people.value=people.value||d.people||'';count()}}catch(e){}
-  store(DKEY,null);
 }
 vbtn.addEventListener('click',function(){
   vbtn.disabled=true;gateMsg.textContent='';
@@ -350,48 +278,43 @@ vbtn.addEventListener('click',function(){
     store(SKEY,j.state);location.href=j.url;
   }).catch(function(){vbtn.disabled=false;gateMsg.textContent='Fikk ikke kontakt. Sjekk nettet og prøv igjen.'});
 });
-$('pb-out').addEventListener('click',function(){
-  saveDraft();store(VKEY,null);setVipps(null);f.name.value='';f.phone.value='';gate();
-});
 function back(q){ // Vipps sent the browser back here with ?code&state, or ?error
   history.replaceState(null,'',location.pathname);
-  var want=stored(SKEY);store(SKEY,null);
+  var want=stored(SKEY),st=q.get('state')||'';store(SKEY,null);
   if(q.get('error')){gate(q.get('error')==='access_denied'?'Innloggingen ble avbrutt. Prøv igjen.':'Fikk ikke logget inn med Vipps. Prøv igjen.');return}
-  if(!want||q.get('state')!==want){gate('Fikk ikke logget inn med Vipps. Prøv igjen.');return}
+  // No copy of the state in this tab means the phone came back from the Vipps app in another
+  // browser than the one that left (Safari instead of Instagram's, say): the backend checks the
+  // state's signature and age itself, so go on. A copy that does not match is refused.
+  if(!q.get('code')||(want&&st!==want)){gate('Fikk ikke logget inn med Vipps. Prøv igjen.');return}
   gate('');vbtn.disabled=true;gateMsg.textContent='Henter navn og nummer fra Vipps…';
-  call('POST','/vipps/login',{code:q.get('code'),state:want}).then(function(j){
+  call('POST','/vipps/login',{code:q.get('code'),state:st}).then(function(j){
     if(!j.ok){gate('Fikk ikke logget inn med Vipps. Prøv igjen.');return}
-    var v={pass:j.pass,name:j.name,phone:j.phone};store(VKEY,JSON.stringify(v));
-    setVipps(v);ungate();loadDraft();
-    (f.group.value?(f.email.value?people:f.email):f.group).focus();
+    signedIn(j);
   }).catch(function(){gate('Fikk ikke kontakt. Sjekk nettet og prøv igjen.')});
 }
-function initNew(){ // a new sign-up: ask the backend whether it is open and whether Vipps is on
-  form.style.visibility='hidden';
-  var shown=false,show=function(){if(!shown){shown=true;form.style.visibility=''}};
-  setTimeout(show,2500);
+function init(){ // is it open, and is this tab already logged in?
+  var answered=false;
+  setTimeout(function(){if(!answered)gate()},4000);
   call('GET','/status').then(function(j){
-    if(j.open===false){closed();show();return}
-    if(j.vipps){
-      var v=null;try{v=JSON.parse(stored(VKEY)||'null')}catch(e){}
-      if(v&&passOk(v))setVipps(v);else{store(VKEY,null);gate()}
-    }
-    show();
-  }).catch(show);
+    answered=true;
+    if(j.open===false){closed();return}
+    var v=null;try{v=JSON.parse(stored(VKEY)||'null')}catch(e){}
+    if(!v||!passOk(v)){store(VKEY,null);gate();return}
+    vipps=v;
+    return call('POST','/meg',{pass:v.pass}).then(function(j){
+      if(j.ok)signedIn(j);else logout();
+    });
+  }).catch(function(){answered=true;gate('Fikk ikke kontakt. Sjekk nettet og prøv igjen.')});
 }
-
 function closed(){
-  form.hidden=true;done.hidden=true;gateEl.hidden=true;
+  show(null);
   var c=document.createElement('div');c.className='pb-card pb-closed';c.textContent='Påmeldingen er stengt.';
   form.parentNode.insertBefore(c,form);
 }
 
-var m=/^#endre=([a-z0-9-]{1,60})\.([A-Za-z0-9_-]{10,})$/.exec(location.hash);
 var q=new URLSearchParams(location.search);
-if(m)startEdit(m[1],m[2],false);
-else if(q.has('code')||q.has('error'))back(q);
-else initNew();
-count();
+if(q.has('code')||q.has('error'))back(q);
+else init();
 })();
 
 // Snow: small, slow, faint flakes falling from the top, bigger ones a little faster. None when

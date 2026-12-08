@@ -1,13 +1,22 @@
-# Julebord påmelding
+# Julefest påmelding
 
-frostlinenorge.no/julebord is where one person per russ group signs the group up for "Årets absolutt
-aller siste happening, Frostlines julebord": the group's dekknavn, a contact person (name, e-mail, phone) and the list of people coming, one name
-per line. The contact gets a confirmation e-mail with the list and an "Endre listen" link that
-opens the form filled in, so names can be added or taken off later. Each group can sign up once;
-the same name again (case, spaces and æøå ignored) is refused with a pointer to the DM.
+frostlinenorge.no/julefest (which forwards to /julebord) is where everyone signs themselves up for
+Frostlines julefest, "Årets aller aller siste happening.": they log in with Vipps, which gives their
+name and phone, and type their group and e-mail. One sign-up per person: logging in again shows it,
+and "Endre påmeldingen" changes the group or the e-mail. The person gets a confirmation e-mail.
 
-Frostline sees every sign-up at frostlinenorge.no/julebord-liste (search, every name, CSV for
-Excel), and a copy of each sign-up and change goes to post@frostlinenorge.no.
+The group is free text with the groups already signed up offered as suggestions. It is matched to
+an existing group by its slug (case, spaces and æøå ignored) and saved in that group's spelling, so
+"bomba", "BOMBA" and "Bomba" are one group; a group typed all in lowercase gets a capital first letter.
+
+Per person since the evening of 2026-12-08 (Alexander). Before that one contact signed up a whole
+group with a list of names; those group sign-ups are still in the bucket (`reg/`) and the list page
+shows them in their own section, "Gruppelister fra før". Old "Endre listen" links in their e-mails
+now just open the page.
+
+Frostline sees everyone at frostlinenorge.no/julebord-liste: grouped by group, name, phone, e-mail,
+search, CSV for Excel. post@frostlinenorge.no gets no e-mail per person (there could be hundreds)
+unless `NOTIFY_EACH=1` is set (below).
 
 Built 2026-12-08 as "Pulebord" at /pulebord and renamed the same day (Alexander): the party is
 Frostlines julebord and the group field says Dekknavn. `pulebord.html` and `pulebord-liste.html` now
@@ -36,10 +45,13 @@ into a white block. Its source is `title.html` here; after changing it run
   `https://cgjuyrmveyj4kgqodybvo3754y0nutdg.lambda-url.eu-north-1.on.aws`. Its routes are listed at
   the top of the file. CORS is set on the URL config (frostlinenorge.no, www, and the local
   preview at 127.0.0.1:8765 and localhost:8765), not in the code.
-- S3 bucket **frostline-pulebord**, private, versioned: one JSON file per group at
-  `reg/<slug>.json`. An edit overwrites it, and the version before stays in the bucket.
-- IAM role **frostline-pulebord-role**: read and write `reg/*` in that bucket, read the one SSM
-  parameter below, CloudWatch logs.
+- S3 bucket **frostline-pulebord**, private, versioned: one JSON file per person at `p/<id>.json`
+  (id: a hash of their Vipps id; the Vipps id itself is not stored), and the old group sign-ups at
+  `reg/<slug>.json`. A change overwrites the file, and the version before stays in the bucket.
+- IAM role **frostline-pulebord-role** (inline policy `pulebord-data`): read and write `p/*` and
+  `reg/*` in that bucket, list the bucket, read the two SSM parameters below, CloudWatch logs.
+  Listing the whole bucket matters: without it S3 answers 403 instead of 404 for someone who has
+  not signed up yet.
 - E-mail goes out from post@frostlinenorge.no ("Frostline") over the mailbox's own SMTP
   (mail.frostlinenorge.no:465), the same way `~/skole/scripts/send-post.py` sends. The password
   is the SecureString parameter **/frostline/post-smtp-password** in SSM Parameter Store
@@ -59,11 +71,12 @@ into a white block. Its source is `title.html` here; after changing it run
 
 ## Settings (Lambda environment)
 
-- `NOTIFY`: who gets the copy of each sign-up, comma-separated. Default post@frostlinenorge.no.
+- `NOTIFY_EACH`: `1` sends a copy of every sign-up and change to `NOTIFY` (comma-separated,
+  default post@frostlinenorge.no). Off by default.
 - `CLOSES_AT`: an ISO time such as `2027-04-20T23:59:00+02:00`; after it the form says
-  "Påmeldingen er stengt" and new sign-ups and edits are refused. `CLOSED=1` closes it at once.
+  "Påmeldingen er stengt" and sign-ups and changes are refused. `CLOSED=1` closes it at once.
 - `BUCKET`, `SITE`, `ADMIN_KEY`.
-- `VIPPS`: `1` puts the Vipps login in front of a new sign-up (below). Unset, the form works without it.
+- `VIPPS`: must be `1`: a sign-up is the person's Vipps login. Unset, nobody can sign up.
   `VIPPS_PARAM` (default `/frostline/vipps-login`) and `VIPPS_BASE` (default `https://api.vipps.no`;
   `https://apitest.vipps.no` with test keys) rarely need changing.
 
@@ -74,20 +87,25 @@ first):
 
 ## Vipps login
 
-Asked for on 2026-12-08: whoever signs a group up logs in with Vipps first, and the contact's name
-and phone come from Vipps (verified, and locked on the form); the e-mail is still typed. The Vipps
+Asked for on 2026-12-08: everyone logs in with Vipps first, and their name and phone come from
+Vipps (verified, and locked on the form); the group and e-mail are typed. The Vipps
 login on the Shopify stores is the Shopify app and cannot be borrowed by this page, so the page
 uses the Vipps Login API directly with the Frostline sales unit's own keys.
 
-How it runs: the page asks the Lambda for the Vipps address (`GET /vipps/start`, a signed `state`),
-Vipps sends the browser back to `https://frostlinenorge.no/julebord?code=...&state=...`, the page
-checks the state against the one it kept and posts both to `POST /vipps/login`, and the Lambda swaps
-the code for the person's name and phone (`openid name phoneNumber`) and returns a signed pass
-(6 hours). `POST /pamelding` then refuses a sign-up without a good pass and takes the name and
-phone from it, whatever the page sent; the record gets `"vipps": {"sub", "at"}`. Edits through
-the e-mail link need no Vipps, and a Vipps-verified name and phone cannot be changed there.
-What was typed survives the trip to Vipps (sessionStorage). The passes are signed with a key made
-from `ADMIN_KEY`, so there is no extra secret.
+How it runs: the page asks the Lambda for the Vipps address (`GET /vipps/start`, a signed `state`,
+15 minutes), Vipps sends the browser back to `https://frostlinenorge.no/julebord?code=...&state=...`,
+the page posts both to `POST /vipps/login`, and the Lambda checks the state's signature and age,
+swaps the code for the person's name and phone (`openid name phoneNumber`) and returns a signed pass
+(6 hours) with their sign-up if they have one. `POST /meg` gives the same for a pass the tab kept,
+and `POST /pamelding` saves the sign-up, taking name and phone from the pass. The page also compares
+the state with the copy the tab kept, but goes on when the tab has none: a phone can come back from
+the Vipps app in another browser (Safari instead of Instagram's), and the Lambda's own check is the
+one that counts. The passes are signed with a key made from `ADMIN_KEY`, so there is no extra secret.
+
+The Vipps keys and the mail password are read from SSM every 10 minutes, and again at once when
+Vipps or the mail server turns them down, so after `vipps-keys.sh` (new keys) or a new mailbox
+password nothing needs deploying. The logs show `vipps_start`, `vipps_login` and any
+`vipps_state_failed`, `vipps_token_failed` or `mail_failed`.
 
 To switch it on (Alexander, in this order):
 
@@ -109,6 +127,10 @@ calls `/status`. The page changes go live with a normal commit and push of this 
 
 ## Removing a sign-up
 
-    aws s3 rm s3://frostline-pulebord/reg/<slug>.json
+The list page does not show the file names; find a person's file by their name:
+
+    aws s3 sync s3://frostline-pulebord/p/ /tmp/julefest-p && grep -l "Ola Nordmann" /tmp/julefest-p/*.json
+    aws s3 rm s3://frostline-pulebord/p/<id>.json
+    aws s3 rm s3://frostline-pulebord/reg/<slug>.json      # an old group sign-up
 
 That leaves a delete marker; the old versions stay until deleted with `delete-object --version-id`.

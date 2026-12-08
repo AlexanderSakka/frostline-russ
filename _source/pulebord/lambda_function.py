@@ -1,31 +1,41 @@
-"""Julebord påmelding: the backend behind frostlinenorge.no/julebord (Frostlines julebord, "Årets aller aller siste
-happening."; built as "Pulebord" on 2026-12-08 and renamed the same day, which is
-why the AWS names below still say pulebord).
+"""Julefest påmelding: the backend behind frostlinenorge.no/julebord (Frostlines julefest, "Årets aller aller siste
+happening."; built as "Pulebord" on 2026-12-08 and renamed the same day, which is why the AWS names
+below still say pulebord).
 
-One sign-up per russ group. Each is a JSON file in S3 (BUCKET, key reg/<slug>.json; the bucket
-is versioned, so an edit never loses the list before it). The group's contact gets a
-confirmation from post@frostlinenorge.no over the mailbox's own SMTP, with a link that opens the
-form filled in so they can change the list; NOTIFY gets a copy of every sign-up and change.
+One sign-up per person (since the evening of 2026-12-08; before that it was one per russ group).
+Each person logs in with Vipps, which gives their name and phone, and types their group and e-mail.
+A sign-up is a JSON file in S3: BUCKET, key p/<id>.json, where id is a hash of the person's Vipps id,
+so one person has one sign-up and logging in again opens it to change. The bucket is versioned, so a
+change never loses what was there before. The group sign-ups from before (reg/<slug>.json: a contact
+person and a list of names) stay in the bucket and /liste returns them as "old".
+
+The group a person types is matched to one already signed up by its slug (case, spaces and æøå do
+not count) and saved with that group's spelling, so "bomba" and "Bomba " land in Bomba.
+
+The person gets a confirmation from post@frostlinenorge.no over the mailbox's own SMTP. NOTIFY gets
+a copy of each sign-up only when the env NOTIFY_EACH is "1": with one per person that could be
+hundreds of e-mails, and the list page has them all.
 
 Runs as the Lambda function "frostline-pulebord" (eu-north-1, python3.13, stdlib + boto3 only)
 behind a Function URL. CORS is set on the URL config, not here. See README.md beside this file.
 
 Routes:
-  GET  /status            {open}
-  POST /pamelding         new sign-up; 409 {error: "taken"} when the group is already signed up
-  GET  /pamelding/<slug>  one sign-up; header X-Token: the edit token from the e-mail
-  PUT  /pamelding/<slug>  replace contact and people; same header
-  GET  /liste             every sign-up; header Authorization: Bearer <ADMIN_KEY>
-  GET  /vipps/start       {url, state}: where to send the browser to log in with Vipps
-  POST /vipps/login       {code, state} from Vipps' redirect -> {pass, name, phone}
+  GET  /status        {open, vipps}
+  GET  /vipps/start   {url, state}: where to send the browser to log in with Vipps
+  POST /vipps/login   {code, state} from Vipps' redirect -> {pass, name, phone, me, groups}
+  POST /meg           {pass} -> {name, phone, me, groups}; me is this person's sign-up or null
+  POST /pamelding     {pass, group, email} -> saves this person's sign-up, new or changed
+  GET  /liste         everything; header Authorization: Bearer <ADMIN_KEY>
 
-Vipps login (on when the env VIPPS is "1"): a new sign-up needs a pass from /vipps/login, and its
-contact name and phone are the ones Vipps verified, not what the page sends. The keys are the SSM
-SecureString VIPPS_PARAM, JSON {client_id, client_secret, subscription_key, msn}, from the sales
-unit in portal.vippsmobilepay.com; Vipps redirects back to SITE/julebord, which must be registered
-there exactly. Edits through the e-mail link need no Vipps.
+Vipps login: the keys are the SSM SecureString VIPPS_PARAM, JSON {client_id, client_secret,
+subscription_key, msn}, from the sales unit in portal.vippsmobilepay.com; Vipps redirects back to
+SITE/julebord, which must be registered there exactly. The keys are read again every 10 minutes, and
+at once when Vipps turns them down, so new keys stored with vipps-keys.sh work without a deploy.
+A pass is a token this Lambda signs (with a key made from ADMIN_KEY) holding the Vipps id, name and
+phone; the page keeps it for the tab and sends it with every call.
 """
 import base64
+import collections
 import concurrent.futures
 import datetime as dt
 import hashlib
@@ -37,6 +47,7 @@ import re
 import secrets
 import smtplib
 import ssl
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -45,19 +56,22 @@ from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 
 import boto3
-from botocore.exceptions import ClientError, ParamValidationError
+from botocore.exceptions import ClientError
 
 BUCKET = os.environ.get("BUCKET", "frostline-pulebord")
-PREFIX = "reg/"
+PEOPLE = "p/"      # one file per person
+OLD = "reg/"       # the group sign-ups from before 2026-12-08 evening
 ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
 SITE = os.environ.get("SITE", "https://frostlinenorge.no")
 NOTIFY = [a.strip() for a in os.environ.get("NOTIFY", "post@frostlinenorge.no").split(",") if a.strip()]
-CLOSES_AT = os.environ.get("CLOSES_AT", "")  # ISO 8601, e.g. 2027-04-20T23:59:00+02:00
+NOTIFY_EACH = os.environ.get("NOTIFY_EACH", "") == "1"
+CLOSES_AT = os.environ.get("CLOSES_AT", "")  # ISO 8601, e.g. 2026-12-19T12:00:00+01:00
 CLOSED = os.environ.get("CLOSED", "") == "1"
 EVENT = "Frostlines julefest"
 TAGLINE = '"Årets aller aller siste happening."'
 WHEN = "Sandvika, 19. desember kl. 22:00"   # place, date and start, shown under the event name in the e-mail
 DRESS = "Dresscode: russegenser"          # and under that
+PAGE = f"{SITE}/julefest"                 # the address people share; it forwards to /julebord
 
 SMTP_HOST = "mail.frostlinenorge.no"
 SMTP_PORT = 465
@@ -71,16 +85,17 @@ VIPPS_PARAM = os.environ.get("VIPPS_PARAM", "/frostline/vipps-login")
 VIPPS_BASE = os.environ.get("VIPPS_BASE", "https://api.vipps.no")  # https://apitest.vipps.no with test keys
 VIPPS_REDIRECT = f"{SITE}/julebord"
 VIPPS_SCOPE = "openid name phoneNumber"
-PASS_HOURS = 6   # how long a Vipps login lasts on the page before it asks again
+PASS_HOURS = 6     # how long a Vipps login lasts on the page before it asks again
+KEYS_TTL = 600     # seconds before the Vipps keys and the mail password are read from SSM again
+GROUPS_TTL = 60    # seconds the list of group names is kept between reads of the bucket
 
-MAX_PEOPLE = 400
-MAX_BODY = 64 * 1024
+MAX_BODY = 16 * 1024
 EMAIL_RE = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$")
 
 s3 = boto3.client("s3")
 ssm = boto3.client("ssm")
-_smtp_password = None
-_vipps = None
+_secrets = {}           # SSM name -> (value, read at)
+_groups = (0.0, {})     # (read at, {slug: spelling})
 
 
 # ---------- helpers ----------
@@ -123,10 +138,6 @@ def slugify(name):
     return re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:60]
 
 
-def token_hash(token):
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
 def body_json(event):
     raw = event.get("body") or ""
     if event.get("isBase64Encoded"):
@@ -142,46 +153,28 @@ def body_json(event):
     return data
 
 
-def validate(data, group_required=True):
-    """Returns (fields, errors). errors maps a field name to a short code the page translates."""
-    errors = {}
-    group = clean(data.get("group"), 60)
-    contact = data.get("contact") if isinstance(data.get("contact"), dict) else {}
-    name = clean(contact.get("name"), 80)
-    email = clean(contact.get("email"), 120).lower()
-    phone = clean(contact.get("phone"), 30)
-    raw_people = data.get("people") if isinstance(data.get("people"), list) else []
-    people = [p for p in (clean(p, 80) for p in raw_people[: MAX_PEOPLE + 1]) if p]
-
-    if group_required and (len(group) < 2 or not slugify(group)):
-        errors["group"] = "required"
-    if len(name) < 2:
-        errors["name"] = "required"
-    if not EMAIL_RE.match(email):
-        errors["email"] = "invalid"
-    digits = re.sub(r"\D", "", phone)
-    if not 8 <= len(digits) <= 15 or re.search(r"[^\d\s+().-]", phone):
-        errors["phone"] = "invalid"
-    if not people:
-        errors["people"] = "required"
-    elif len(people) > MAX_PEOPLE:
-        errors["people"] = "too_many"
-    return {"group": group, "contact": {"name": name, "email": email, "phone": phone}, "people": people}, errors
-
-
-def public(rec):
-    return {k: v for k, v in rec.items() if k != "token_hash"}
+def secret(name, fresh=False):
+    """A SecureString from SSM, kept for KEYS_TTL seconds; fresh=True reads it again now."""
+    value, at = _secrets.get(name, (None, 0.0))
+    if fresh or value is None or time.time() - at > KEYS_TTL:
+        value = ssm.get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"]
+        _secrets[name] = (value, time.time())
+    return value
 
 
 # ---------- storage ----------
 
-def key(slug):
-    return f"{PREFIX}{slug}.json"
+def person_id(sub):
+    return hashlib.sha256(f"julefest:{sub}".encode()).hexdigest()[:32]
 
 
-def load(slug):
+def person_key(pid):
+    return f"{PEOPLE}{pid}.json"
+
+
+def load(key):
     try:
-        obj = s3.get_object(Bucket=BUCKET, Key=key(slug))
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
     except ClientError as e:
         if e.response["Error"]["Code"] in ("NoSuchKey", "404"):
             return None
@@ -189,73 +182,74 @@ def load(slug):
     return json.loads(obj["Body"].read())
 
 
-def save(rec, create=False):
-    body = json.dumps(rec, ensure_ascii=False, indent=1).encode()
-    args = dict(Bucket=BUCKET, Key=key(rec["slug"]), Body=body, ContentType="application/json; charset=utf-8")
-    if not create:
-        s3.put_object(**args)
-        return True
-    try:
-        s3.put_object(IfNoneMatch="*", **args)
-        return True
-    except ParamValidationError:  # an older botocore without conditional writes
-        if load(rec["slug"]) is not None:
-            return False
-        s3.put_object(**args)
-        return True
-    except ClientError as e:
-        if e.response["Error"]["Code"] in ("PreconditionFailed", "ConditionalRequestConflict"):
-            return False
-        raise
+def save_person(rec):
+    s3.put_object(Bucket=BUCKET, Key=person_key(rec["id"]), ContentType="application/json; charset=utf-8",
+                  Body=json.dumps(rec, ensure_ascii=False, indent=1).encode())
 
 
-def load_all():
+def load_all(prefix):
     keys = []
-    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=PREFIX):
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=prefix):
         keys += [o["Key"] for o in page.get("Contents", []) if o["Key"].endswith(".json")]
     with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
-        recs = list(pool.map(lambda k: json.loads(s3.get_object(Bucket=BUCKET, Key=k)["Body"].read()), keys))
+        recs = [r for r in pool.map(load, keys) if r]
     return sorted(recs, key=lambda r: r.get("created", ""))
+
+
+def best(counter):
+    """The spelling to show for a group: one with capitals before an all-lowercase one, then the
+    one most people used."""
+    return max(counter.items(), key=lambda kv: (not kv[0].islower(), kv[1]))[0]
+
+
+def group_names(fresh=False):
+    """{slug: best(spellings)} over every sign-up, old group ones included."""
+    global _groups
+    at, names = _groups
+    if fresh or time.time() - at > GROUPS_TTL:
+        counts = collections.defaultdict(collections.Counter)
+        for r in load_all(PEOPLE):
+            counts[r["group_slug"]][r["group"]] += 1
+        for r in load_all(OLD):
+            counts[r.get("slug") or slugify(r["group"])][r["group"]] += 1
+        names = {s: best(c) for s, c in counts.items() if s}
+        _groups = (time.time(), names)
+    return names
+
+
+def group_list():
+    return sorted(set(group_names().values()), key=lambda g: g.lower())
+
+
+def mine(rec):
+    """What the page gets back of a person's own sign-up."""
+    if not rec:
+        return None
+    return {k: rec[k] for k in ("group", "name", "phone", "email", "created", "updated")}
 
 
 # ---------- e-mail ----------
 
-def smtp_password():
-    global _smtp_password
-    if _smtp_password is None:
-        _smtp_password = ssm.get_parameter(Name=SMTP_PARAM, WithDecryption=True)["Parameter"]["Value"]
-    return _smtp_password
-
-
-def persons(n):
-    return f"{n} person" if n == 1 else f"{n} personer"
-
-
-def edit_link(slug, token):
-    return f"{SITE}/julebord#endre={slug}.{token}"
-
-
-def confirmation(rec, token, updated):
-    group, people, contact = rec["group"], rec["people"], rec["contact"]
-    first = contact["name"].split(" ")[0]
-    link = edit_link(rec["slug"], token)
+def confirmation(rec, updated):
+    first = rec["name"].split(" ")[0]
+    group = rec["group"]
     if updated:
-        subject = f"{EVENT}: listen til {group} er oppdatert"
-        lead = f"Listen til {group} er oppdatert. Dere er {persons(len(people))}:"
+        subject = f"{EVENT}: påmeldingen din er endret"
+        lead = f"Påmeldingen din er endret. Du er påmeldt med {group}."
     else:
-        subject = f"{EVENT}: {group} er påmeldt"
-        lead = f"{group} er påmeldt {EVENT} med {persons(len(people))}:"
-    numbered = "\n".join(f"{i}. {p}" for i, p in enumerate(people, 1))
+        subject = f"{EVENT}: du er påmeldt"
+        lead = f"Du er påmeldt med {group}."
+    rows = [("Navn", rec["name"]), ("Telefon", rec["phone"]), ("E-post", rec["email"]), ("Gruppe", group)]
     plain = (
-        f"{EVENT}\n{WHEN}\n{DRESS}\n\nHei {first},\n\n{lead}\n\n{numbered}\n\n"
-        f"Kontaktperson: {contact['name']}, {contact['phone']}\n\n"
-        f"Endre listen: {link}\n\nFrostline\nfrostlinenorge.no\n"
+        f"{EVENT}\n{WHEN}\n{DRESS}\n\nHei {first},\n\n{lead}\n\n"
+        + "".join(f"{k}: {v}\n" for k, v in rows)
+        + f"\nEndre påmeldingen: logg inn med Vipps på {PAGE}\n\nFrostline\nfrostlinenorge.no\n"
     )
     e = html.escape
-    rows = "".join(
-        f'<tr><td style="padding:3px 12px 3px 0;color:#8e8e97;text-align:right;vertical-align:top">{i}</td>'
-        f'<td style="padding:3px 0">{e(p)}</td></tr>'
-        for i, p in enumerate(people, 1)
+    table = "".join(
+        f'<tr><td style="padding:3px 14px 3px 0;color:#8e8e97;vertical-align:top">{e(k)}</td>'
+        f'<td style="padding:3px 0;font-weight:bold">{e(v)}</td></tr>'
+        for k, v in rows
     )
     rich = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
 <body style="margin:0;padding:0;background:#f4f4f5">
@@ -268,9 +262,9 @@ def confirmation(rec, token, updated):
 <p style="margin:0 0 20px 0;font-size:14px;color:#71717a">{e(DRESS)}</p>
 <p style="margin:0 0 14px 0">Hei {e(first)},</p>
 <p style="margin:0 0 16px 0;font-weight:bold">{e(lead)}</p>
-<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px 0;font-size:15px">{rows}</table>
-<p style="margin:0 0 22px 0;color:#52525b">Kontaktperson: {e(contact['name'])}, {e(contact['phone'])}</p>
-<a href="{e(link)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#09090b;color:#fff;font-weight:bold;text-decoration:none">Endre listen</a>
+<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 22px 0;font-size:15px">{table}</table>
+<a href="{e(PAGE)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#09090b;color:#fff;font-weight:bold;text-decoration:none">Endre påmeldingen</a>
+<p style="margin:12px 0 0 0;font-size:13px;color:#8e8e97">Logg inn med Vipps igjen for å endre.</p>
 </div>
 <p style="margin:18px 0 0 0;font-size:13px;color:#8e8e97">Frostline · <a href="{SITE}" style="color:#8e8e97">frostlinenorge.no</a></p>
 </div></body></html>"""
@@ -278,15 +272,10 @@ def confirmation(rec, token, updated):
 
 
 def notice(rec, updated):
-    c = rec["contact"]
     head = "Endret" if updated else "Ny påmelding"
-    subject = f"Julefest, {head.lower()}: {rec['group']} ({len(rec['people'])})"
-    numbered = "\n".join(f"{i}. {p}" for i, p in enumerate(rec["people"], 1))
-    plain = (
-        f"{head}: {rec['group']}, {persons(len(rec['people']))}\n\n"
-        f"Kontakt: {c['name']}\nTelefon: {c['phone']}\nE-post: {c['email']}\n\n{numbered}\n\n"
-        f"Hele listen: {SITE}/julebord-liste\n"
-    )
+    subject = f"Julefest, {head.lower()}: {rec['name']} ({rec['group']})"
+    plain = (f"{head}: {rec['name']}, {rec['group']}\nTelefon: {rec['phone']}\nE-post: {rec['email']}\n\n"
+             f"Hele listen: {SITE}/julebord-liste\n")
     return subject, plain
 
 
@@ -305,25 +294,38 @@ def message(to, subject, plain, rich=None, reply_to=None):
     return m
 
 
-def send_mail(rec, token, updated):
-    """Returns True when the server accepted the confirmation. Never raises: the sign-up is saved."""
+def smtp_send(msgs):
+    """Sends msgs in one connection; returns what the server refused of the first. If the mailbox
+    password was changed, reads it again from SSM and tries once more."""
+    for attempt in (0, 1):
+        try:
+            with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=ssl.create_default_context(), timeout=12) as s:
+                s.login(SMTP_USER, secret(SMTP_PARAM, fresh=attempt == 1))
+                refused = s.send_message(msgs[0])
+                for m in msgs[1:]:
+                    try:
+                        s.send_message(m)
+                    except smtplib.SMTPException as e:
+                        print(json.dumps({"notify_failed": str(e)[:300]}))
+                return refused
+        except smtplib.SMTPAuthenticationError:
+            if attempt:
+                raise
+
+
+def send_mail(rec, updated):
+    """True when the server took the confirmation. Never raises: the sign-up is saved either way."""
     try:
-        subject, plain, rich = confirmation(rec, token, updated)
-        msgs = [message(rec["contact"]["email"], subject, plain, rich)]
-        nsub, nplain = notice(rec, updated)
-        msgs += [message(a, nsub, nplain, reply_to=rec["contact"]["email"]) for a in NOTIFY]
-        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=ssl.create_default_context(), timeout=12) as s:
-            s.login(SMTP_USER, smtp_password())
-            refused = s.send_message(msgs[0])
-            for m in msgs[1:]:
-                try:
-                    s.send_message(m)
-                except smtplib.SMTPException as e:
-                    print(json.dumps({"notify_failed": str(e)[:300]}))
-        print(json.dumps({"mail": "sent", "slug": rec["slug"], "refused": list(refused)}))
+        subject, plain, rich = confirmation(rec, updated)
+        msgs = [message(rec["email"], subject, plain, rich)]
+        if NOTIFY_EACH:
+            nsub, nplain = notice(rec, updated)
+            msgs += [message(a, nsub, nplain, reply_to=rec["email"]) for a in NOTIFY]
+        refused = smtp_send(msgs)
+        print(json.dumps({"mail": "sent", "refused": len(refused)}))
         return not refused
     except Exception as e:  # noqa: BLE001
-        print(json.dumps({"mail_failed": type(e).__name__, "detail": str(e)[:300], "slug": rec["slug"]}))
+        print(json.dumps({"mail_failed": type(e).__name__, "detail": str(e)[:300]}))
         return False
 
 
@@ -333,11 +335,8 @@ def vipps_on():
     return VIPPS and bool(ADMIN_KEY)
 
 
-def vipps_conf():
-    global _vipps
-    if _vipps is None:
-        _vipps = json.loads(ssm.get_parameter(Name=VIPPS_PARAM, WithDecryption=True)["Parameter"]["Value"])
-    return _vipps
+def vipps_conf(fresh=False):
+    return json.loads(secret(VIPPS_PARAM, fresh))
 
 
 def b64(raw):
@@ -405,6 +404,15 @@ def tidy_phone(raw):
     return "+" + d if d else ""
 
 
+def vipps_token(code, c):
+    basic = base64.b64encode(f"{c['client_id']}:{c['client_secret']}".encode()).decode()
+    form = urllib.parse.urlencode({"grant_type": "authorization_code", "code": code,
+                                   "redirect_uri": VIPPS_REDIRECT}).encode()
+    return vipps_http("POST", f"{VIPPS_BASE}/access-management-1.0/access/oauth2/token",
+                      dict(vipps_headers(c), **{"Authorization": f"Basic {basic}",
+                           "Content-Type": "application/x-www-form-urlencoded"}), form)
+
+
 def vipps_start(event):
     if not vipps_on():
         return reply(404, {"error": "vipps_off"})
@@ -412,6 +420,7 @@ def vipps_start(event):
     state = sign({"k": "state", "n": secrets.token_urlsafe(9), "exp": in_seconds(900)})
     q = urllib.parse.urlencode({"client_id": c["client_id"], "response_type": "code", "scope": VIPPS_SCOPE,
                                 "state": state, "redirect_uri": VIPPS_REDIRECT})
+    print(json.dumps({"vipps_start": 1}))
     return reply(200, {"ok": True, "state": state,
                        "url": f"{VIPPS_BASE}/access-management-1.0/access/oauth2/auth?{q}"})
 
@@ -422,14 +431,15 @@ def vipps_login(event):
     data = body_json(event)
     code = clean(data.get("code"), 2000)
     if not code or not unsign(data.get("state"), "state"):
+        print(json.dumps({"vipps_state_failed": 1}))
         return reply(400, {"error": "vipps_state"})
     c = vipps_conf()
-    basic = base64.b64encode(f"{c['client_id']}:{c['client_secret']}".encode()).decode()
-    form = urllib.parse.urlencode({"grant_type": "authorization_code", "code": code,
-                                   "redirect_uri": VIPPS_REDIRECT}).encode()
-    st, tok = vipps_http("POST", f"{VIPPS_BASE}/access-management-1.0/access/oauth2/token",
-                         dict(vipps_headers(c), **{"Authorization": f"Basic {basic}",
-                              "Content-Type": "application/x-www-form-urlencoded"}), form)
+    st, tok = vipps_token(code, c)
+    if st in (400, 401) and tok.get("error") in ("invalid_client", "unauthorized_client", None):
+        fresh = vipps_conf(fresh=True)   # the keys may have been changed with vipps-keys.sh
+        if fresh != c:
+            c = fresh
+            st, tok = vipps_token(code, c)
     if st != 200 or not tok.get("access_token"):
         print(json.dumps({"vipps_token_failed": st, "error": tok.get("error"), "detail": str(tok.get("error_description", ""))[:200]}))
         return reply(502, {"error": "vipps"})
@@ -443,85 +453,70 @@ def vipps_login(event):
         print(json.dumps({"vipps_userinfo_failed": st, "has": sorted(info)[:12]}))
         return reply(502, {"error": "vipps"})
     p = sign({"k": "pass", "sub": info["sub"], "name": name, "phone": phone, "exp": in_seconds(PASS_HOURS * 3600)})
-    print(json.dumps({"vipps_login": "ok"}))
-    return reply(200, {"ok": True, "pass": p, "name": name, "phone": phone})
+    me = load(person_key(person_id(info["sub"])))
+    print(json.dumps({"vipps_login": "ok", "known": bool(me)}))
+    return reply(200, {"ok": True, "pass": p, "name": name, "phone": phone, "me": mine(me), "groups": group_list()})
 
 
 # ---------- routes ----------
 
-def create(event):
+def who_is(data):
+    return unsign(data.get("pass"), "pass") if vipps_on() else None
+
+
+def meg(event):
+    who = who_is(body_json(event))
+    if not who:
+        return reply(401, {"error": "vipps_required"})
+    me = load(person_key(person_id(who["sub"])))
+    return reply(200, {"ok": True, "name": who["name"], "phone": who["phone"], "me": mine(me),
+                       "groups": group_list(), "open": is_open()})
+
+
+def sign_up(event):
     if not is_open():
         return reply(403, {"error": "closed"})
     data = body_json(event)
     if clean(data.get("website"), 200):  # the honeypot field people never see
-        return reply(200, {"ok": True, "slug": "x", "token": "x", "email_sent": True})
-    who = None
-    if vipps_on():
-        who = unsign(data.get("vipps"), "pass")
-        if not who:
-            return reply(401, {"error": "vipps_required"})
-        contact = data.get("contact") if isinstance(data.get("contact"), dict) else {}
-        data["contact"] = dict(contact, name=who["name"], phone=who["phone"])
-    fields, errors = validate(data)
+        return reply(200, {"ok": True, "created": True, "email_sent": True, "me": None})
+    who = who_is(data)
+    if not who:
+        return reply(401, {"error": "vipps_required"})
+    group = clean(data.get("group"), 60)
+    email = clean(data.get("email"), 120).lower()
+    errors = {}
+    if len(group) < 2 or not slugify(group):
+        errors["group"] = "required"
+    if not EMAIL_RE.match(email):
+        errors["email"] = "invalid"
     if errors:
         return reply(400, {"error": "invalid", "fields": errors})
-    token = secrets.token_urlsafe(18)
+    slug = slugify(group)
+    if group.islower():
+        group = group[0].upper() + group[1:]   # "bomba" -> "Bomba"
+    known = group_names().get(slug)
+    if known and not (known.islower() and not group.islower()):
+        group = known                          # the spelling the group already has
+    pid = person_id(who["sub"])
+    old = load(person_key(pid))
     stamp = now()
     rec = {
         "event": EVENT,
-        "slug": slugify(fields["group"]),
-        "group": fields["group"],
-        "contact": fields["contact"],
-        "people": fields["people"],
-        "created": stamp,
+        "id": pid,
+        "group": group,
+        "group_slug": slug,
+        "name": who["name"],      # name and phone are the ones Vipps verified
+        "phone": who["phone"],
+        "email": email,
+        "created": old["created"] if old else stamp,
         "updated": stamp,
-        "edits": 0,
-        "token_hash": token_hash(token),
+        "edits": old.get("edits", 0) + 1 if old else 0,
     }
-    if who:
-        rec["vipps"] = {"sub": who["sub"], "at": stamp}   # name and phone came from Vipps
-    if not save(rec, create=True):
-        return reply(409, {"error": "taken", "group": (load(rec["slug"]) or {}).get("group", fields["group"])})
-    sent = send_mail(rec, token, updated=False)
-    print(json.dumps({"created": rec["slug"], "people": len(rec["people"])}))
-    return reply(201, {"ok": True, "slug": rec["slug"], "token": token, "group": rec["group"],
-                       "count": len(rec["people"]), "email": rec["contact"]["email"], "email_sent": sent})
-
-
-def authorised(event, slug):
-    token = (event.get("headers") or {}).get("x-token", "")
-    rec = load(slug) if re.fullmatch(r"[a-z0-9-]{1,60}", slug or "") else None
-    if not rec or not token or not hmac.compare_digest(rec.get("token_hash", ""), token_hash(token)):
-        return None, None
-    return rec, token
-
-
-def fetch(event, slug):
-    rec, _ = authorised(event, slug)
-    if not rec:
-        return reply(404, {"error": "not_found"})
-    return reply(200, {"ok": True, "registration": public(rec), "open": is_open()})
-
-
-def update(event, slug):
-    rec, token = authorised(event, slug)
-    if not rec:
-        return reply(404, {"error": "not_found"})
-    if not is_open():
-        return reply(403, {"error": "closed"})
-    data = body_json(event)
-    if rec.get("vipps"):  # the name and phone Vipps verified stay; the e-mail can change
-        contact = data.get("contact") if isinstance(data.get("contact"), dict) else {}
-        data["contact"] = dict(contact, name=rec["contact"]["name"], phone=rec["contact"]["phone"])
-    fields, errors = validate(data, group_required=False)
-    if errors:
-        return reply(400, {"error": "invalid", "fields": errors})
-    rec.update(contact=fields["contact"], people=fields["people"], updated=now(), edits=rec.get("edits", 0) + 1)
-    save(rec)
-    sent = send_mail(rec, token, updated=True)
-    print(json.dumps({"updated": slug, "people": len(rec["people"])}))
-    return reply(200, {"ok": True, "slug": slug, "token": token, "group": rec["group"],
-                       "count": len(rec["people"]), "email": rec["contact"]["email"], "email_sent": sent})
+    save_person(rec)
+    group_names()[slug] = group
+    sent = send_mail(rec, updated=bool(old))
+    print(json.dumps({"saved": "changed" if old else "new", "group": slug}))
+    return reply(200 if old else 201, {"ok": True, "created": not old, "email_sent": sent, "me": mine(rec)})
 
 
 def admin(event):
@@ -529,9 +524,9 @@ def admin(event):
     given = auth[7:] if auth.lower().startswith("bearer ") else ""
     if not ADMIN_KEY or not hmac.compare_digest(given.encode(), ADMIN_KEY.encode()):
         return reply(401, {"error": "unauthorised"})
-    recs = [public(r) for r in load_all()]
-    return reply(200, {"ok": True, "open": is_open(), "groups": recs,
-                       "people": sum(len(r["people"]) for r in recs)})
+    people = [{k: v for k, v in r.items() if k != "id"} for r in load_all(PEOPLE)]
+    old = [{k: v for k, v in r.items() if k not in ("token_hash", "vipps")} for r in load_all(OLD)]
+    return reply(200, {"ok": True, "open": is_open(), "people": people, "old": old})
 
 
 def lambda_handler(event, context):
@@ -545,13 +540,10 @@ def lambda_handler(event, context):
             return vipps_start(event)
         if path == "/vipps/login" and method == "POST":
             return vipps_login(event)
+        if path == "/meg" and method == "POST":
+            return meg(event)
         if path == "/pamelding" and method == "POST":
-            return create(event)
-        m = re.fullmatch(r"/pamelding/([^/]+)", path)
-        if m and method == "GET":
-            return fetch(event, m.group(1))
-        if m and method == "PUT":
-            return update(event, m.group(1))
+            return sign_up(event)
         if path == "/liste" and method == "GET":
             return admin(event)
         return reply(404, {"error": "no_route"})
