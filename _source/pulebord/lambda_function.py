@@ -78,7 +78,7 @@ CLOSES_AT = os.environ.get("CLOSES_AT", "")  # ISO 8601, e.g. 2026-12-19T12:00:0
 CLOSED = os.environ.get("CLOSED", "") == "1"
 EVENT = "Frostlines julefest"
 TAGLINE = '"Årets aller aller siste happening."'
-WHEN = "Sandvika, 19. desember kl. 22:00"   # place, date and start, shown under the event name in the e-mail
+WHEN = "Brambanis vei 2, 19. desember kl. 22:00"   # place (1337 Sandvika; was "Sandvika" until 12-08), date and start, in the e-mail and on the ticket
 DRESS = "Dresscode: russegenser"          # and under that
 PAGE = f"{SITE}/julefest"                 # the page, and the address people share
 TICKET_URL = f"{SITE}/billett#"           # + token: what a ticket's QR code holds

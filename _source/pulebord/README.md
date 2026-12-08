@@ -38,8 +38,13 @@ add `https://frostlinenorge.no/julefest` as a redirect URI in the Vipps portal f
 When the link is sent in Messenger, iMessage or Snapchat, the preview shows
 `assets/julefest-og.jpg` (was julebord-og.jpg, kept with the same picture for old cached previews) (1200x630: the tagline over the white snow-capped title) with the title
 "\"Årets aller aller siste happening.\" Frostlines julefest". The image is `og-card.html` here,
-screenshotted at 1200x630; after changing it, bump the `?v=` on `og:image` in `julefest.html`,
-`julebord.html` and `pulebord.html`. Messenger keeps an old preview for a while: Facebook's Sharing Debugger
+rendered by `python3.14 _source/pulebord/render-og.py`, which prints the new `?v=` for `og:image` in
+`julefest.html`, `julebord.html` and `pulebord.html`.
+
+The place is **Brambanis vei 2** (1337 Sandvika; Alexander, 2026-12-08; it said "Sandvika" before). It
+is in four places, change them together: the line under the title in `julefest.html` (a Google Maps
+link), `og:description` in the three pages, `og-card.html` (then render-og.py), and `WHEN` in
+`lambda_function.py` (the e-mail and the PDF ticket; then deploy.sh). Messenger keeps an old preview for a while: Facebook's Sharing Debugger
 (developers.facebook.com/tools/debug, "Scrape again") refreshes it.
 
 The FROSTLINES / JULEFEST title on the page is a picture, `assets/julefest-title.png`, not live SVG:

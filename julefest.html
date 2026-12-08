@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Frostlines julefest</title>
-<meta name="description" content="Gratisbillett til Frostlines julefest i Sandvika 19. desember kl. 22:00, &quot;Årets aller aller siste happening.&quot;">
+<meta name="description" content="Gratisbillett til Frostlines julefest, Brambanis vei 2, 19. desember kl. 22:00, &quot;Årets aller aller siste happening.&quot;">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://frostlinenorge.no/julefest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Frostline">
 <meta property="og:title" content="&quot;Årets aller aller siste happening.&quot; Frostlines julefest">
-<meta property="og:description" content="Sandvika, 19. desember kl. 22:00. Dresscode: russegenser. Få gratisbillett.">
-<meta property="og:image" content="https://frostlinenorge.no/assets/julefest-og.jpg?v=70b9e8f4">
+<meta property="og:description" content="Brambanis vei 2, 19. desember kl. 22:00. Dresscode: russegenser. Få gratisbillett.">
+<meta property="og:image" content="https://frostlinenorge.no/assets/julefest-og.jpg?v=8965f889">
 <meta property="og:image:alt" content="&quot;Årets aller aller siste happening.&quot; Frostlines julefest, gratisbillett">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -50,6 +50,11 @@
 .pb-sub{display:flex;align-items:center;justify-content:center;gap:14px;margin:22px 0 0;font-family:var(--varsity);font-size:clamp(13px,3.6vw,15px);letter-spacing:.2em;text-transform:uppercase;color:var(--soft);white-space:nowrap}
 .pb-sub::before,.pb-sub::after{content:"";width:40px;height:1px;background:linear-gradient(90deg,transparent,rgba(220,232,255,.45))}
 .pb-sub::after{transform:scaleX(-1)}
+.pb-sub a{color:inherit;text-decoration:underline;text-decoration-color:rgba(220,232,255,.35);text-decoration-thickness:1px;text-underline-offset:4px}
+.pb-sub a:hover{color:#fff;text-decoration-color:#fff}
+/* the address line is longer than "Sandvika" was: on phones it goes without the side rules */
+@media (max-width:440px){.pb-sub::before,.pb-sub::after{display:none}}
+@media (max-width:359px){.pb-sub{letter-spacing:.1em;font-size:12px}}
 .pb-dress{margin:10px 0 0;line-height:1.9;font-family:var(--varsity);font-size:clamp(11px,3vw,13px);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
 .pb-card{position:relative;border:1px solid transparent;background:linear-gradient(180deg,#18181e,#121216) padding-box,linear-gradient(180deg,rgba(214,228,255,.3),rgba(255,255,255,.06) 30%,rgba(255,255,255,.04)) border-box;border-radius:var(--r);box-shadow:0 30px 90px rgba(0,0,0,.5),0 0 60px rgba(140,180,255,.05);padding:22px 18px 24px}
 @media(min-width:560px){.pb-card{padding:30px 28px 30px}}
@@ -128,7 +133,7 @@
 <svg class="pb-spark" style="left:97%;top:66%;--s:18px;--d:3.4s" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C12.6 7 17 11.4 24 12 17 12.6 12.6 17 12 24 11.4 17 7 12.6 0 12 7 11.4 11.4 7 12 0Z"/></svg>
 <svg class="pb-spark" style="left:6%;top:90%;--s:14px;--d:2.1s" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C12.6 7 17 11.4 24 12 17 12.6 12.6 17 12 24 11.4 17 7 12.6 0 12 7 11.4 11.4 7 12 0Z"/></svg>
 </span></h1>
-<p class="pb-sub" id="pb-kicker">Sandvika · 19. desember</p>
+<p class="pb-sub" id="pb-kicker"><span><a href="https://www.google.com/maps/search/?api=1&amp;query=Brambanis+vei+2%2C+1337+Sandvika" target="_blank" rel="noopener">Brambanis vei 2</a> · 19. desember</span></p>
 <p class="pb-dress">Start kl. 22:00<br>Dresscode: russegenser</p>
 </div>
 
