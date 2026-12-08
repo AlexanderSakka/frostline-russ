@@ -82,7 +82,7 @@ birth date is another year is refused (`403 born`, the page says the party is on
 "Født dd.mm.yyyy · N år" (age in bold under 18: anyone born after 19 Dec 2008 is 17 at the party).
 
 **Vipps only sends the birth date on a Login plan that has it (PLUS or ADVANCED).** The sales unit was
-on BASIC on 2026-12-08; there Vipps leaves `birthDate` out without an error, the login goes through
+on BASIC until Alexander moved it to PLUS on 2026-12-08 ~21:25. On BASIC, Vipps leaves `birthDate` out without an error, the login goes through
 unchecked, `born` is "" and the door page says "Fødselsdato ikke sjekket: be om legitimasjon". The log
 line `vipps_login` has `"born": true/false`, which shows whether Vipps sends it. The plan is changed in
 portal.vippsmobilepay.com > For developers > the sales unit > Login overview > Your plan; no deploy is
