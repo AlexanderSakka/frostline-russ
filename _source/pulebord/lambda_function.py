@@ -26,6 +26,12 @@ Routes:
   POST /meg           {pass} -> {name, phone, me, groups}; me is this person's sign-up or null
   POST /pamelding     {pass, group, email} -> saves this person's sign-up, new or changed
   GET  /liste         everything; header Authorization: Bearer <ADMIN_KEY>
+  POST /sjekk         {t} from a ticket's QR code -> checks the person in; same header as /liste
+
+Since the evening of 2026-12-08 a sign-up is a free ticket that people need to get in (Alexander):
+the e-mail carries a PDF ticket and its QR code, and the page shows the QR code too (ticket.py
+beside this file draws both). The code holds SITE/billett#<token>, token = the person id and a
+signature; at the door a phone camera opens that page, which checks the person in with /sjekk.
 
 Vipps login: the keys are the SSM SecureString VIPPS_PARAM, JSON {client_id, client_secret,
 subscription_key, msn}, from the sales unit in portal.vippsmobilepay.com; Vipps redirects back to
@@ -59,6 +65,8 @@ from email.utils import formataddr, formatdate, make_msgid
 import boto3
 from botocore.exceptions import ClientError
 
+import ticket
+
 BUCKET = os.environ.get("BUCKET", "frostline-pulebord")
 PEOPLE = "p/"      # one file per person
 OLD = "reg/"       # the group sign-ups from before 2026-12-08 evening
@@ -73,6 +81,10 @@ TAGLINE = '"Årets aller aller siste happening."'
 WHEN = "Sandvika, 19. desember kl. 22:00"   # place, date and start, shown under the event name in the e-mail
 DRESS = "Dresscode: russegenser"          # and under that
 PAGE = f"{SITE}/julefest"                 # the page, and the address people share
+TICKET_URL = f"{SITE}/billett#"           # + token: what a ticket's QR code holds
+TICKET_LABEL = "GRATISBILLETT"
+NEED = "Du trenger billetten for å komme inn."   # Alexander's words, on the page, the e-mail and the ticket
+TICKET_FILE = "Frostlines-julefest-billett.pdf"
 
 SMTP_HOST = "mail.frostlinenorge.no"
 SMTP_PORT = 465
@@ -223,10 +235,47 @@ def group_list():
 
 
 def mine(rec):
-    """What the page gets back of a person's own sign-up."""
+    """What the page gets back of a person's own sign-up, with the ticket's number and QR code."""
     if not rec:
         return None
-    return {k: rec[k] for k in ("group", "name", "phone", "email", "created", "updated")}
+    m = ticket.qr(ticket_code(rec["id"]))
+    return dict({k: rec[k] for k in ("group", "name", "phone", "email", "created", "updated")},
+                ticket=ticket_no(rec["id"]), qr={"n": len(m), "d": ticket.svg_path(m)})
+
+
+# ---------- tickets ----------
+
+def ticket_key():
+    # made from ADMIN_KEY like the passes, so a new ADMIN_KEY makes every ticket sent so far invalid
+    return hmac.new(ADMIN_KEY.encode(), b"julefest-ticket", hashlib.sha256).digest()
+
+
+def ticket_token(pid):
+    raw = bytes.fromhex(pid)
+    return b64(raw) + "." + b64(hmac.new(ticket_key(), raw, hashlib.sha256).digest()[:6])
+
+
+def ticket_code(pid):
+    return TICKET_URL + ticket_token(pid)
+
+
+def ticket_pid(token):
+    """The person id in a ticket token, if its signature holds."""
+    try:
+        body, sig = str(token or "").strip().split(".")
+        raw = unb64(body)
+    except (ValueError, TypeError):
+        return None
+    if len(raw) != 16:
+        return None
+    good = b64(hmac.new(ticket_key(), raw, hashlib.sha256).digest()[:6])
+    return raw.hex() if hmac.compare_digest(sig, good) else None
+
+
+def ticket_no(pid):
+    """The number printed on the ticket, for finding someone on the list when the code will not scan."""
+    s = base64.b32encode(bytes.fromhex(pid)).decode()[:8]
+    return f"{s[:4]}-{s[4:]}"
 
 
 # ---------- e-mail ----------
@@ -234,17 +283,21 @@ def mine(rec):
 def confirmation(rec, updated):
     first = rec["name"].split(" ")[0]
     group = rec["group"]
+    # Since 2026-12-08 evening the sign-up is called a free ticket, and you need it to get in (Alexander).
     if updated:
-        subject = f"{EVENT}: påmeldingen din er endret"
-        lead = f"Påmeldingen din er endret. Du er påmeldt med {group}."
+        subject = f"{EVENT}: billetten din er endret"
+        lead = "Billetten din er endret. Du har gratisbillett."
     else:
-        subject = f"{EVENT}: du er påmeldt"
-        lead = f"Du er påmeldt med {group}."
+        subject = f"{EVENT}: gratisbilletten din"
+        lead = "Du har gratisbillett."
+    need = NEED
+    number = ticket_no(rec["id"])
     rows = [("Navn", rec["name"]), ("Telefon", rec["phone"]), ("E-post", rec["email"]), ("Gruppe", group)]
     plain = (
-        f"{EVENT}\n{WHEN}\n{DRESS}\n\nHei {first},\n\n{lead}\n\n"
-        + "".join(f"{k}: {v}\n" for k, v in rows)
-        + f"\nEndre påmeldingen: logg inn med Vipps på {PAGE}\n\nFrostline\nfrostlinenorge.no\n"
+        f"{EVENT}\n{WHEN}\n{DRESS}\n\nHei {first},\n\n{lead}\n{need}\n"
+        f"Billetten med QR-koden ligger vedlagt ({TICKET_FILE}).\n\n"
+        + "".join(f"{k}: {v}\n" for k, v in rows + [("Billettnr.", number)])
+        + f"\nEndre billetten: logg inn med Vipps på {PAGE}\n\nFrostline\nfrostlinenorge.no\n"
     )
     e = html.escape
     table = "".join(
@@ -262,14 +315,27 @@ def confirmation(rec, updated):
 <p style="margin:0;font-size:15px;font-weight:bold;color:#52525b">{e(WHEN)}</p>
 <p style="margin:0 0 20px 0;font-size:14px;color:#71717a">{e(DRESS)}</p>
 <p style="margin:0 0 14px 0">Hei {e(first)},</p>
-<p style="margin:0 0 16px 0;font-weight:bold">{e(lead)}</p>
+<p style="margin:0 0 4px 0;font-weight:bold">{e(lead)}</p>
+<p style="margin:0 0 18px 0">{e(need)}</p>
+<div style="margin:0 0 20px 0;padding:18px 0;text-align:center;border-top:1px dashed #d4d4d8;border-bottom:1px dashed #d4d4d8">
+<p style="margin:0 0 10px 0;font-size:11px;letter-spacing:.22em;font-weight:bold;color:#52525b">{e(TICKET_LABEL)}</p>
+<img src="cid:{QR_CID}" width="200" height="200" alt="QR-kode for billetten" style="display:block;width:200px;height:200px;margin:0 auto;border:0">
+<p style="margin:10px 0 0 0;font-size:13px;letter-spacing:.12em;font-weight:bold;color:#71717a">{e(number)}</p>
+</div>
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 22px 0;font-size:15px">{table}</table>
-<a href="{e(PAGE)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#09090b;color:#fff;font-weight:bold;text-decoration:none">Endre påmeldingen</a>
+<a href="{e(PAGE)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#09090b;color:#fff;font-weight:bold;text-decoration:none">Endre billetten</a>
 <p style="margin:12px 0 0 0;font-size:13px;color:#8e8e97">Logg inn med Vipps igjen for å endre.</p>
 </div>
 <p style="margin:18px 0 0 0;font-size:13px;color:#8e8e97">Frostline · <a href="{SITE}" style="color:#8e8e97">frostlinenorge.no</a></p>
 </div></body></html>"""
-    return subject, plain, rich
+    code = ticket_code(rec["id"])
+    files = {
+        "qr": ticket.png(ticket.qr(code), scale=10),
+        "pdf": ticket.pdf(code=code, name=rec["name"], group=group, phone=rec["phone"],
+                          number=f"BILLETTNR. {number}", event=EVENT, tagline=TAGLINE, when=WHEN,
+                          dress=DRESS, label=TICKET_LABEL, need=NEED),
+    }
+    return subject, plain, rich, files
 
 
 def notice(rec, updated):
@@ -280,7 +346,10 @@ def notice(rec, updated):
     return subject, plain
 
 
-def message(to, subject, plain, rich=None, reply_to=None):
+QR_CID = "billett-qr@frostlinenorge.no"
+
+
+def message(to, subject, plain, rich=None, reply_to=None, files=None):
     m = EmailMessage()
     m["From"] = formataddr((FROM_NAME, SMTP_USER))
     m["To"] = to
@@ -292,6 +361,11 @@ def message(to, subject, plain, rich=None, reply_to=None):
     m.set_content(plain)
     if rich:
         m.add_alternative(rich, subtype="html")
+    if files:
+        # the QR code shown in the HTML (cid:), and the PDF ticket as an attachment
+        m.get_payload()[1].add_related(files["qr"], maintype="image", subtype="png",
+                                       cid=f"<{QR_CID}>", filename="billett-qr.png")
+        m.add_attachment(files["pdf"], maintype="application", subtype="pdf", filename=TICKET_FILE)
     return m
 
 
@@ -317,8 +391,8 @@ def smtp_send(msgs):
 def send_mail(rec, updated):
     """True when the server took the confirmation. Never raises: the sign-up is saved either way."""
     try:
-        subject, plain, rich = confirmation(rec, updated)
-        msgs = [message(rec["email"], subject, plain, rich)]
+        subject, plain, rich, files = confirmation(rec, updated)
+        msgs = [message(rec["email"], subject, plain, rich, files=files)]
         if NOTIFY_EACH:
             nsub, nplain = notice(rec, updated)
             msgs += [message(a, nsub, nplain, reply_to=rec["email"]) for a in NOTIFY]
@@ -513,6 +587,8 @@ def sign_up(event):
         "updated": stamp,
         "edits": old.get("edits", 0) + 1 if old else 0,
     }
+    if old and old.get("checked_in"):
+        rec["checked_in"] = old["checked_in"]   # changing the group or e-mail later keeps the check-in
     save_person(rec)
     group_names()[slug] = group
     sent = send_mail(rec, updated=bool(old))
@@ -520,14 +596,39 @@ def sign_up(event):
     return reply(200 if old else 201, {"ok": True, "created": not old, "email_sent": sent, "me": mine(rec)})
 
 
-def admin(event):
+def is_admin(event):
     auth = (event.get("headers") or {}).get("authorization", "")
     given = auth[7:] if auth.lower().startswith("bearer ") else ""
-    if not ADMIN_KEY or not hmac.compare_digest(given.encode(), ADMIN_KEY.encode()):
+    return bool(ADMIN_KEY) and hmac.compare_digest(given.encode(), ADMIN_KEY.encode())
+
+
+def admin(event):
+    if not is_admin(event):
         return reply(401, {"error": "unauthorised"})
-    people = [{k: v for k, v in r.items() if k != "id"} for r in load_all(PEOPLE)]
+    people = [dict({k: v for k, v in r.items() if k != "id"}, ticket=ticket_no(r["id"])) for r in load_all(PEOPLE)]
     old = [{k: v for k, v in r.items() if k not in ("token_hash", "vipps")} for r in load_all(OLD)]
     return reply(200, {"ok": True, "open": is_open(), "people": people, "old": old})
+
+
+def check_in(event):
+    """A ticket scanned at the door: ok (checked in now), used (checked in before, with when),
+    or invalid (not a ticket of ours, or the sign-up is gone)."""
+    if not is_admin(event):
+        return reply(401, {"error": "unauthorised"})
+    pid = ticket_pid(body_json(event).get("t"))
+    rec = load(person_key(pid)) if pid else None
+    if not rec:
+        print(json.dumps({"check_in": "invalid"}))
+        return reply(200, {"ok": True, "status": "invalid"})
+    who = {k: rec[k] for k in ("name", "phone", "group")}
+    who["ticket"] = ticket_no(pid)
+    if rec.get("checked_in"):
+        print(json.dumps({"check_in": "used"}))
+        return reply(200, dict(who, ok=True, status="used", checked_in=rec["checked_in"]))
+    rec["checked_in"] = now()
+    save_person(rec)
+    print(json.dumps({"check_in": "ok"}))
+    return reply(200, dict(who, ok=True, status="ok", checked_in=rec["checked_in"]))
 
 
 def lambda_handler(event, context):
@@ -547,6 +648,8 @@ def lambda_handler(event, context):
             return sign_up(event)
         if path == "/liste" and method == "GET":
             return admin(event)
+        if path == "/sjekk" and method == "POST":
+            return check_in(event)
         return reply(404, {"error": "no_route"})
     except ValueError as e:
         return reply(400, {"error": str(e)})

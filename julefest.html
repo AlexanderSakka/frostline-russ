@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Frostlines julefest</title>
-<meta name="description" content="Påmelding til Frostlines julefest i Sandvika 19. desember kl. 22:00, &quot;Årets aller aller siste happening.&quot;">
+<meta name="description" content="Gratisbillett til Frostlines julefest i Sandvika 19. desember kl. 22:00, &quot;Årets aller aller siste happening.&quot;">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://frostlinenorge.no/julefest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Frostline">
 <meta property="og:title" content="&quot;Årets aller aller siste happening.&quot; Frostlines julefest">
-<meta property="og:description" content="Sandvika, 19. desember kl. 22:00. Dresscode: russegenser. Meld deg på.">
+<meta property="og:description" content="Sandvika, 19. desember kl. 22:00. Dresscode: russegenser. Få gratisbillett.">
 <meta property="og:image" content="https://frostlinenorge.no/assets/julefest-og.jpg?v=70b9e8f4">
-<meta property="og:image:alt" content="&quot;Årets aller aller siste happening.&quot; Frostlines julefest, påmelding">
+<meta property="og:image:alt" content="&quot;Årets aller aller siste happening.&quot; Frostlines julefest, gratisbillett">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://frostlinenorge.no/julefest">
@@ -81,18 +81,21 @@
 .pb-status a{color:#fff;text-underline-offset:3px}
 .pb-busy .pb-in{opacity:.5}
 .pb-done{text-align:center;padding-top:36px;padding-bottom:34px}
-.pb-check{width:64px;height:64px;margin:0 auto 20px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#09090b;box-shadow:0 0 0 8px rgba(200,220,255,.06),0 0 40px rgba(170,200,255,.35)}
-.pb-check svg{width:30px;height:30px}
 .pb-done h2{margin:0 0 12px;font-family:var(--varsity);font-weight:400;font-size:clamp(24px,6.4vw,34px);line-height:1.1;text-transform:uppercase;overflow-wrap:anywhere}
 .pb-done p{margin:0 0 6px;color:var(--soft)}
 .pb-done .pb-grp{margin:0 0 10px;font-size:19px;font-weight:800;color:#fff;overflow-wrap:anywhere}
 .pb-done .pb-warn{color:#ffb4b4}
+.pb-done .pb-need{margin:14px 0 0;color:#fff;font-weight:700}
+.pb-qr{width:min(236px,68vw);margin:4px auto 12px;padding:14px;background:#fff;border-radius:18px;box-shadow:0 0 0 8px rgba(200,220,255,.06),0 0 40px rgba(170,200,255,.3)}
+.pb-qr svg{display:block;width:100%;height:auto}
+.pb-done .pb-no{margin:0 0 16px;font-size:13px;font-weight:800;letter-spacing:.16em;color:var(--soft)}
 .pb-again{display:inline-flex;margin-top:22px;padding:10px 18px;border-radius:999px;box-shadow:inset 0 0 0 1px #3a3a44;font-size:14px;font-weight:800;letter-spacing:.04em;transition:box-shadow .2s}
 .pb-again:hover{box-shadow:inset 0 0 0 1px #fff}
 .pb-closed{text-align:center;padding:40px 20px;color:var(--soft);font-weight:700}
 /* Vipps login, before anything else */
 .pb-gate{text-align:center;padding:34px 20px 30px}
-.pb-gate-t{margin:0 0 22px;font-size:clamp(26px,7.4vw,34px);line-height:1.1;font-weight:800;letter-spacing:-.01em;color:#fff}
+.pb-gate-t{margin:0 0 8px;font-size:clamp(26px,7.4vw,34px);line-height:1.1;font-weight:800;letter-spacing:-.01em;color:#fff}
+.pb-gate-s{margin:0 0 22px;font-size:15px;color:var(--soft)}
 .pb-vipps{display:inline-flex;align-items:center;justify-content:center;gap:.3em;width:100%;max-width:340px;height:54px;border:0;border-radius:999px;background:#ff5b24;color:#fff;font:600 17px/1 "DM Sans",system-ui,sans-serif;cursor:pointer;transition:filter .2s,opacity .2s}
 .pb-vipps b{font-weight:800}
 .pb-vipps:hover{filter:brightness(1.06)}
@@ -131,7 +134,8 @@
 
 <section class="pb-card pb-gate" id="pb-gate" hidden aria-labelledby="pb-gate-t">
 <span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
-<p class="pb-gate-t" id="pb-gate-t">Meld deg på</p>
+<p class="pb-gate-t" id="pb-gate-t">Få gratisbillett</p>
+<p class="pb-gate-s">Du trenger billetten for å komme inn.</p>
 <button class="pb-vipps" id="pb-vipps" type="button">Logg inn med <b>Vipps</b></button>
 <p class="pb-status" id="pb-gate-status" role="alert"></p>
 </section>
@@ -151,18 +155,20 @@
 </div>
 <p class="pb-from" id="pb-from">Navn og telefon fra Vipps.<button type="button" id="pb-out">Ikke deg?</button></p>
 <div class="pb-hp" aria-hidden="true"><label for="pb-website">Nettside</label><input id="pb-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
-<button class="btn pb-go" id="pb-go" type="submit">Meld meg på</button>
+<button class="btn pb-go" id="pb-go" type="submit">Få gratisbillett</button>
 <p class="pb-status" id="pb-status" role="alert"></p>
 </form>
 
 <section class="pb-card pb-done" id="pb-done" hidden tabindex="-1" aria-labelledby="pb-done-title">
 <span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
-<div class="pb-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-<h2 id="pb-done-title">Du er påmeldt</h2>
+<h2 id="pb-done-title">Du har gratisbillett</h2>
+<div class="pb-qr" id="pb-qr" hidden></div>
+<p class="pb-no" id="pb-no"></p>
 <p class="pb-grp" id="pb-done-group"></p>
 <p id="pb-done-who"></p>
 <p id="pb-done-mail"></p>
-<button class="pb-again" id="pb-again" type="button">Endre påmeldingen</button>
+<p class="pb-need">Du trenger billetten for å komme inn.</p>
+<button class="pb-again" id="pb-again" type="button">Endre billetten</button>
 </section>
 </main>
 <footer class="foot">
@@ -200,7 +206,7 @@ function show(which){ // 'gate', 'form', 'done' or nothing
 }
 function busy(on,label){
   go.disabled=on;form.classList.toggle('pb-busy',on);
-  go.textContent=on?label:(me?'Lagre':'Meld meg på');
+  go.textContent=on?label:(me?'Lagre':'Få gratisbillett');
 }
 function call(method,path,body){
   return fetch(API+path,{method:method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined}).then(function(r){
@@ -226,12 +232,23 @@ function signedIn(j){
   loadDraft();busy(false);show('form');
   if(!f.group.value)f.group.focus();
 }
+// The ticket's QR code, from the backend as path data (one unit per module); the white square around it
+// and two units of margin give the light border scanners need.
+function drawQr(q){
+  var box=$('pb-qr');box.hidden=!q;if(!q)return;
+  var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+  svg.setAttribute('viewBox','-2 -2 '+(q.n+4)+' '+(q.n+4));svg.setAttribute('shape-rendering','crispEdges');
+  svg.setAttribute('role','img');svg.setAttribute('aria-label','QR-kode for billetten');
+  path.setAttribute('d',q.d);path.setAttribute('fill','#09090b');svg.appendChild(path);
+  box.replaceChildren(svg);
+}
 function showDone(sent){ // sent: true/false right after saving, null when showing an earlier sign-up
   f.group.value=me.group;f.email.value=me.email;
+  drawQr(me.qr);$('pb-no').textContent=me.ticket?'Billettnr. '+me.ticket:'';
   $('pb-done-group').textContent=me.group;
   $('pb-done-who').textContent=me.name+' · '+me.phone;
   var m=$('pb-done-mail');
-  if(sent===false){m.className='pb-warn';m.textContent='Vi fikk ikke sendt e-post til '+me.email+'. Sjekk adressen under Endre påmeldingen.'}
+  if(sent===false){m.className='pb-warn';m.textContent='Vi fikk ikke sendt e-post til '+me.email+'. Sjekk adressen under Endre billetten.'}
   else{m.className='';m.textContent=sent?'Bekreftelse sendt til '+me.email+'.':me.email}
   show('done');
 }

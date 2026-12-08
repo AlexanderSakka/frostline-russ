@@ -18,7 +18,9 @@
      noindex. One row per person (each signs up with Vipps), grouped by the group they gave; the group
      sign-ups from before that (a contact and a list of names) are listed under them. Opens with the key in the fragment (#<key>), which the Keychain item
      "frostline-pulebord-admin" holds; the browser keeps it in localStorage after that.
-     The data comes from the Lambda in _source/pulebord/ and never sits in this file. -->
+     The data comes from the Lambda in _source/pulebord/ and never sits in this file.
+     Since 2026-12-08 evening each sign-up is a ticket: its number shows here, and "Inne" once the
+     door has scanned it (billett.html, which uses the same key from this browser). -->
 <style>
 .pl{max-width:1000px;margin:0 auto;padding:calc(var(--bar) + 36px) 16px 72px}
 .pl h1{margin:0 0 6px;font-family:var(--varsity);font-weight:400;font-size:clamp(34px,8vw,56px);line-height:1;text-transform:uppercase}
@@ -46,6 +48,8 @@
 .pl-p a{color:var(--soft);text-decoration:none}
 .pl-p a:hover{color:#fff;text-decoration:underline}
 .pl-p i{font-style:normal;font-size:13px;color:var(--muted)}
+.pl-tk{font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--muted);font-variant-numeric:tabular-nums}
+.pl-inn{font-size:13px;font-weight:800;color:#4ade80}
 .pl-names{margin:0;padding:4px 16px 16px 44px;columns:220px;column-gap:28px;color:var(--soft);font-size:15px}
 .pl-names li{break-inside:avoid;padding:2px 0}
 .pl-h2{margin:34px 0 4px;font-family:var(--varsity);font-weight:400;font-size:20px;text-transform:uppercase}
@@ -74,7 +78,7 @@
 <p class="pl-sum" id="pl-sum"></p>
 <div class="pl-bar">
 <label class="sr" for="pl-q">Søk</label>
-<input class="pl-in" id="pl-q" type="search" placeholder="Søk etter gruppe, navn, telefon eller e-post" autocomplete="off">
+<input class="pl-in" id="pl-q" type="search" placeholder="Søk etter gruppe, navn, telefon, e-post eller billettnr." autocomplete="off">
 <button class="pl-b" id="pl-open" type="button">Vis alle navn</button>
 <button class="pl-b" id="pl-reload" type="button">Oppdater</button>
 <button class="pl-b w" id="pl-csv" type="button">Last ned CSV</button>
@@ -130,16 +134,17 @@ function groups(){ // the people by group (the backend saves each group in one s
 function render(){
   var q=$('pl-q').value.trim().toLowerCase(),gs=groups(),old=(data.old||[]).slice().reverse();
   var oldN=old.reduce(function(n,g){return n+g.people.length},0);
-  $('pl-sum').textContent=gs.length+(gs.length===1?' gruppe':' grupper')+' · '+persons(data.people.length)+
+  var inn=data.people.filter(function(p){return p.checked_in}).length;
+  $('pl-sum').textContent=gs.length+(gs.length===1?' gruppe':' grupper')+' · '+persons(data.people.length)+(inn?' · '+inn+' sjekket inn':'')+
     (oldN?' · '+persons(oldN)+' på gruppelister fra før':'')+(data.open?'':' · stengt');
   var out=[];
   gs.forEach(function(g){
     var gHit=!q||hit(g.name,q);
-    var pHit=q?g.people.filter(function(p){return hit(p.name,q)||hit(p.phone,q)||hit(p.email,q)||hit(p.phone.replace(/\D/g,''),q.replace(/\D/g,'')||'§')}):[];
+    var pHit=q?g.people.filter(function(p){return hit(p.name,q)||hit(p.phone,q)||hit(p.email,q)||hit(p.ticket,q)||hit(p.phone.replace(/\D/g,''),q.replace(/\D/g,'')||'§')}):[];
     if(!gHit&&!pHit.length)return;
     var open=allOpen||(q&&pHit.length);
     var ppl=g.people.map(function(p){
-      return '<li class="pl-p"><b>'+hl(p.name,q)+'</b><a href="tel:'+esc(p.phone.replace(/[^\d+]/g,''))+'">'+hl(p.phone,q)+'</a><a href="mailto:'+esc(p.email)+'">'+hl(p.email,q)+'</a><i>'+when(p.created)+(p.edits?' · endret '+when(p.updated):'')+'</i></li>';
+      return '<li class="pl-p"><b>'+hl(p.name,q)+'</b><a href="tel:'+esc(p.phone.replace(/[^\d+]/g,''))+'">'+hl(p.phone,q)+'</a><a href="mailto:'+esc(p.email)+'">'+hl(p.email,q)+'</a>'+(p.ticket?'<span class="pl-tk">'+hl(p.ticket,q)+'</span>':'')+(p.checked_in?'<span class="pl-inn">Inne '+when(p.checked_in)+'</span>':'')+'<i>'+when(p.created)+(p.edits?' · endret '+when(p.updated):'')+'</i></li>';
     }).join('');
     out.push('<details class="pl-g"'+(open?' open':'')+'><summary><span class="pl-name">'+hl(g.name,q)+'</span><span class="pl-n">'+g.people.length+'</span>'+
       '<span class="pl-meta"><span>Sist påmeldt '+when(g.last)+'</span></span></summary><ol class="pl-ppl">'+ppl+'</ol></details>');
@@ -160,9 +165,9 @@ function render(){
 }
 
 function csv(){
-  var rows=[['Gruppe','Navn','Telefon','E-post','Påmeldt','Sist endret','Kilde']];
-  groups().forEach(function(g){g.people.forEach(function(p){rows.push([g.name,p.name,p.phone,p.email,p.created,p.updated,'Vipps'])})});
-  (data.old||[]).forEach(function(g){g.people.forEach(function(p){rows.push([g.group,p,'','',g.created,g.updated,'Gruppeliste fra '+g.contact.name])})});
+  var rows=[['Gruppe','Navn','Telefon','E-post','Påmeldt','Sist endret','Kilde','Billett','Sjekket inn']];
+  groups().forEach(function(g){g.people.forEach(function(p){rows.push([g.name,p.name,p.phone,p.email,p.created,p.updated,'Vipps',p.ticket||'',p.checked_in||''])})});
+  (data.old||[]).forEach(function(g){g.people.forEach(function(p){rows.push([g.group,p,'','',g.created,g.updated,'Gruppeliste fra '+g.contact.name,'',''])})});
   var text='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')}).join('\r\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
   a.download='julefest-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();

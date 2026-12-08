@@ -3,7 +3,12 @@
 frostlinenorge.no/julefest (`julefest.html`) is where everyone signs themselves up for
 Frostlines julefest, "Årets aller aller siste happening.": they log in with Vipps, which gives their
 name and phone, and type their group and e-mail. One sign-up per person: logging in again shows it,
-and "Endre påmeldingen" changes the group or the e-mail. The person gets a confirmation e-mail.
+and "Endre billetten" changes the group or the e-mail. The person gets a confirmation e-mail.
+
+Since the evening of 2026-12-08 the sign-up is a **free ticket** that people need to get in
+(Alexander): the page says "Få gratisbillett" and "Du trenger billetten for å komme inn.", the
+done card shows the ticket's QR code and number, and the e-mail carries the QR code and a PDF
+ticket (`Frostlines-julefest-billett.pdf`). See "Tickets and the door" below.
 
 The group is free text with the groups already signed up offered as suggestions. It is matched to
 an existing group by its slug (case, spaces and æøå ignored) and saved in that group's spelling, so
@@ -42,10 +47,31 @@ iPhones (Safari's engine, which every in-app browser uses) smeared the FROSTLINE
 into a white block. Its source is `title.html` here; after changing it run
 `python3.14 _source/pulebord/render-title.py` and bump the `?v=` on the image in `julefest.html`.
 
+## Tickets and the door
+
+- A ticket's QR code holds `https://frostlinenorge.no/billett#<token>`: the token is the person's
+  id and a signature made with a key derived from `ADMIN_KEY`. **A new ADMIN_KEY makes every ticket
+  sent so far invalid**, so do not change it before the party.
+- The ticket number (like `R5SL-MV5R`, from the person's id) is on the ticket, the page and the
+  list, and the list's search finds it: for when a code will not scan.
+- At the door: open the list once on each door phone in Safari with the key (the `open` command
+  below, or paste the key in the Nøkkel field, or under "Dørvakt" on the billett page). Then scan
+  tickets with the phone's own camera: the code opens /billett, which calls `POST /sjekk` and shows
+  **GYLDIG** (green, checked in now), **BRUKT** (orange, checked in before, with the time) or
+  **UGYLDIG** (red). A phone without the key only sees "Gratisbillett, Frostlines julefest".
+- The check-in is the `checked_in` time in the person's file; the list shows "Inne" and counts
+  them, and the CSV has it. Changing the group or e-mail later keeps it. To undo one, edit or
+  remove `checked_in` in their `p/<id>.json`.
+- `ticket.py` here draws the QR code (its own encoder, standard library only; checked against
+  macOS's QR reader for versions 1 to 23) and the PDF (written by hand, standard Helvetica). The
+  title at the top of the PDF is `ticket-head.jpg`, made from the page title by
+  `python3.14 _source/pulebord/render-ticket-head.py`; run it and `./deploy.sh` after the title changes.
+
 ## Pieces
 
-- `julefest.html`, `julebord-liste.html` at the repo root: the form and the list. Each has the
-  Lambda's URL in `var API`. `julebord.html` and `pulebord.html` forward to `julefest.html`.
+- `julefest.html`, `julebord-liste.html`, `billett.html` at the repo root: the form, the list and
+  the door check. Each has the Lambda's URL in `var API`. `julebord.html` and `pulebord.html`
+  forward to `julefest.html`.
 - `lambda_function.py` here: the backend, the Lambda **frostline-pulebord** (eu-north-1,
   python3.13, arm64, stdlib and boto3 only), behind the Function URL
   `https://cgjuyrmveyj4kgqodybvo3754y0nutdg.lambda-url.eu-north-1.on.aws`. Its routes are listed at
@@ -129,8 +155,8 @@ To switch it off again, remove `VIPPS` from the environment.
 
 ## Changing the code
 
-`./deploy.sh` here zips `lambda_function.py` and ships it (code only, the environment stays), then
-calls `/status`. The page changes go live with a normal commit and push of this repo.
+`./deploy.sh` here zips `lambda_function.py`, `ticket.py` and `ticket-head.jpg` and ships them
+(code only, the environment stays), then calls `/status`. The page changes go live with a normal commit and push of this repo.
 
 ## Removing a sign-up
 
