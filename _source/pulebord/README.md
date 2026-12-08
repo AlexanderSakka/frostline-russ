@@ -1,20 +1,23 @@
-# Pulebord påmelding
+# Julebord påmelding
 
-frostlinenorge.no/pulebord is where one person per russ group signs the group up for the Pulebord
-party: group name, a contact person (name, e-mail, phone) and the list of people coming, one name
+frostlinenorge.no/julebord is where one person per russ group signs the group up for "Årets absolutt
+aller siste happening, Frostlines julebord": the group's dekknavn, a contact person (name, e-mail, phone) and the list of people coming, one name
 per line. The contact gets a confirmation e-mail with the list and an "Endre listen" link that
 opens the form filled in, so names can be added or taken off later. Each group can sign up once;
 the same name again (case, spaces and æøå ignored) is refused with a pointer to the DM.
 
-Frostline sees every sign-up at frostlinenorge.no/pulebord-liste (search, every name, CSV for
+Frostline sees every sign-up at frostlinenorge.no/julebord-liste (search, every name, CSV for
 Excel), and a copy of each sign-up and change goes to post@frostlinenorge.no.
 
-Built 2026-12-08. Both pages are written by hand, not by `build.py`, and like `personvern.html`
+Built 2026-12-08 as "Pulebord" at /pulebord and renamed the same day (Alexander): the party is
+Frostlines julebord and the group field says Dekknavn. `pulebord.html` and `pulebord-liste.html` now
+only forward to the new addresses, keeping the #fragment. The AWS names below and this folder still
+say pulebord; nobody outside sees them. Both pages are written by hand, not by `build.py`, and like `personvern.html`
 they are in no menu, not in `sitemap.xml`, and `noindex`: the link goes out in DMs.
 
 ## Pieces
 
-- `pulebord.html`, `pulebord-liste.html` at the repo root: the form and the list. Each has the
+- `julebord.html`, `julebord-liste.html` at the repo root: the form and the list. Each has the
   Lambda's URL in `var API`.
 - `lambda_function.py` here: the backend, the Lambda **frostline-pulebord** (eu-north-1,
   python3.13, arm64, stdlib and boto3 only), behind the Function URL
@@ -37,7 +40,7 @@ they are in no menu, not in `sitemap.xml`, and `noindex`: the link goes out in D
 - The list key: the Lambda's `ADMIN_KEY` and the Keychain item `frostline-pulebord-admin`. Open
   the list on this Mac with
 
-      open "https://frostlinenorge.no/pulebord-liste#$(security find-generic-password -s frostline-pulebord-admin -a admin -w)"
+      open "https://frostlinenorge.no/julebord-liste#$(security find-generic-password -s frostline-pulebord-admin -a admin -w)"
 
   The browser keeps the key after that, and the address bar drops it. On another device, paste
   the key in the Nøkkel field once.
