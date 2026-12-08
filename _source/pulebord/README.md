@@ -1,6 +1,6 @@
 # Julefest påmelding
 
-frostlinenorge.no/julefest (which forwards to /julebord) is where everyone signs themselves up for
+frostlinenorge.no/julefest (`julefest.html`) is where everyone signs themselves up for
 Frostlines julefest, "Årets aller aller siste happening.": they log in with Vipps, which gives their
 name and phone, and type their group and e-mail. One sign-up per person: logging in again shows it,
 and "Endre påmeldingen" changes the group or the e-mail. The person gets a confirmation e-mail.
@@ -24,22 +24,28 @@ only forward to the new addresses, keeping the #fragment. The AWS names below an
 say pulebord; nobody outside sees them. Both pages are written by hand, not by `build.py`, and like `personvern.html`
 they are in no menu, not in `sitemap.xml`, and `noindex`: the link goes out in DMs.
 
+The page moved from /julebord to /julefest on the evening of 2026-12-08. `julebord.html` now only
+forwards to /julefest with the query and #fragment, and must stay: `https://frostlinenorge.no/julebord`
+is the redirect URI registered with Vipps, so every Vipps login comes back through it. To drop it,
+add `https://frostlinenorge.no/julefest` as a redirect URI in the Vipps portal first, then change
+`VIPPS_REDIRECT` in the Lambda.
+
 When the link is sent in Messenger, iMessage or Snapchat, the preview shows
 `assets/julefest-og.jpg` (was julebord-og.jpg, kept with the same picture for old cached previews) (1200x630: the tagline over the white snow-capped title) with the title
 "\"Årets aller aller siste happening.\" Frostlines julefest". The image is `og-card.html` here,
-screenshotted at 1200x630; after changing it, bump the `?v=` on `og:image` in `julebord.html` and
-`pulebord.html`. Messenger keeps an old preview for a while: Facebook's Sharing Debugger
+screenshotted at 1200x630; after changing it, bump the `?v=` on `og:image` in `julefest.html`,
+`julebord.html` and `pulebord.html`. Messenger keeps an old preview for a while: Facebook's Sharing Debugger
 (developers.facebook.com/tools/debug, "Scrape again") refreshes it.
 
 The FROSTLINES / JULEFEST title on the page is a picture, `assets/julefest-title.png`, not live SVG:
 iPhones (Safari's engine, which every in-app browser uses) smeared the FROSTLINES line of the SVG
 into a white block. Its source is `title.html` here; after changing it run
-`python3.14 _source/pulebord/render-title.py` and bump the `?v=` on the image in `julebord.html`.
+`python3.14 _source/pulebord/render-title.py` and bump the `?v=` on the image in `julefest.html`.
 
 ## Pieces
 
-- `julebord.html`, `julebord-liste.html` at the repo root: the form and the list. Each has the
-  Lambda's URL in `var API`.
+- `julefest.html`, `julebord-liste.html` at the repo root: the form and the list. Each has the
+  Lambda's URL in `var API`. `julebord.html` and `pulebord.html` forward to `julefest.html`.
 - `lambda_function.py` here: the backend, the Lambda **frostline-pulebord** (eu-north-1,
   python3.13, arm64, stdlib and boto3 only), behind the Function URL
   `https://cgjuyrmveyj4kgqodybvo3754y0nutdg.lambda-url.eu-north-1.on.aws`. Its routes are listed at
@@ -94,6 +100,7 @@ uses the Vipps Login API directly with the Frostline sales unit's own keys.
 
 How it runs: the page asks the Lambda for the Vipps address (`GET /vipps/start`, a signed `state`,
 15 minutes), Vipps sends the browser back to `https://frostlinenorge.no/julebord?code=...&state=...`,
+which forwards to /julefest with the query,
 the page posts both to `POST /vipps/login`, and the Lambda checks the state's signature and age,
 swaps the code for the person's name and phone (`openid name phoneNumber`) and returns a signed pass
 (6 hours) with their sign-up if they have one. `POST /meg` gives the same for a pass the tab kept,

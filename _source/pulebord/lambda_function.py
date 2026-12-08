@@ -1,4 +1,4 @@
-"""Julefest påmelding: the backend behind frostlinenorge.no/julebord (Frostlines julefest, "Årets aller aller siste
+"""Julefest påmelding: the backend behind frostlinenorge.no/julefest (Frostlines julefest, "Årets aller aller siste
 happening."; built as "Pulebord" on 2026-12-08 and renamed the same day, which is why the AWS names
 below still say pulebord).
 
@@ -29,7 +29,8 @@ Routes:
 
 Vipps login: the keys are the SSM SecureString VIPPS_PARAM, JSON {client_id, client_secret,
 subscription_key, msn}, from the sales unit in portal.vippsmobilepay.com; Vipps redirects back to
-SITE/julebord, which must be registered there exactly. The keys are read again every 10 minutes, and
+SITE/julebord, which must be registered there exactly (that page only forwards to /julefest with
+the query, so the Vipps settings did not change when the page moved). The keys are read again every 10 minutes, and
 at once when Vipps turns them down, so new keys stored with vipps-keys.sh work without a deploy.
 A pass is a token this Lambda signs (with a key made from ADMIN_KEY) holding the Vipps id, name and
 phone; the page keeps it for the tab and sends it with every call.
@@ -71,7 +72,7 @@ EVENT = "Frostlines julefest"
 TAGLINE = '"Årets aller aller siste happening."'
 WHEN = "Sandvika, 19. desember kl. 22:00"   # place, date and start, shown under the event name in the e-mail
 DRESS = "Dresscode: russegenser"          # and under that
-PAGE = f"{SITE}/julefest"                 # the address people share; it forwards to /julebord
+PAGE = f"{SITE}/julefest"                 # the page, and the address people share
 
 SMTP_HOST = "mail.frostlinenorge.no"
 SMTP_PORT = 465
@@ -83,7 +84,7 @@ LOGO_URL = "https://frostlinenorge.no/cdn/shop/t/2/assets/frostline-logo-navy-em
 VIPPS = os.environ.get("VIPPS", "") == "1"
 VIPPS_PARAM = os.environ.get("VIPPS_PARAM", "/frostline/vipps-login")
 VIPPS_BASE = os.environ.get("VIPPS_BASE", "https://api.vipps.no")  # https://apitest.vipps.no with test keys
-VIPPS_REDIRECT = f"{SITE}/julebord"
+VIPPS_REDIRECT = f"{SITE}/julebord"   # registered in the Vipps portal; forwards to /julefest
 VIPPS_SCOPE = "openid name phoneNumber"
 PASS_HOURS = 6     # how long a Vipps login lasts on the page before it asks again
 KEYS_TTL = 600     # seconds before the Vipps keys and the mail password are read from SSM again
