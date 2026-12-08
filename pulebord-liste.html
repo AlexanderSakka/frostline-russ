@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pulebord, påmeldte | Frostline</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#09090b">
+<link rel="icon" href="assets/favicon.png?v=6e506e83" type="image/png" sizes="96x96">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,700;9..40,800&family=Graduate&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=649c0059">
+<link rel="stylesheet" href="v-b.css?v=ccf621e3">
+<link rel="stylesheet" href="shop.css?v=a2c7cbe4">
+<!-- The Pulebord sign-ups, for Frostline only. Hand-written; in no menu, not in sitemap.xml,
+     noindex. Opens with the key in the fragment (#<key>), which the Keychain item
+     "frostline-pulebord-admin" holds; the browser keeps it in localStorage after that.
+     The data comes from the Lambda in _source/pulebord/ and never sits in this file. -->
+<style>
+.pl{max-width:1000px;margin:0 auto;padding:calc(var(--bar) + 36px) 16px 72px}
+.pl h1{margin:0 0 6px;font-family:var(--varsity);font-weight:400;font-size:clamp(34px,8vw,56px);line-height:1;text-transform:uppercase}
+.pl-sum{margin:0 0 22px;color:var(--soft);font-weight:700;font-variant-numeric:tabular-nums}
+.pl-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 18px}
+.pl-in{flex:1 1 220px;height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px #2e2e37;color:#fff;font:600 15px "DM Sans",system-ui,sans-serif}
+.pl-in:focus{outline:0;box-shadow:inset 0 0 0 1.5px #fff}
+.pl-b{height:44px;padding:0 16px;border-radius:999px;box-shadow:inset 0 0 0 1px #3a3a44;font-size:14px;font-weight:800;letter-spacing:.03em;white-space:nowrap}
+.pl-b:hover{box-shadow:inset 0 0 0 1px #fff}
+.pl-b.w{background:#fff;color:#09090b;box-shadow:none}
+.pl-list{display:flex;flex-direction:column;gap:8px}
+.pl-g{background:var(--card);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line)}
+.pl-g summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:4px 14px;padding:14px 16px;align-items:center}
+.pl-g summary::-webkit-details-marker{display:none}
+.pl-name{font-weight:800;font-size:17px;overflow-wrap:anywhere}
+.pl-n{font-family:var(--varsity);font-size:20px;text-align:right;font-variant-numeric:tabular-nums}
+.pl-meta{grid-column:1/-1;font-size:14px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px}
+.pl-meta a{color:var(--soft);text-decoration:none}
+.pl-meta a:hover{color:#fff;text-decoration:underline}
+.pl-ppl{margin:0;padding:4px 16px 16px 44px;columns:220px;column-gap:28px;color:var(--soft);font-size:15px}
+.pl-ppl li{break-inside:avoid;padding:2px 0}
+.pl-ppl mark{background:#fff;color:#09090b;border-radius:3px;padding:0 2px}
+.pl-empty,.pl-msg{padding:28px 16px;text-align:center;color:var(--muted);font-weight:700}
+.pl-key{max-width:420px;margin:12px auto 0;display:flex;gap:10px}
+.pl-key[hidden],.pl-main[hidden]{display:none}
+.pl-err{color:#ff8a8a;text-align:center;font-weight:700;margin:12px 0 0}
+.pl-err:empty{display:none}
+</style>
+</head>
+<body class="v-b pp-page">
+<header class="bar"><div class="bar-in">
+<a class="home" href="./" aria-label="Frostline, til forsiden"><img src="assets/frostline-logo-white.png" alt="Frostline" width="992" height="142"></a>
+</div></header>
+<main class="pl">
+<h1>Pulebord</h1>
+<form class="pl-key" id="pl-key" hidden>
+<label class="sr" for="pl-k">Nøkkel</label>
+<input class="pl-in" id="pl-k" type="password" placeholder="Nøkkel" autocomplete="off">
+<button class="pl-b w" type="submit">Åpne</button>
+</form>
+<p class="pl-err" id="pl-err"></p>
+<div class="pl-main" id="pl-main" hidden>
+<p class="pl-sum" id="pl-sum"></p>
+<div class="pl-bar">
+<label class="sr" for="pl-q">Søk</label>
+<input class="pl-in" id="pl-q" type="search" placeholder="Søk etter gruppe eller navn" autocomplete="off">
+<button class="pl-b" id="pl-open" type="button">Vis alle navn</button>
+<button class="pl-b" id="pl-reload" type="button">Oppdater</button>
+<button class="pl-b w" id="pl-csv" type="button">Last ned CSV</button>
+</div>
+<div class="pl-list" id="pl-list"></div>
+</div>
+</main>
+<script>
+(function(){
+var API='https://cgjuyrmveyj4kgqodybvo3754y0nutdg.lambda-url.eu-north-1.on.aws';
+var KEY='pulebord-admin';
+var $=function(id){return document.getElementById(id)};
+var data=null,allOpen=false;
+
+var h=location.hash.replace(/^#(key=)?/,'');
+if(h){localStorage.setItem(KEY,decodeURIComponent(h));history.replaceState(null,'',location.pathname)}
+
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function when(iso){try{return new Date(iso).toLocaleString('nb-NO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return iso}}
+function persons(n){return n===1?'1 person':n+' personer'}
+
+function load(){
+  var k=localStorage.getItem(KEY);
+  if(!k){$('pl-key').hidden=false;$('pl-main').hidden=true;return}
+  $('pl-err').textContent='';
+  fetch(API+'/liste',{headers:{Authorization:'Bearer '+k}}).then(function(r){return r.json().then(function(j){j._s=r.status;return j})}).then(function(j){
+    if(j._s===401){localStorage.removeItem(KEY);$('pl-key').hidden=false;$('pl-main').hidden=true;$('pl-err').textContent='Feil nøkkel.';return}
+    if(!j.ok){$('pl-err').textContent='Fikk ikke hentet listen.';return}
+    data=j;$('pl-key').hidden=true;$('pl-main').hidden=false;render();
+  }).catch(function(){$('pl-err').textContent='Fikk ikke kontakt.'});
+}
+
+function render(){
+  var q=$('pl-q').value.trim().toLowerCase(),groups=data.groups.slice().reverse();
+  $('pl-sum').textContent=data.groups.length+(data.groups.length===1?' gruppe':' grupper')+' · '+persons(data.people)+(data.open?'':' · stengt');
+  var out=[],shown=0;
+  groups.forEach(function(g){
+    var gHit=!q||g.group.toLowerCase().indexOf(q)>=0||g.contact.name.toLowerCase().indexOf(q)>=0;
+    var pHit=q?g.people.filter(function(p){return p.toLowerCase().indexOf(q)>=0}):[];
+    if(!gHit&&!pHit.length)return;
+    shown++;
+    var open=allOpen||(q&&pHit.length);
+    var ppl=g.people.map(function(p){
+      var s=esc(p);
+      if(q&&p.toLowerCase().indexOf(q)>=0){var i=p.toLowerCase().indexOf(q);s=esc(p.slice(0,i))+'<mark>'+esc(p.slice(i,i+q.length))+'</mark>'+esc(p.slice(i+q.length))}
+      return '<li>'+s+'</li>';
+    }).join('');
+    out.push('<details class="pl-g"'+(open?' open':'')+'><summary><span class="pl-name">'+esc(g.group)+'</span><span class="pl-n">'+g.people.length+'</span>'+
+      '<span class="pl-meta"><span>'+esc(g.contact.name)+'</span><a href="tel:'+esc(g.contact.phone.replace(/[^\d+]/g,''))+'">'+esc(g.contact.phone)+'</a><a href="mailto:'+esc(g.contact.email)+'">'+esc(g.contact.email)+'</a><span>'+when(g.created)+(g.edits?' · endret '+when(g.updated):'')+'</span></span></summary>'+
+      '<ol class="pl-ppl">'+ppl+'</ol></details>');
+  });
+  $('pl-list').innerHTML=out.length?out.join(''):'<p class="pl-empty">'+(data.groups.length?'Ingen treff.':'Ingen påmeldte ennå.')+'</p>';
+}
+
+function csv(){
+  var rows=[['Gruppe','Nr','Navn','Kontaktperson','Telefon','E-post','Påmeldt','Sist endret']];
+  data.groups.forEach(function(g){g.people.forEach(function(p,i){rows.push([g.group,i+1,p,g.contact.name,g.contact.phone,g.contact.email,g.created,g.updated])})});
+  var text='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')}).join('\r\n');
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+  a.download='pulebord-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();
+}
+
+$('pl-key').addEventListener('submit',function(e){e.preventDefault();var v=$('pl-k').value.trim();if(v){localStorage.setItem(KEY,v);$('pl-k').value='';load()}});
+$('pl-q').addEventListener('input',render);
+$('pl-reload').addEventListener('click',load);
+$('pl-csv').addEventListener('click',csv);
+$('pl-open').addEventListener('click',function(){allOpen=!allOpen;this.textContent=allOpen?'Skjul navn':'Vis alle navn';render()});
+load();
+})();
+</script>
+</body>
+</html>
