@@ -88,7 +88,8 @@ To switch it on (Alexander, in this order):
 
 1. portal.vippsmobilepay.com > For developers > the Frostline sales unit > Set up login (or
    Activate Login) > Settings > Edit: add the redirect URI `https://frostlinenorge.no/julebord`
-   exactly (no slash at the end), and `http://localhost:8765/julebord` for testing here. Save.
+   exactly (no slash at the end), keep client_secret_basic (the Lambda sends Basic auth), Save.
+   No localhost URI: the Lambda always sends Vipps back to SITE/julebord.
 2. In Terminal: `sh ~/frostline-russ/_source/pulebord/vipps-keys.sh`, and paste the MSN, Client ID,
    Client Secret and subscription key from Show keys on the same sales unit. They go straight into
    the SSM SecureString `/frostline/vipps-login`, which the Lambda's role may read.
