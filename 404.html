@@ -8,7 +8,7 @@
 <script>(function(){
   var l=location,own=["", "zip-hoodie", "hoodie", "crewneck", "bukse", "shorts", "t-skjorte", "longsleeve", "singlet", "collegejakke", "storrelser", "a", "b"],p=l.pathname.replace(/\.html$/i,'').replace(/\/+$/,'').slice(1).toLowerCase();
   if(own.indexOf(p)>=0&&l.pathname!=='/'+p)l.replace('/'+p+l.search+l.hash);
-  else l.replace("https://skole.frostlinenorge.no"+l.pathname+l.search+l.hash);
+  else l.replace("https://skole.frostlinenorge.no"+l.pathname+l.search);
 })()</script>
 <noscript><meta http-equiv="refresh" content="0; url=https://skole.frostlinenorge.no/"></noscript>
 </head>

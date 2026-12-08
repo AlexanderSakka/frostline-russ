@@ -195,9 +195,12 @@ and www are still listed there, so pointing the DNS back at Shopify would undo t
 Links made before that keep working:
 
 - **The store's old links** (`"forward": true`): `404.html` sends any path this site does not
-  have to the store at the same path, query and #fragment (a product, the cart, the
-  order-status link in an order e-mail, `/<school>`), and one of this site's own pages written
-  differently (`/Hoodie`, `/hoodie/`) to that page. The school short links the store handed
+  have to the store at the same path and query (a product, the cart, the order-status link in
+  an order e-mail, `/<school>`), and one of this site's own pages written differently
+  (`/Hoodie`, `/hoodie/`) to that page. The #fragment is dropped on the way to the store: a
+  Supabase sign-in link for the staff page carries its access token after the `#`, and one
+  that lands on a missing path must not take it to Shopify's scripts and trackers. The store
+  uses no fragments; this site's own pages keep theirs. The school short links the store handed
   out, `"store_links"`, also get a page each (`lorenskog.html`...) that forwards with a
   0-second refresh, so they work without JavaScript and in link previews. A new school needs
   nothing here: its `/<slug>` goes through `404.html`. Pictures cannot be forwarded that way,

@@ -1034,7 +1034,10 @@ if not os.path.exists(f'{SITE}/CNAME') or open(f'{SITE}/CNAME').read().strip() !
 # its e-mails. With "forward" set they keep working:
 #  - 404.html, for a path this site does not have: one of its own pages written differently
 #    (/Hoodie, /hoodie/, /hoodie.html) goes to that page; anything else goes on to the store at
-#    the same path, query and #fragment. Without JavaScript it sends you to the store's front.
+#    the same path and query, but NOT the #fragment: a Supabase sign-in link for the staff page
+#    carries its access token there, and one that lands on a missing path must not hand it to
+#    the store's scripts and trackers (2026-11-29). The store uses no fragments. Our own pages
+#    keep theirs (#navy). Without JavaScript it sends you to the store's front.
 #  - the short links in "store_links" also get a page of their own that forwards with a
 #    0-second refresh, so they answer 200 and work without JavaScript and in link previews.
 # (Pictures cannot be forwarded like that: the e-mail signature logos the store served are kept
@@ -1076,7 +1079,7 @@ if site.get('forward'):
 <script>(function(){{
   var l=location,own={json.dumps(OWN)},p=l.pathname.replace(/\\.html$/i,'').replace(/\\/+$/,'').slice(1).toLowerCase();
   if(own.indexOf(p)>=0&&l.pathname!=='/'+p)l.replace('/'+p+l.search+l.hash);
-  else l.replace({json.dumps(to)}+l.pathname+l.search+l.hash);
+  else l.replace({json.dumps(to)}+l.pathname+l.search);
 }})()</script>
 <noscript><meta http-equiv="refresh" content="0; url={E(SKOLE)}"></noscript>
 </head>
