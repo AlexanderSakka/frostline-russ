@@ -63,7 +63,7 @@
 <p class="pl-sum" id="pl-sum"></p>
 <div class="pl-bar">
 <label class="sr" for="pl-q">Søk</label>
-<input class="pl-in" id="pl-q" type="search" placeholder="Søk etter gruppe eller navn" autocomplete="off">
+<input class="pl-in" id="pl-q" type="search" placeholder="Søk etter dekknavn eller navn" autocomplete="off">
 <button class="pl-b" id="pl-open" type="button">Vis alle navn</button>
 <button class="pl-b" id="pl-reload" type="button">Oppdater</button>
 <button class="pl-b w" id="pl-csv" type="button">Last ned CSV</button>
@@ -119,7 +119,7 @@ function render(){
 }
 
 function csv(){
-  var rows=[['Gruppe','Nr','Navn','Kontaktperson','Telefon','E-post','Påmeldt','Sist endret']];
+  var rows=[['Dekknavn','Nr','Navn','Kontaktperson','Telefon','E-post','Påmeldt','Sist endret']];
   data.groups.forEach(function(g){g.people.forEach(function(p,i){rows.push([g.group,i+1,p,g.contact.name,g.contact.phone,g.contact.email,g.created,g.updated])})});
   var text='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')}).join('\r\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));

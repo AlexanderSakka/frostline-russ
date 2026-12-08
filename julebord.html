@@ -93,7 +93,7 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 
 <form class="pb-card" id="pb-form" novalidate>
 <div class="pb-f">
-<label for="pb-group">Gruppenavn</label>
+<label for="pb-group">Dekknavn</label>
 <input class="pb-in" id="pb-group" name="group" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="pb-group-err">
 <p class="pb-err" id="pb-group-err"></p>
 </div>
@@ -162,7 +162,7 @@ people.addEventListener('blur',function(){
 });
 
 var MSG={
-  group:{required:'Skriv gruppenavnet.'},
+  group:{required:'Skriv dekknavnet.'},
   name:{required:'Skriv navnet ditt.'},
   email:{invalid:'Sjekk e-postadressen.'},
   phone:{invalid:'Sjekk telefonnummeret.'},
