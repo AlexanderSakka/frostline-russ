@@ -49,7 +49,7 @@
 .pb-card{position:relative;border:1px solid transparent;background:linear-gradient(180deg,#18181e,#121216) padding-box,linear-gradient(180deg,rgba(214,228,255,.3),rgba(255,255,255,.06) 30%,rgba(255,255,255,.04)) border-box;border-radius:var(--r);box-shadow:0 30px 90px rgba(0,0,0,.5),0 0 60px rgba(140,180,255,.05);padding:22px 18px 24px}
 @media(min-width:560px){.pb-card{padding:30px 28px 30px}}
 /* snow resting on the card's top edge */
-.pb-ledge{position:absolute;left:18px;right:18px;top:-9px;height:16px;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.pb-ledge{position:absolute;left:22px;right:22px;top:-6px;height:11px;pointer-events:none;opacity:.85;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
 .pb-ledge svg{display:block;width:100%;height:100%}
 .pb-go{position:relative;overflow:hidden}
 .pb-go::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:45%;background:linear-gradient(100deg,transparent,rgba(150,185,235,.38),transparent);transform:skewX(-20deg);transition:left .8s ease}
@@ -120,18 +120,18 @@ textarea.pb-in{height:auto;min-height:280px;padding:14px 16px;line-height:1.65;r
 <linearGradient id="pb-ice1" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="140.7"><stop offset="0" stop-color="#f6f9fd"/><stop offset=".55" stop-color="#bccbe0"/><stop offset="1" stop-color="#eaf0f8"/></linearGradient>
 <linearGradient id="pb-ice2" gradientUnits="userSpaceOnUse" x1="0" y1="176.7" x2="0" y2="312.8"><stop offset="0" stop-color="#f6f9fd"/><stop offset=".55" stop-color="#bccbe0"/><stop offset="1" stop-color="#eaf0f8"/></linearGradient>
 <filter id="pb-snowcap" filterUnits="userSpaceOnUse" x="0" y="0" width="1000" height="339" color-interpolation-filters="sRGB">
-<feOffset in="SourceAlpha" dy="-11" result="up"/>
-<feOffset in="SourceAlpha" dy="4" result="down"/>
+<feOffset in="SourceAlpha" dy="-9" result="up"/>
+<feOffset in="SourceAlpha" dy="3" result="down"/>
 <feComposite in="up" in2="down" operator="out" result="band"/>
-<feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="7" result="noise"/>
-<feDisplacementMap in="band" in2="noise" scale="11" xChannelSelector="R" yChannelSelector="G" result="lumpy"/>
-<feGaussianBlur in="lumpy" stdDeviation="2.4" result="soft"/>
-<feComponentTransfer in="soft" result="cap"><feFuncA type="linear" slope="6" intercept="-2.3"/></feComponentTransfer>
-<feOffset in="cap" dy="3" result="low"/>
-<feFlood flood-color="#5f86bd" flood-opacity=".75"/>
+<feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="7" result="noise"/>
+<feDisplacementMap in="band" in2="noise" scale="9" xChannelSelector="R" yChannelSelector="G" result="lumpy"/>
+<feGaussianBlur in="lumpy" stdDeviation="2" result="soft"/>
+<feComponentTransfer in="soft" result="cap"><feFuncA type="linear" slope="4" intercept="-1.4"/></feComponentTransfer>
+<feOffset in="cap" dy="2.5" result="low"/>
+<feFlood flood-color="#6a8fc3" flood-opacity=".55"/>
 <feComposite in2="low" operator="in"/>
 <feComposite in2="SourceAlpha" operator="in" result="shade"/>
-<feFlood flood-color="#fff"/>
+<feFlood flood-color="#fff" flood-opacity=".96"/>
 <feComposite in2="cap" operator="in" result="snow"/>
 <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/><feMergeNode in="snow"/></feMerge>
 </filter>
