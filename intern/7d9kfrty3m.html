@@ -92,6 +92,23 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
 .hode { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .hode h1 { font-size: 22px; }
 @media (max-width: 640px) { .lenke-rad { grid-template-columns: 1fr; } }
+/* Ordreoversikt til bilag (2026-12-09): skrives ut eller lagres som PDF. */
+.fakta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 0; }
+.fakta dt { color: var(--dempet); font-size: 13px; }
+.fakta dd { margin: 0; }
+table.bilag th.tall, table.bilag td.tall { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.bilag tfoot td { font-weight: 700; border-bottom: 0; }
+table.bilag tfoot tr:first-child td { border-top: 2px solid var(--tekst); }
+#bilag h2 { font-size: 17px; }
+#bilag .status:empty { display: none; }
+@media print {
+  .ikke-utskrift, .topp .meg, .topp strong { display: none !important; }
+  body { font-size: 12px; }
+  .topp { border: 0; }
+  main { padding-block: 0; gap: 14px; }
+  th, td { padding: 4px 6px; }
+  tr { break-inside: avoid; }
+}
 </style>
 </head>
 <body>
@@ -299,6 +316,8 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <p class="hint">Hele bestillingen med ett plagg per rad: trykk, størrelse og egennavn, i variantskjemaets oppsett. Last den opp i produksjonen der variantskjemaet går; den erstatter både bestillingsskjemaet og variantskjemaet. Uten navn og mobilnummer på dem som bestilte.</p>
     <p class="status" id="g-prod-status"></p>
     <div class="rad" id="g-prod-klar"></div>
+    <div class="rad"><a class="knapp" id="g-bilag-apne">Ordreoversikt til bilag</a><button class="knapp" id="g-bilag-kopier">Kopier lenken til fakturaoversikten</button></div>
+    <p class="hint">Plagg, antall, pris og sum med mva skilt ut, og de to fakturaene, uten navn på dem som bestilte: grunnlaget for bilaget når salget føres som inntekt. Lenken åpner oversikten for personalet og kan limes inn i fakturaoversikten.</p>
   </div>
 
   <div class="kort" id="g-trykkvalg-kort">
@@ -332,6 +351,34 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <h2>Slett gruppen</h2>
     <p class="hint">Sletter gruppen med plagg, priser og alle bestillinger. Kan ikke angres.</p>
     <div class="rad"><button class="knapp fare" id="g-slett">Slett gruppen</button></div>
+  </div>
+</main>
+
+<!-- Ordreoversikt til bilag (2026-12-09): ?bilag=<kortnavn>, lenken som står i fakturaoversikten. -->
+<main class="indre" id="bilag" hidden>
+  <div class="rad ikke-utskrift"><button class="tilbake" id="b-til-gruppe">Til gruppen</button><button class="tilbake" id="b-til-oversikt">Alle grupper</button></div>
+  <div class="hode"><h1 id="b-tittel">Ordreoversikt til bilag</h1></div>
+  <p class="status" id="b-status"></p>
+  <div class="ikke-utskrift" id="b-handling" hidden>
+    <div class="rad"><button class="knapp hoved" id="b-skriv-ut">Skriv ut eller lagre som PDF</button><button class="knapp" id="b-kopier">Kopier lenken til fakturaoversikten</button></div>
+    <p class="hint">Oversikten viser alltid bestillingene slik de står nå. Lagre en PDF når fakturaen lages, så bilaget ikke endrer seg om gruppen endrer noe etterpå. Lenken: <code id="b-lenke"></code></p>
+  </div>
+  <div id="b-innhold" hidden>
+    <dl class="fakta" id="b-fakta"></dl>
+    <h2 style="margin-top:18px">Bestilt</h2>
+    <div class="tabell"><table class="bilag">
+      <thead><tr><th>Plagg</th><th>Variant</th><th class="tall">Antall</th><th class="tall">Pris per stk.</th><th class="tall">Sum inkl. mva</th></tr></thead>
+      <tbody id="b-rader"></tbody>
+      <tfoot id="b-sum"></tfoot>
+    </table></div>
+    <p class="status feil" id="b-varsel"></p>
+    <h2 style="margin-top:6px">Fakturaen</h2>
+    <div class="tabell"><table class="bilag">
+      <thead><tr><th></th><th>Forfall</th><th class="tall">Eks. mva</th><th class="tall">Mva 25 %</th><th class="tall">Inkl. mva</th></tr></thead>
+      <tbody id="b-faktura"></tbody>
+      <tfoot id="b-faktura-sum"></tfoot>
+    </table></div>
+    <p class="hint" style="margin-top:10px">Prisene er inkludert 25 % mva. Mva er regnet av hver faktura og rundet til hele øre. Navn og mobilnummer på dem som bestilte står ikke her.</p>
   </div>
 </main>
 
@@ -1141,6 +1188,100 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   rot.FrostlineProduksjon = { lagArk, tilExcel, filnavn };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
+<script>/* Ordreoversikt til bilag: hva en gruppe har bestilt, summert per plagg, variant og pris, med
+ * mva skilt ut og fakturaen i to deler.
+ *
+ * Mathilde, 2026-12-09: oversikten er grunnlaget for bilaget når salget føres som inntekt, og
+ * lenken til den skal stå i fakturaoversikten. Personalsiden viser den på ?bilag=<kortnavn>.
+ *
+ * Uten navn og mobilnummer på dem som bestilte. Et bilag oppbevares i fem år, mens
+ * bestillingssystemet anonymiserer gruppen seks måneder etter fristen. Linjene står igjen etter
+ * anonymiseringen, så oversikten er den samme før og etter.
+ *
+ * Prisene i bestillingssystemet er hele kroner inkludert 25 % mva. Fakturaen deles som på
+ * klesansvarlig-siden: første halvdel rundes opp, så delene går opp i summen. Mva regnes av hver
+ * faktura for seg og rundes til hele øre; totalraden er summen av de to, så tabellen går opp.
+ *
+ * Vanlig skript, ikke modul: legger FrostlineBilag på globalThis (lag-admin.mjs bygger det inn i
+ * personalsiden; russeklaer/test.mjs laster det med vm).
+ */
+(function (rot) {
+  const MVA = 0.25;
+
+  /** Et beløp i kroner inkl. mva delt i eks. mva og mva, i øre så ingenting rundes to ganger. */
+  function mvaDel(inkl) {
+    const ore = Math.round(Number(inkl) * 100) || 0;
+    const eks = Math.round(ore / (1 + MVA));
+    return { inkl: ore / 100, eks: eks / 100, mva: (ore - eks) / 100 };
+  }
+  const delSum = sum => { const en = Math.ceil(sum / 2); return [en, sum - en]; };
+  const tall = x => Number(x) || 0;
+
+  /** «1 398,00 kr» (norsk tallformat, alltid to desimaler). */
+  const kr = x => tall(x).toLocaleString('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kr';
+  /** «1. januar 2027» fra «2027-01-01» eller en full ISO-tid. */
+  const dato = iso => {
+    if (!iso) return '';
+    const s = String(iso);
+    const d = new Date(s.length === 10 ? s + 'T12:00' : s);
+    return isNaN(d) ? '' : d.toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Oslo' });
+  };
+
+  /**
+   * cr: svaret fra hent_cr_data (bestillinger med linjer, produkter i katalogens rekkefølge).
+   * g:  gruppens rad (id, navn, cr_navn, frist, apen, faktura2_dato); uten den brukes cr.gruppe.
+   */
+  function lagBilag(cr, g) {
+    const grp = g || {};
+    const cg = (cr && cr.gruppe) || {};
+    const bestillinger = ((cr && cr.bestillinger) || []);
+    // Plaggene i katalogens rekkefølge; plagg som ikke står i katalogen lenger kommer til slutt.
+    const rekke = new Map();
+    ((cr && cr.produkter) || []).forEach((p, i) => { if (!rekke.has(p.produkt)) rekke.set(p.produkt, i); });
+    const rader = new Map();
+    let plagg = 0, linjesum = 0, utenPris = 0, forste = '', siste = '';
+    bestillinger.forEach(b => {
+      if (b.tid && (!forste || b.tid < forste)) forste = b.tid;
+      [b.tid, b.endret, b.trykkValgt].forEach(t => { if (t && t > siste) siste = t; });
+      (b.linjer || []).forEach(l => {
+        const antall = tall(l.antall), pris = tall(l.pris);
+        const sum = l.sum != null && l.sum !== '' ? tall(l.sum) : antall * pris;
+        const variant = String(l.variant || '').trim() || 'Standard';
+        const nokkel = [l.produkt, variant, pris].join('\u0001');
+        const r = rader.get(nokkel) || { produkt: String(l.produkt || ''), variant, pris, antall: 0, sum: 0 };
+        r.antall += antall; r.sum += sum; rader.set(nokkel, r);
+        plagg += antall; linjesum += sum;
+        if (!pris && antall) utenPris += antall;
+      });
+    });
+    const sortert = [...rader.values()].sort((a, b) => {
+      const ra = rekke.has(a.produkt) ? rekke.get(a.produkt) : 1e9, rb = rekke.has(b.produkt) ? rekke.get(b.produkt) : 1e9;
+      return ra - rb || a.produkt.localeCompare(b.produkt, 'nb') || a.variant.localeCompare(b.variant, 'nb') || a.pris - b.pris;
+    });
+    // Fakturaen gjelder det bestillingene står med (som på klesansvarlig-siden).
+    const total = bestillinger.reduce((a, b) => a + tall(b.sum), 0);
+    const [en, to] = delSum(total);
+    const faktura2 = grp.faktura2_dato || (cr && cr.faktura2) || '';
+    const faktura = [
+      Object.assign({ navn: 'Faktura 1 (50 %)', forfall: 'Når bestillingen er stengt' }, mvaDel(en)),
+      Object.assign({ navn: 'Faktura 2 (50 %)', forfall: faktura2 ? dato(faktura2) : 'En måned etter faktura 1' }, mvaDel(to))
+    ];
+    const sumFaktura = ['inkl', 'eks', 'mva'].reduce((a, k) => { a[k] = Math.round(faktura.reduce((s, f) => s + f[k] * 100, 0)) / 100; return a; }, {});
+    return {
+      gruppe: { id: grp.id || cg.id || '', navn: grp.navn || cg.navn || '', crNavn: grp.cr_navn != null ? grp.cr_navn : (cg.crNavn || ''),
+        frist: grp.frist || '', apen: grp.apen != null ? !!grp.apen : !!(cr && cr.apenFlagg) },
+      rader: sortert, bestillinger: bestillinger.length, plagg, total, linjesum, avvik: total !== linjesum, utenPris,
+      faktura, sumFaktura, forste, siste
+    };
+  }
+
+  /** Filnavnet PDF-en får når siden lagres (dokumenttittelen): «Ordreoversikt, <gruppe>, <dato>». */
+  const tittel = (gruppenavn, naa) => ('Ordreoversikt, ' + gruppenavn + ', ' + (naa || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }))
+    .replace(/[\\/:*?"<>|]/g, '-');
+
+  rot.FrostlineBilag = { lagBilag, mvaDel, delSum, kr, dato, tittel };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
 (() => {
   const SUPABASE = { url: "https://qgkjmbhqcxdppxnzehti.supabase.co", nokkel: "sb_publishable_yuqEq50eErg7tW5tjwWn3A_TcMNDU5M" };
@@ -1149,9 +1290,21 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   const $ = id => document.getElementById(id);
   const S = { grupper: [], valgt: null, sideUrl: '' };
 
+  const TITTEL = document.title;
   function vis(id) {
-    ['laster', 'kode', 'logg-inn', 'ingen-tilgang', 'oversikt', 'gruppe'].forEach(x => { $(x).hidden = x !== id; });
+    ['laster', 'kode', 'logg-inn', 'ingen-tilgang', 'oversikt', 'gruppe', 'bilag'].forEach(x => { $(x).hidden = x !== id; });
+    if (id !== 'bilag') document.title = TITTEL;
+    if (id === 'oversikt' || id === 'gruppe') settAdresse(null);
     window.scrollTo(0, 0);
+  }
+  // Adresselinjen: ?bilag=<kortnavn> mens ordreoversikten vises, så lenken kan kopieres og siden
+  // lastes på nytt der den var; borte når personalet går videre til gruppene. Bare bilag-delen røres.
+  function settAdresse(bilagId) {
+    const q = new URLSearchParams(location.search);
+    if ((q.get('bilag') || null) === (bilagId || null)) return;
+    if (bilagId) q.set('bilag', bilagId); else q.delete('bilag');
+    const s = q.toString();
+    history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash);
   }
   function el(tag, attrs, ...barn) {
     const e = document.createElement(tag);
@@ -1206,6 +1359,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     if (!tilgang) { vis('kode'); $('kode-felt').focus(); return; }
     const inn = sjekk(await sb.from('innstillinger').select('verdi').eq('navn', 'Side-URL').maybeSingle());
     S.sideUrl = inn ? inn.verdi : '';
+    const bilag = taBilagOnske();
+    if (bilag) { await visBilag(bilag); return; }
     await visOversikt();
   }
   $('kode-skjema').addEventListener('submit', async e => {
@@ -1590,6 +1745,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     $('g-passord').textContent = g.passord || '(ingen)';
     $('g-crlenke').textContent = crLenke(g);
     $('g-apne-cr').href = crLenke(g);
+    $('g-bilag-apne').href = bilagLenke(g.id);
     // Canva-verktøyet ligger ved siden av denne siden (lag-admin.mjs bygger begge).
     $('g-canva').href = location.pathname.replace(/\.html$/, '') + '-canva?gruppe=' + encodeURIComponent(g.id);
     if (!S.prislister) await hentPrislister();
@@ -2157,6 +2313,87 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     status('g-plagg-status', rader.length + ' rader kopiert.', 'ok');
     await visPlagg();
   });
+
+  /* ---------------- Ordreoversikt til bilag (skjema/bilag.js) ---------------- */
+  // Mathilde, 2026-12-09: hva en gruppe har bestilt, som grunnlag for bilaget når salget føres som
+  // inntekt, med en lenke som kan stå i fakturaoversikten. Lenken er ?bilag=<kortnavn>; siden er
+  // like låst som ellers (tilgangskode og innlogging), og ønsket huskes gjennom innloggingen, for
+  // Google og e-postlenken sender tilbake hit uten ?bilag.
+  const BILAG = 'frostline-bilag';
+  const bilagLenke = id => location.origin + location.pathname + '?bilag=' + encodeURIComponent(id);
+  let bilagIMinne = new URLSearchParams(location.search).get('bilag') || null;
+  if (bilagIMinne) { try { localStorage.setItem(BILAG, JSON.stringify({ id: bilagIMinne, utloper: Date.now() + 30 * 60000 })); } catch (e) { /* privat vindu */ } }
+  function taBilagOnske() {
+    let id = bilagIMinne; bilagIMinne = null;
+    try { const b = JSON.parse(localStorage.getItem(BILAG) || 'null'); localStorage.removeItem(BILAG); if (!id && b && b.utloper > Date.now()) id = b.id; } catch (e) { /* ingenting */ }
+    return id;
+  }
+  async function visBilag(id) {
+    vis('bilag'); settAdresse(id);
+    $('b-innhold').hidden = true; $('b-handling').hidden = true; $('b-til-gruppe').hidden = true;
+    $('b-tittel').textContent = 'Ordreoversikt til bilag';
+    $('b-lenke').textContent = bilagLenke(id);
+    status('b-status', 'Henter …');
+    try {
+      const g = sjekk(await sb.from('grupper').select('*').eq('id', id).maybeSingle());
+      if (!g) throw new Error('Fant ingen gruppe med kortnavnet «' + id + '». Sjekk lenken.');
+      const cr = sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode }));
+      if (!cr || !cr.ok) throw new Error((cr && cr.feil) || 'Fikk ikke hentet bestillingene.');
+      const B = window.FrostlineBilag;
+      const b = B.lagBilag(cr, g);
+      S.bilag = { id: g.id, data: b };
+      tegnBilag(b);
+      document.title = B.tittel(g.navn);
+      $('b-til-gruppe').hidden = false;
+      status('b-status', '');
+      $('b-handling').hidden = false; $('b-innhold').hidden = false;
+    } catch (e) { status('b-status', e.message, 'feil'); }
+  }
+  function tegnBilag(b) {
+    const B = window.FrostlineBilag, kr = B.kr;
+    const tallTd = tekst => el('td', { class: 'tall', text: tekst });
+    $('b-tittel').textContent = 'Ordreoversikt: ' + b.gruppe.navn;
+    const fakta = [
+      ['Kunde', b.gruppe.navn],
+      ['Kortnavn', b.gruppe.id],
+      ['Klesansvarlig', b.gruppe.crNavn || '(ikke satt)'],
+      ['Bestillinger', b.bestillinger + ', til sammen ' + b.plagg + ' plagg'],
+      ['Bestilt', b.forste ? B.dato(b.forste) + (b.siste && B.dato(b.siste) !== B.dato(b.forste) ? ' til ' + B.dato(b.siste) : '') : 'Ingen bestillinger ennå'],
+      ['Frist', b.gruppe.frist ? B.dato(b.gruppe.frist) : '(ingen)'],
+      ['Bestillingen', b.gruppe.apen ? 'Åpen (kan fortsatt endres)' : 'Stengt'],
+      ['Hentet', new Date().toLocaleString('nb-NO', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Oslo' })]
+    ];
+    const dl = $('b-fakta'); dl.textContent = '';
+    fakta.forEach(([k, v]) => dl.append(el('dt', { text: k }), el('dd', { text: v })));
+    const rot = $('b-rader'); rot.textContent = '';
+    b.rader.forEach(r => rot.append(el('tr', {},
+      el('td', { text: r.produkt }), el('td', { text: r.variant }), tallTd(r.antall), tallTd(kr(r.pris)), tallTd(kr(r.sum)))));
+    if (!b.rader.length) rot.append(el('tr', {}, el('td', { colspan: 5, class: 'hint', text: 'Ingen bestillinger ennå.' })));
+    const m = B.mvaDel(b.total), sum = $('b-sum'); sum.textContent = '';
+    sum.append(
+      el('tr', {}, el('td', { colspan: 2, text: 'Sum inkl. mva' }), tallTd(b.plagg), el('td'), tallTd(kr(b.total))),
+      el('tr', {}, el('td', { colspan: 4, class: 'hint', text: 'Herav mva 25 %' }), tallTd(kr(m.mva))),
+      el('tr', {}, el('td', { colspan: 4, class: 'hint', text: 'Sum eks. mva' }), tallTd(kr(m.eks))));
+    const varsel = [];
+    if (b.avvik) varsel.push('Linjene summerer til ' + kr(b.linjesum) + ', bestillingene til ' + kr(b.total) + '. Sjekk før fakturaen lages.');
+    if (b.utenPris) varsel.push(b.utenPris + ' plagg står med pris 0 kr. Sjekk prisen før fakturaen lages.');
+    if (b.gruppe.apen && b.bestillinger) varsel.push('Bestillingen er fortsatt åpen, så tallene kan endre seg.');
+    $('b-varsel').textContent = varsel.join(' ');
+    const fr = $('b-faktura'); fr.textContent = '';
+    b.faktura.forEach(f => fr.append(el('tr', {}, el('td', { text: f.navn }), el('td', { text: f.forfall }), tallTd(kr(f.eks)), tallTd(kr(f.mva)), tallTd(kr(f.inkl)))));
+    const fs = $('b-faktura-sum'); fs.textContent = '';
+    fs.append(el('tr', {}, el('td', { colspan: 2, text: 'Totalt' }), tallTd(kr(b.sumFaktura.eks)), tallTd(kr(b.sumFaktura.mva)), tallTd(kr(b.sumFaktura.inkl))));
+  }
+  $('b-skriv-ut').addEventListener('click', () => window.print());
+  $('b-kopier').addEventListener('click', e => kopierTekst($('b-lenke').textContent, e.currentTarget));
+  $('b-til-oversikt').addEventListener('click', visOversikt);
+  $('b-til-gruppe').addEventListener('click', () => { if (S.bilag) visGruppe(S.bilag.id); });
+  // Fra gruppesiden: vanlig klikk viser oversikten her, Ctrl-klikk eller midtklikk gir ny fane.
+  $('g-bilag-apne').addEventListener('click', e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault(); if (S.valgt) visBilag(S.valgt.id);
+  });
+  $('g-bilag-kopier').addEventListener('click', e => { if (S.valgt) kopierTekst(bilagLenke(S.valgt.id), e.currentTarget); });
 
   sb.auth.onAuthStateChange((hendelse) => { if (hendelse === 'SIGNED_IN' && !$('logg-inn').hidden) start(); });
   start().catch(e => { vis('logg-inn'); status('logg-inn-status', e.message, 'feil'); });
