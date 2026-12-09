@@ -87,7 +87,7 @@ function bindKey(){
   });
 }
 function guest(msg){ // no key on this phone: say what this is, and let the door staff put the key in
-  view('','<p class="t">GRATISBILLETT</p><p class="h">Frostlines julefest</p><p class="muted">Du trenger billetten for å komme inn.</p>'+keyForm(msg));
+  view('','<p class="t">BILLETT</p><p class="h">Frostlines julefest</p><p class="muted">Du trenger billetten for å komme inn.</p>'+keyForm(msg));
   bindKey();
 }
 

@@ -82,7 +82,7 @@ WHEN = "Brambanis vei 2, 19. desember kl. 22:00"   # place (1337 Sandvika; was "
 DRESS = "Dresscode: russegenser"          # and under that
 PAGE = f"{SITE}/julefest"                 # the page, and the address people share
 TICKET_URL = f"{SITE}/billett#"           # + token: what a ticket's QR code holds
-TICKET_LABEL = "GRATISBILLETT"
+TICKET_LABEL = "BILLETT"   # over the QR code in the e-mail and on the PDF ("GRATISBILLETT" until 2026-12-09)
 NEED = "Du trenger billetten for å komme inn."   # Alexander's words, on the page, the e-mail and the ticket
 TICKET_FILE = "Frostlines-julefest-billett.pdf"
 
@@ -288,13 +288,14 @@ def ticket_no(pid):
 def confirmation(rec, updated):
     first = rec["name"].split(" ")[0]
     group = rec["group"]
-    # Since 2026-12-08 evening the sign-up is called a free ticket, and you need it to get in (Alexander).
+    # Since 2026-12-08 evening the sign-up is a free ticket, and you need it to get in (Alexander). Since
+    # 2026-12-09 the words say "billett", never "gratisbillett" (Alexander).
     if updated:
         subject = f"{EVENT}: billetten din er endret"
-        lead = "Billetten din er endret. Du har gratisbillett."
+        lead = "Billetten din er endret. Du har billett."
     else:
-        subject = f"{EVENT}: gratisbilletten din"
-        lead = "Du har gratisbillett."
+        subject = f"{EVENT}: billetten din"
+        lead = "Du har billett."
     need = NEED
     number = ticket_no(rec["id"])
     rows = [("Navn", rec["name"]), ("Telefon", rec["phone"]), ("E-post", rec["email"]), ("Gruppe", group)]

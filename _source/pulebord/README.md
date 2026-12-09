@@ -6,8 +6,9 @@ name and phone, and type their group and e-mail. One sign-up per person: logging
 and "Endre billetten" changes the group or the e-mail. The person gets a confirmation e-mail.
 
 Since the evening of 2026-12-08 the sign-up is a **free ticket** that people need to get in
-(Alexander): the page says "Få gratisbillett" and "Du trenger billetten for å komme inn.", the
-done card shows the ticket's QR code and number, and the e-mail carries the QR code and a PDF
+(Alexander). Since 2026-12-09 every text says "billett", never "gratisbillett": the sign-up card
+says "Få din billett" over the Vipps button, with no line under it, the button says "Få billett", the
+done card is headed "Din billett" over "Du trenger billetten for å komme inn." and shows the ticket's QR code and number, and the e-mail carries the QR code and a PDF
 ticket (`Frostlines-julefest-billett.pdf`). See "Tickets and the door" below.
 
 The group is free text with the groups already signed up offered as suggestions. It is matched to
@@ -63,7 +64,7 @@ into a white block. Its source is `title.html` here; after changing it run
   below, or paste the key in the Nøkkel field, or under "Dørvakt" on the billett page). Then scan
   tickets with the phone's own camera: the code opens /billett, which calls `POST /sjekk` and shows
   **GYLDIG** (green, checked in now), **BRUKT** (orange, checked in before, with the time) or
-  **UGYLDIG** (red). A phone without the key only sees "Gratisbillett, Frostlines julefest".
+  **UGYLDIG** (red). A phone without the key only sees "Billett, Frostlines julefest".
 - The check-in is the `checked_in` time in the person's file; the list shows "Inne" and counts
   them, and the CSV has it. Changing the group or e-mail later keeps it. To undo one, edit or
   remove `checked_in` in their `p/<id>.json`.

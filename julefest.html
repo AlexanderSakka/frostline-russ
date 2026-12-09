@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Frostlines julefest</title>
-<meta name="description" content="Gratisbillett til Frostlines julefest, Brambanis vei 2, 19. desember kl. 22:00, &quot;Årets aller aller siste happening.&quot;">
+<meta name="description" content="Billett til Frostlines julefest, Brambanis vei 2, 19. desember kl. 22:00, &quot;Årets aller aller siste happening.&quot;">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://frostlinenorge.no/julefest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Frostline">
 <meta property="og:title" content="&quot;Årets aller aller siste happening.&quot; Frostlines julefest">
-<meta property="og:description" content="Brambanis vei 2, 19. desember kl. 22:00. Dresscode: russegenser. Få gratisbillett.">
+<meta property="og:description" content="Brambanis vei 2, 19. desember kl. 22:00. Dresscode: russegenser. Få billett.">
 <meta property="og:image" content="https://frostlinenorge.no/assets/julefest-og.jpg?v=8965f889">
-<meta property="og:image:alt" content="&quot;Årets aller aller siste happening.&quot; Frostlines julefest, gratisbillett">
+<meta property="og:image:alt" content="&quot;Årets aller aller siste happening.&quot; Frostlines julefest, billett">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://frostlinenorge.no/julefest">
@@ -138,7 +138,7 @@
 
 <section class="pb-card pb-gate" id="pb-gate" hidden aria-labelledby="pb-gate-t">
 <span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
-<p class="pb-gate-t" id="pb-gate-t">Få din gratisbillett</p>
+<p class="pb-gate-t" id="pb-gate-t">Få din billett</p>
 <button class="pb-vipps" id="pb-vipps" type="button">Logg inn med <b>Vipps</b></button>
 <p class="pb-status" id="pb-gate-status" role="alert"></p>
 </section>
@@ -158,7 +158,7 @@
 </div>
 <p class="pb-from" id="pb-from">Navn og telefon fra Vipps.<button type="button" id="pb-out">Ikke deg?</button></p>
 <div class="pb-hp" aria-hidden="true"><label for="pb-website">Nettside</label><input id="pb-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
-<button class="btn pb-go" id="pb-go" type="submit">Få gratisbillett</button>
+<button class="btn pb-go" id="pb-go" type="submit">Få billett</button>
 <p class="pb-status" id="pb-status" role="alert"></p>
 </form>
 
@@ -210,7 +210,7 @@ function show(which){ // 'gate', 'form', 'done' or nothing
 }
 function busy(on,label){
   go.disabled=on;form.classList.toggle('pb-busy',on);
-  go.textContent=on?label:(me?'Lagre':'Få gratisbillett');
+  go.textContent=on?label:(me?'Lagre':'Få billett');
 }
 function call(method,path,body){
   return fetch(API+path,{method:method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined}).then(function(r){
