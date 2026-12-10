@@ -1270,6 +1270,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     $('g-meldinger-kort').hidden = !!g.anonymisert;
     if (g.anonymisert) return;
     const logg = sjekk(await sb.from('gruppe_meldinger').select('steg, sendt, av').eq('gruppe_id', g.id));
+    if (S.valgt !== g) return; // Gruppen er lastet på nytt imens: den nye lastingen tegner.
+    rot.textContent = '';
     const sendt = Object.fromEntries(logg.map(m => [m.steg, m]));
     const neste = M.nesteSteg(g, Object.fromEntries(logg.map(m => [m.steg, m.sendt])));
     const bestillinger = cr.bestillinger || [];
@@ -1664,10 +1666,12 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   async function visTrykk(g) {
     const rot = $('g-trykk'); rot.textContent = '';
     const cr = sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode }));
+    if (S.valgt !== g) return;
     visNavnsjekk(cr);
     visKlar(g, cr);
     visTrykkvalg(g, cr);
     await visMeldinger(g, cr);
+    if (S.valgt !== g) return;
     const min = Number(cr.minimumPerTrykk) || 0;
     if (!min) { rot.append(el('p', { class: 'hint', text: 'Ingen minimum per trykk for denne gruppen.' })); return; }
     const trykk = cr.trykk || [];
@@ -2049,6 +2053,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     if (!g || g.anonymisert) return;
     try {
       const p = sjekk(await sb.rpc('produksjon_oversikt')).grupper.find(x => x.id === g.id);
+      if (S.valgt !== g) return;
+      rot.textContent = '';
       if (!p) { rot.append(el('span', { class: 'hint', text: 'Produksjon: bestillingen er åpen. Når den stenges, får du e-post og kan godkjenne her.' })); return; }
       rot.append(el('span', { class: prodKlar(p) ? 'status ok' : 'hint', text: 'Produksjon: ' + prodStatusTekst(p) }), ...prodKnapper(p, 'g-prod-status'));
     } catch (e) { rot.append(el('span', { class: 'status feil', text: e.message })); }
@@ -2069,6 +2075,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   async function visCanvaLogg(gruppeId) {
     const rot = $('g-canva-logg'); rot.textContent = '';
     const rader = sjekk(await sb.from('canva_importer').select('*').eq('gruppe_id', gruppeId).order('tid', { ascending: false }).limit(20));
+    if (S.valgt.id !== gruppeId) return;
+    rot.textContent = '';
     rader.forEach(r => rot.append(el('tr', {},
       el('td', { text: new Date(r.tid).toLocaleString('nb-NO', { dateStyle: 'short', timeStyle: 'short' }) }),
       el('td', { text: r.epost.split('@')[0] }),
