@@ -66,7 +66,7 @@ tfoot td.hint { font-weight: 600; }
     <dl class="fakta" id="fakta"></dl>
     <h2 style="margin-top:18px">Bestilt</h2>
     <div class="tabell"><table>
-      <thead><tr><th>Plagg</th><th>Variant</th><th class="tall">Antall</th><th class="tall">Pris per stk.</th><th class="tall">Sum inkl. mva</th></tr></thead>
+      <thead><tr><th>Plagg</th><th>Variant</th><th>Størrelse</th><th class="tall">Antall</th><th class="tall">Pris per stk.</th><th class="tall">Sum inkl. mva</th></tr></thead>
       <tbody id="rader"></tbody>
       <tfoot id="sum"></tfoot>
     </table></div>
@@ -77,7 +77,7 @@ tfoot td.hint { font-weight: 600; }
       <tbody id="faktura"></tbody>
       <tfoot id="faktura-sum"></tfoot>
     </table></div>
-    <p class="hint" style="margin-top:10px">Prisene er inkludert 25 % mva. Mva er regnet av hver faktura og rundet til hele øre. Oversikten har ingen navn eller andre opplysninger om dem som bestilte.</p>
+    <p class="hint" style="margin-top:10px">Prisene er inkludert 25 % mva. Mva er regnet av hver faktura og rundet til hele øre. Oversikten har ingen navn eller mobilnummer til dem som bestilte.</p>
   </div>
 </main>
 <script>/* Ordreoversikt til bilag: hva en gruppe har bestilt, summert per plagg, variant og pris, med
@@ -122,6 +122,15 @@ tfoot td.hint { font-weight: 600; }
     return isNaN(d) ? '' : d.toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Oslo' });
   };
 
+  // Størrelsene i vanlig rekkefølge; andre (One size, M/L) etter dem. Én størrelse står alene,
+  // antallet står i egen kolonne: «M», ellers «S × 1, M × 2».
+  const STR = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+  const strPlass = s => { const i = STR.indexOf(s.toUpperCase()); return i < 0 ? STR.length : i; };
+  function strTekst(antallPer) {
+    const liste = [...antallPer].sort((a, b) => strPlass(a[0]) - strPlass(b[0]) || a[0].localeCompare(b[0], 'nb'));
+    return liste.length === 1 ? liste[0][0] : liste.map(([s, n]) => (s || 'uten størrelse') + ' × ' + n).join(', ');
+  }
+
   /** s: svaret fra hent_bilag ({ gruppe, rekkefolge, rader, bestillinger, total, forste, siste }). */
   function lagBilag(s) {
     const svar = s || {};
@@ -135,12 +144,13 @@ tfoot td.hint { font-weight: 600; }
       const antall = tall(l.antall), pris = tall(l.pris), sum = tall(l.sum);
       const variant = String(l.variant || '').trim() || 'Standard';
       const nokkel = [l.produkt, variant, pris].join('\u0001');
-      const r = rader.get(nokkel) || { produkt: String(l.produkt || ''), variant, pris, antall: 0, sum: 0 };
-      r.antall += antall; r.sum += sum; rader.set(nokkel, r);
+      const r = rader.get(nokkel) || { produkt: String(l.produkt || ''), variant, pris, antall: 0, sum: 0, per: new Map() };
+      const str = String(l.storrelse || '').trim();
+      r.antall += antall; r.sum += sum; r.per.set(str, (r.per.get(str) || 0) + antall); rader.set(nokkel, r);
       plagg += antall; linjesum += sum;
       if (!pris && antall) utenPris += antall;
     });
-    const sortert = [...rader.values()].sort((a, b) => {
+    const sortert = [...rader.values()].map(({ per, ...r }) => ({ ...r, storrelser: strTekst(per) })).sort((a, b) => {
       const ra = rekke.has(a.produkt) ? rekke.get(a.produkt) : 1e9, rb = rekke.has(b.produkt) ? rekke.get(b.produkt) : 1e9;
       return ra - rb || a.produkt.localeCompare(b.produkt, 'nb') || a.variant.localeCompare(b.variant, 'nb') || a.pris - b.pris;
     });
@@ -197,13 +207,13 @@ tfoot td.hint { font-weight: 600; }
     ];
     fakta.forEach(([k, v]) => $('fakta').append(el('dt', { text: k }), el('dd', { text: v })));
     b.rader.forEach(r => $('rader').append(el('tr', {},
-      el('td', { text: r.produkt }), el('td', { text: r.variant }), tallTd(r.antall), tallTd(kr(r.pris)), tallTd(kr(r.sum)))));
-    if (!b.rader.length) $('rader').append(el('tr', {}, el('td', { colspan: 5, class: 'hint', text: 'Ingen bestillinger ennå.' })));
+      el('td', { text: r.produkt }), el('td', { text: r.variant }), el('td', { text: r.storrelser }), tallTd(r.antall), tallTd(kr(r.pris)), tallTd(kr(r.sum)))));
+    if (!b.rader.length) $('rader').append(el('tr', {}, el('td', { colspan: 6, class: 'hint', text: 'Ingen bestillinger ennå.' })));
     const m = B.mvaDel(b.total);
     $('sum').append(
-      el('tr', {}, el('td', { colspan: 2, text: 'Sum inkl. mva' }), tallTd(b.plagg), el('td'), tallTd(kr(b.total))),
-      el('tr', {}, el('td', { colspan: 4, class: 'hint', text: 'Herav mva 25 %' }), tallTd(kr(m.mva))),
-      el('tr', {}, el('td', { colspan: 4, class: 'hint', text: 'Sum eks. mva' }), tallTd(kr(m.eks))));
+      el('tr', {}, el('td', { colspan: 3, text: 'Sum inkl. mva' }), tallTd(b.plagg), el('td'), tallTd(kr(b.total))),
+      el('tr', {}, el('td', { colspan: 5, class: 'hint', text: 'Herav mva 25 %' }), tallTd(kr(m.mva))),
+      el('tr', {}, el('td', { colspan: 5, class: 'hint', text: 'Sum eks. mva' }), tallTd(kr(m.eks))));
     const varsel = [];
     if (b.avvik) varsel.push('Linjene summerer til ' + kr(b.linjesum) + ', bestillingene til ' + kr(b.total) + '. Sjekk før fakturaen lages.');
     if (b.utenPris) varsel.push(b.utenPris + ' plagg står med pris 0 kr. Sjekk prisen før fakturaen lages.');
