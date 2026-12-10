@@ -285,7 +285,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <a class="knapp hoved" id="g-canva-import" target="_blank" rel="noopener">Importer fra Canva</a>
     </div>
     <p class="hint" id="g-canva-hint"></p>
-    <div class="tabell"><table><thead><tr><th>Når</th><th>Av</th><th>PDF</th><th>Bilder</th><th>Nye</th><th>Oppdatert</th><th></th></tr></thead><tbody id="g-canva-logg"></tbody></table></div>
+    <div class="tabell"><table><thead><tr><th>Når</th><th>Av</th><th>PDF</th><th>Bilder</th><th>Nye</th><th>Endret</th><th>Skjult</th><th></th></tr></thead><tbody id="g-canva-logg"></tbody></table></div>
   </div>
 
   <div class="kort">
@@ -1646,7 +1646,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     $('g-canva-apne').hidden = !g.canva_lenke; $('g-canva-apne').href = g.canva_lenke || '#';
     $('g-canva-import').href = $('g-canva').href;
     $('g-canva-hint').textContent = g.canva_lenke
-      ? 'I Canva: Del, Last ned, PDF. Trykk så «Importer fra Canva» og velg PDF-en.'
+      ? 'I Canva: Del, Last ned, PDF. Trykk så «Importer fra Canva» og velg PDF-en. Er designet endret, f.eks. med et nytt slagord, gjør du det samme igjen: du ser hva som er nytt, endret eller borte, og bestillingsskjemaet endres først når du godkjenner.'
       : 'Legg inn lenken til gruppens Canva-design under Gruppen, så hører designet til denne gruppen.';
     status('g-status-tekst', ''); status('g-plagg-status', '');
     const fra = $('g-kopier-fra'); fra.length = 1;
@@ -2081,14 +2081,14 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       el('td', { text: new Date(r.tid).toLocaleString('nb-NO', { dateStyle: 'short', timeStyle: 'short' }) }),
       el('td', { text: r.epost.split('@')[0] }),
       el('td', { text: r.pdf_tittel || r.pdf_filnavn || '' }),
-      el('td', { text: r.antall_bilder }), el('td', { text: r.nye }), el('td', { text: r.oppdatert }),
+      el('td', { text: r.antall_bilder }), el('td', { text: r.nye }), el('td', { text: r.oppdatert }), el('td', { text: r.skjult || 0 }),
       el('td', {}, r.pdf_sti ? el('button', { class: 'knapp liten', text: 'Last ned PDF', onclick: async () => {
         const { data, error } = await sb.storage.from('canva-pdf').createSignedUrl(r.pdf_sti, 60, { download: r.pdf_filnavn || 'canva.pdf' });
         if (error) { alert('Fikk ikke hentet PDF-en: ' + error.message); return; }
         location.href = data.signedUrl;
       } }) : '')
     )));
-    if (!rader.length) rot.append(el('tr', {}, el('td', { colspan: 7, class: 'hint', text: 'Ingen importer fra Canva ennå.' })));
+    if (!rader.length) rot.append(el('tr', {}, el('td', { colspan: 8, class: 'hint', text: 'Ingen importer fra Canva ennå.' })));
   }
 
   /* ---------------- Plagg ---------------- */
