@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<!-- Kilde for frostlinenorge.no/bilag. Bygg med: node russeklaer/lag-admin.mjs (fyller inn Supabase og logoen). -->
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Ordreoversikt</title>
+<style>
+:root {
+  --bg: #ffffff; --tekst: #111111; --dempet: #6b6b6b; --linje: #e3e3e3;
+  --fare: #b3261e;
+  --f-tekst: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--tekst); font-family: var(--f-tekst); font-size: 15px; line-height: 1.45; }
+h1, h2 { margin: 0; line-height: 1.25; }
+h1 { font-size: 22px; }
+h2 { font-size: 17px; margin-top: 8px; }
+button { font: inherit; color: inherit; }
+.indre { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+.topp { border-bottom: 1px solid var(--linje); }
+.topp .indre { display: flex; align-items: center; padding-block: 12px; }
+.logo { height: 28px; width: auto; display: block; }
+main { padding-block: 22px 60px; display: grid; gap: 16px; }
+.hint { color: var(--dempet); font-size: 13px; margin: 0; }
+.status { font-size: 14px; margin: 0; }
+.status.feil { color: var(--fare); }
+.status:empty { display: none; }
+.rad { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.knapp { border: 1px solid #111; background: #111; color: #fff; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+.fakta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 0; }
+.fakta dt { color: var(--dempet); font-size: 13px; }
+.fakta dd { margin: 0; }
+.tabell { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid var(--linje); padding: 6px 8px; text-align: left; vertical-align: middle; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--dempet); font-weight: 600; }
+th.tall, td.tall { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+tfoot td { font-weight: 700; border-bottom: 0; }
+tfoot tr:first-child td { border-top: 2px solid var(--tekst); }
+tfoot td.hint { font-weight: 600; }
+@media print {
+  .ikke-utskrift { display: none !important; }
+  body { font-size: 12px; }
+  .topp { border: 0; }
+  main { padding-block: 0; gap: 12px; }
+  th, td { padding: 4px 6px; }
+  tr { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header class="topp"><div class="indre"><img class="logo" alt="Frostline" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAtAAAABnCAMAAAAe2YVKAAADAFBMVEVMaXEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEDAwMAAAAAAAABAQEBAQEBAQEYGBgAAAABAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAHBwcAAAAAAAAAAAAAAAAAAAAAAAAaGhoAAAACAgIAAAAAAAAAAAAAAAAzMzMAAAAAAAAAAABra2sAAAAAAAAAAAAREREDAwMAAAAAAAAAAAADAwMAAAAAAAABAQENDQ0AAAAAAAABAQEFBQUAAAAAAAAuLi4ICAgAAAACAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkJCQAAAAAAAAWFhYTExMAAAAMDAwAAAC0tLSKior///9nZ2eioqL7+/vw8PBKSkri4uI7OzvR0dHc3NzMzMyDg4NUVFTExMRZWVmsrKzp6el5eXlgYGBaWlqurq5WVlaGhoYYGBiSkpKcnJz///8AAAABAQEDAwMEBAQCAgL///+7u7uQkJD9/f38/Pzp6ekUFBTJycn4+Pjn5+f6+vr7+/v39/ccHBwiIiL5+fknJycwMDCDg4NKSkoXFxcLCwvGxsaNjY2Tk5Pq6uppaWnQ0NCXl5dQUFBeXl6ampqcnJxycnJXV1dSUlISEhLU1NTu7u4uLi7Nzc0FBQXg4OCEhIQKCgrR0dGRkZEICAgyMjIPDw9+fn52dnZ9fX309PR1dXU1NTWHh4ewsLDV1dXPz88kJCQ3NzdISEjExMTBwcHw8PBPT08xMTHc3NyFhYX19fVmZmZwcHDLy8u6uro9PT3AwMDy8vKUlJTs7OxVVVXl5eV4eHizs7NGRkZjY2Pa2trm5ubh4eGdnZ1MTEwfHx9NTU2CgoLS0tIVFRWenp6Pj4/Hx8e2trb09PSgoKDt7e2jo6Pj4+OZmZkrKyumpqbo6OiKioqrq6tAQECSkpIzMzPi4uKurq5aWlpZWVlCQkJtbW3Y2Ni+vr57e3uvr69cXFxDCRQ1AAABAHRSTlMAxvxd/QL8AQP+7/wEu/b+4v5x7PkMISlVyT79E94sDrI5/tiBCM0GHPwKZ0P9USCb/XrBitP+pBrl/b+388Ppnfz9HtYy9NwmqcSRSH3DhpfQF9pNW76ObO88H+73Y/J27+n6393v9ePy4vnm6vfc4Ozi+tTz5s7P4dvw8P/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+3OUq+QAAAAlwSFlzAAALEwAACxMBAJqcGAAAIABJREFUeNrtnXl8FUX26Ju287m5SUzC5AriEjCIQQV1RAKM5OEomxuIiI67s/1mfjPvt7z9vX+q+3bLvcAlF0gYCCESNolA2ELQD5vBgEDY921YwyZEZBEUBPWdqr5Ld3X1cpewxRo+jCTdp6tPfe+5p6pOncO1SE5r04dL4TgX98qgF+KX0bM7FuKspXADHT+qzT1chq1AV2osEjuxJLq4FxN4fbNHvd4dBLu47ne2cXD1C4PecKTDFO4l664O6Poel8rBn8cGDbB84EPPd4De0dJf7jrAycu98NAz6vX3PJQUxbXpySEkehNuWQjdg/WYwg1AvBSvlALU4j6nRKdyD6ICh3LTxR65eHDsJL6Mspz2VOzVhyHRxb2ewOuzmxv1bUWAbpWG3LZXSzzq6UiFqdwdiLeSxKOXVaAfRbxofeGjBlWkcs8gXrZ/OVlAbfCnAT42SJCToawcTnAnoQnuMNAwoihuMemoi0OiM7hfofQsp3J5Mbu1HdGpILHAscR0pkQXdyfi3cltAioMAZ3jRLE8auccaGtBT0aARtYXZnenTXQq94QjRYDoFmGgk6A4QUC9OAG9e27i0KFDFwxV/1qg/lfkX+FfDaV/Gv3dsYo3kRwC+mmx8E8VZXo5mjv1/7FA+7tjFeuldPH1tk7GIwPUnO6+UlE21PQZkXZs4trhvNz+bWuiwxKPMd99gV4/366tBImPGyQC0GLfP1UcY76faQe1v1ug+/+hx7b+oYcG6B5/2HpsqEUrq/hTpugc6F+f+/YYq3f4LctGR4AW3X+rGKpXh+a/J9by8iu0JgBo2fMfjOGhuvt/M8Uw0LLwMLl+gSUmVu3Y1n//DQCdhc7UKz4lkeZXZiApDDR69u9xivMpxxAQfZf9gGTAaBS4L2xx9iCfsrGUlwd1tyJalXhllVOJJ+bxYleDRGyhPX9PUJv6B/3x4QjQaei3f7QbiBHpMVjog6av61OKFkaA9vL/rgTNH/mdOwu9RT2TAH0CfmnT3c0eOexySEJn86c4VNawluByZKGSVb5gImPgL1IOaIHeoBTFJa6oSDkHRPfsYDciGdzdfIF7xUyl2Fn/Asqual586FVzokGiUODeNFMJ+BxKXIYl0v4RBjo93tdnDVHQXzRWA/SsIr/VSPmKlbpYgM7bZoac33fytxqgP1MCfp/poM3gpS4ZBgst8ruUYkuiobsbBTEK9Dp4SiLKKlIax6tAb1GUmWeHxdnOlvt8yiEt0LMVXyAecX7o0logul2+YdZM0feap0BYsg0+0KccPGfkKAD/fBUvtjH1z7FEr7DkFEh0ooiz9SDxO4mXW1D+EfGhN8BIxa1N/XNgYHw6oGHAV5nKPjvKp0yICehVSpHZC47SAr1ICfq2nTUZNGV5KS/+Tm8ssIUGoH1Bq9eDz/2HgsZCf6T4/fEra+QqRRkZBXpcdcPwuFpDzaxTCg208mFNzOIaStfhD9lhIPr5fFeKFc+dCiVh1j4loHynub/SVO6mcuDvGzFd7PIIe6xDEs/CZcsahjfY9/TCNixRThfv1EsMAa1shtevjFmVldR7jK/aCaZSD7RP2VM1nrotdEdD9XklRqBnKntHM/o5vvq0clIPtH/UxVKGYhqqt8IwfOaWer2qM0IhoJXleZUNJmNTOfxzhQZa+ae+O5VsFbHa+Oo9OqA3IQnF1UQ0epsR6BPw81ibjOAjGlR+ROkIiHaZj8QDaZJQMgcU+WGpk8fIaBN2Tqaa2v4M7q00iScSNzqUeGEVSNyvSkyhgMaf5zhe39gk9ANYRhro7WYjJaFvYgf6KuuFJTTVAHT9GHhtxuiPnwNfGmfoeWEY6CPVFprYYAR6zrx4NSeh7QB0Sw3QXjGuJqODTKDl2EV5YQD9fpXoDDMbncr1yZGEMXsBqLoaZ0/xot0n4fKh2PZnGD8p8AlRJQaUlTVIikHiRPXbxGWw0B/G8/qMp6xnAP2x2Uh54wKapUMv2m+00LVM1VShPaCIn1ABf4+W6AjQpeaakFlAl8arOS+6nCwLfTBJFhohL1qsBIPKp0B0NxfbRmdwub1k4eBy0OKG4SybwZY7OaD656hbSophyTS3l8SPXg48j4hB4qGAos5hu6VGe5psC73+RlnoaUYLXcvUjYjEazDzgHnhAK1iI0BbWFyRDXTcFvrjmw9o4ASmH35lPfKgbhyL6FSuf7bM530C9B1p6bzLXvRxEIheBHJf4fREhyR+DhLnt3TKM5Y4w088fg96IipRY6FvN6BHsYHGDh1M7o7U8KJ2v/BGAd3yJgMaOrEWE/2RnhONnp5rL/OVs4G+vQdj6bEXfe/zBZWdYKPfoJw9InEESFwTo8SffUD0j9DTFyM9jQItNheg4WI8L1zk9vboGJ2g/GKhw9IkdA4v4+5xG20plt69q8yX1oECL5XE1mEv+How45wORD+osySvDpL5mpUgcUe8Ej1oIJfqarZAiyhvn2Fe+IuFjoiTURkmegrDO0jh7msj89UnwH8eOTbW/pIZFth+iBd5kstw6SRuBIln45D4A5a4jkhMba4uB766M17od2fx90Se/AvQWqK3AtH+y0D0G7pFNhd33wCgbxlob9uK2LsroR8BD2UK8PerkOJdXNsBIl+FJc5cAYDG7PHvjEpMvc2BrjcFGr5W62CCPFmQuqSGB+zGuxwXUJUkSYaemjc7oL1wjexInmggeppS7CvaTr7LtUtij/QU06vOA30nr9D0sSTLhlc+jG3/9+4C9Dsy5i6uQ0/gmUjcbcDEkcR/4M/exyDx0ZBE4yqHnRDR9ALJZNnOZKSq4lu2E736LolYEmPZroQ8V2SydAG20I+U4nlhhh7oT0plr/GVkYzf08sCGnfHcL1sjqF8nSz0rhg+aCJNtCh9A0QHtoMfrZk5p0B4gAd+U+QLfGngWWTbelrxS+Hu4Azgr5PaWVViMUOi2ZSeJbF4u7tA6KSeb2h6Cz3D3EJ/FSvQp5Tl1U43Vg6avxO+Hs8LpUgcaRjoSVUWIIwwAr2mKlkux1eL5v5j7Wc1WnEiKll6+B/MdnjpeskS6L0g7vC5A7reyWjWOaO8uYsMi2WwSn4eRrJot0d+I3ouxMU9LQvgjSj+j408e3/QdxU//QI98jDjLIO95MAFXr4DjxWE48t8BUiEbwNaIqIlwkufM3zqiccPEq9EJFKTQhGV/rhWJ6Rshu51ZXRGo5S5+IJN4QvYQJ8HgWt36r6aVSFrPzsSu4UuX3r48LnJ0S7JaPW5w2t/nK3UU0AHty6ae3juokoWcLBbPFJRtpRE54VhoM+uPQyw/EB/FD4i77zDCPTMpYfnHj63h+JmXNlhVTlzaQ7LDkWVpbocvVSgfST6bovuUyihcebRhZGPkhHoezeoMVx+ZasOAAn9zAju8uHtOZpoVPUd+AGLeGmgFmiIZDui+HxTjP4GOmboqU9ZxeJvK8jdyXuHqPj1ROnLFZ//Z4bEMpZEg6MNEivAOP0ohCUagG45UycoqByllLJdrxS89+81BToYGqnyPO2YR4T4Y4y2I33zwx6+NypqChbl0wcnfaYGEPqUQC3TguL5cQDPC92hONIQ0EH1riN6uyui2apOgspGXgd0kfoS13RAeGHQTOJKg0pFWJtaC33mJAyqHwITy0frP/e7YRYf9DNaEWzShxwbLxpDW+hJQB1cVKyUGcau2CgqALHFtJZk1PKsovzIS09RQEM8y2mDdyChuUoRLTkYUE4toYmWUekaRVnPeyP2NB2+Tr5BVQ4lll9kSLyqKNMFL2Wh5fDYNYxUtCoMQEyJXimT9UoJKIujY0QDvRrz4YfN1MaWeqC/VIrgXgh7PB5jtJ0Pj5PG8GCrA/2hgJ4L6BBCtoxhAg0W6DhcMjkSR0rCRyEe2kdgGeGlgK5TuwvoasNHP1KvL8aBEzqgz0FcKavBiEwknj2ZQXwfmhQKqOQvIAmaMnO0Xk1fwAfJx2zKfM0yZLkOaLHwP2EY4BI/RE9IlJfjZ8grUr6ropxgEVVCzMtnRqDnK9HPZPSFp0P/DYJBwSPPUNeCBwBfy9O1QE9SlGm0RAl9ihfkDD0NKjtmGSRWw4dssQHoiIVuKFf0nZpGKWWGTikK3vk3sdA56M1/CY3USAroyepIFSn/GcuJFfChQZwfVOrVfY3Cz3waoCX3n/7oV59bzwYaALyC54XzwnGkJMD/z2DXyV2zaaCPq90N/vH/ZMrhEyuS+3/9MYif7KemIF74tgwyOYQfl0U//ZNDFppHmW8uHHtxzFqFBbTv+5KFY/XtYm2ZojTuCbcp07dogX4dZfa+OHb1md0zFQbQvvpxZ1ZrZC08sx3HrZ2X9UQD0JeYQAN+UymkJBykByFNdD/xZskaKkRMRPOWU0ADjkcZEsEK6iWuHrt6M5ZYS0usns8Cuko9tFmFWsLHvWzMRSLiDASyMoAuUjrXkkctLNlOtjOr1Zur4ZOqA1pMe/MiqP+YwgK6+Evo78J3YgHaM2v16pLLxXqgpyjKWtzf30TPFLqz31wNhEyF4TMBmsxIwfWCONLuKqBPIE/7h+GdZx1XjEBPUJT5mIOHe3uiZwqF9/H1Z64pDKCVq0tmURjCpXhWeTnM4eUKopZenDuy7+VjAb2aMbVfr+jOTcBnKgp0Fzj3SHzHYUygT1KT5QL37i1A9FeIeuXKf5pZaApoWd2w+xEV6DqZ5W44rgZ86OXO+8RoofczJe5Egk6i4B4+Anq6fDQlkQX0iajLMRz0sF4FRkQ1+9hAf6H+TEYl8OD1Yby8+IOlcznc5I7pTKADJeShMR2SJZPAgPZLjwC9B/dAd0iW9OawBdAyqoUP68zwfiE59S2Sd97IBrqO/EjkNae+VTnfMYGebVz+kNGHet/ap+zDLkcmbp4qUB4T6BWoIFPb+sKln8K3UjDalOiJFTyihX0zMwvQwXK2ha7VyysgRBeBTuMDWkaT8ZfmYVQg63qZXiCMnw1yR1ALN/ZAg0OKJS6CQ+WURDdTogFovMizfnGorV900gdecZUHvysaPpIN9IHwBXgZY1fnT9V7P+28DAYgAvTjvTxh9TMtdAnWbN9Cx0APQYUw8GhJgHY5lM7o3szMQvSBiuZ7+DpMyFoLoOHGxXheiLJIHGkq9wrmoG+6BNQxgT6OJAxCXzRABfo1N2CTme5Fy5hAT6oW0/vqx8OLNus49PtUl6N169a5HX/nFUyAXoKy+/RvHWm53X8lCetDzlHUtwwDzXFv57Zu3b9PDzTaFOi0eyLycp/7AIIrdsPhmcZSPSYmQBtcDgl9C2ZzKYRxPvN4brSXrV5Lk9x58+ETvEKrHAbQBpdDDbbBR8GeaUVJFFp+DvRREhkW2kdNxeGBL3bMze2Hfm0C9DgkDWnV/57IMobG6PhDQHNcfn+s/g8k4VMzC13YCV/S0VFeE9glzYVrX0QPBwwuR2fUBgu6Dz8W9mdzsdCBeGpoATTMC2fDqx6COFIXSYtD7mon8iZATxDErkSzj6u9uYtw+LzMmwD9LGrXMVfD4dvtZM9GPYdB5X9gl4N8Wh8jQJ9iAn1/W81+XSp3t8i/v4Juv3aL0Y186F22KdBjUI4mi4OLexJV4w6vcQY0wPM1JRQ7WDAZ6ak7jAJ5gTKr3DDf8i20AZphoRfA0aFqQe6ZwZLoU5ZYA52OF3k031+g58W892UupUN7K6Df4riOaWgsORkbvRf+uTAMtBoOPkTiTYFOe876MCYzW8/DLAv9NCUIkpbYAE1WeYPKpFJNHGkq180K6IeM3XnFAuhu2jDJFBDteWcTheHDHgA6JSUln7vbwkLffx+XmhJu+fBNxcwIgkJAwzWp3H2WQD+nkZfBveLl19Kb+M5dDgkNhYiBZ9FgbSdJP9+ThC9h5h0H0BMV5fNS1M8g8Q5ZOGQLtJj5b5GFZZ96chuvEz7IZdxlAbQbvuCwkwzLGJSF/pc3I0CrnbACuhXuslOmXVicCdD/RSPIRZ5rCzRo5RtNHKl6lzXQGUSx2qc8YQl0foqGm26M/DdICFtoG6Bd1FxCpls4FVj42yzbwuXI0cTNAq+/8/JLEwR6+bNgUlKoSNM+ktsh0EcNTgzWH0NiAXIC9DuwyKNrD7+P02qlPGIH9NtpYuGbF/X3XnyzUGuhU82BBh867fEkWOgpKtAxW2g8L4T1rlW6/UJroFM4Y3oa5xYaZp0GDt0oLUagwTl6qROzRa+yBHqMHmiiqZiA/toI9CfPoi7UCKRwb7GBXu7IQoP+XjBIfEByY6BXhNfyyb6SXEr70Iyxdgo0chvvdTsEOnCjgSbxjHAYPhpHagX08cSAdnG5bA7viRFoh/ONJgSabaG7sPBzYqE/jxno1XqJVbqNlZ4o02NsmTZAHyBAP54jsG7m064r0D/HDTRsW03C80JBGqDGkTahhbZ7rxiAdqWym+vWBNrgcnhDLocp0D9cOTRO0w6tiQINfnAuu73KcXYW2pXfmn1v63ytx3fzWmi4+RAAPT8yL2xSoFNMOHQEdIqL2a6/hZ7EdDliAdrW5bAFmhEiEwXa4mvLDmiH2yE3r4XGbjQOLof9QvV8YdKBdjnk8NZxOSY1hctxNBaXA5bhioLBImjkL/gbommiQKeYNJcl0AdUoM1uvoWAPjNTMy+8eV2ODKaeU12JA01WOc4lOClM0OXYz1zlYAENUW1MC73zNrLQsbkcojEPRQDPC0kcabKBzk9lcxgj0Nkd+gxqw2pdO7EH0Q7ox7n8jFDL5zrc6RXmJmihP0ku0KYWWkTvj2O0L748KIgJAX3glnU5JJrvmqug9EM4jtSV5FWO57lftW/BwPChp1815lu3BDq/E4IUwIaDUzy6Oy6gNXn9YJTbiQXgeMWwU9jULoc3sg6dQUvkeUHgWU3woCHN0YcW0eXhesJx0DvMC6tJHGlyLfTz3BtqwJOewyxU2DFGoDt0QrwHxlLX4CfosbiA7jvwyZfD7YM7xXQS7qrP0peMdegHElmHnn0vSusDX3Gals/dg9wmx4bhw90sJ4VwmPBTKvZWhuiigLKTxJFmJB1oj4fCUPB4dLEUjoBOfUtGf91wbaW2bR7xN7ccj4Wu1W5LSFJBOhwOgXDmH3Tv4DweOvnLdgToS3luuUcfKlXuXS9p2mND7ta2IXYs3ZYuB8w3TubpTbSMxp5UlFNkXpifZB/6KTnzD3oON9f9/h2UZgo0Ozgps90ACTJQ+KlqAh/xUhxA43ho3bc1zpZB82x+YiU2oA/Ftw49VBkFeXUFuccbL+raUw9G28D+zgvQXR8LXXxDgD5nOEGEj6/BfiHJR5pEoKtRdrfBsrtOzyGccjxjATQ7HroKH9jaqa+zAId99gjxAF18uPN6bftoIrbP0w3fWw37mGcKE3c5bCeFIhpzFUZkY41QZVXWLTtX75Gk3Gigb4yFhjRXF2hjROaFB3jphfwkTgrnyeQA6zUdhxC3vqokRqDHQsg2j09J+AJ118JtAgQ2rovHQjMqhIB9Xkwf1BPVRA/XaR3acGKlZA08va7GzZs3j9ivlfN10aS7HGdvHqCVlVX0fuH38EqfkzoVzyfLQoOILF6Q8fmXYR9uVinc/CFMiE7GCvSuo6eh7YdzRfsaopkLYPk8LqBZh26NPMvoa5gnbtnE6/NyXB8fGsucNRLnU1+0dK1JW/ojlHXr3TEWr+O2tdDFkCvWS63dnSD7hd5ebZ9JEtC+U6dJOwpf3OejqTi+Bx82NqAjtY/AuO9oGcquLqMxq+IEuj4walRgVAC3UeRPoN63k1rMDGXPOLkbMif9KvqEJG19Myz0VDoxgoRWbLMsZeVTllWlG4tgNU+XA4NBzQsvBuB84RhefuoVNtDHY3U5in1RX/d8uJSAFzaBYgXapxnDs+MjFjouoGGmtxCO7s4aOwv+4P/HbdbqM/TavAwLwUW+UQdI/lGqZFqTBCddE+lUYhIuy+L3mTZIJnIaSgYNaOuc6OQCfRO5HH4/Y15YRvYL5Zz2ojsJPvRQzWFYP9S/kKO7mrEADaVxLu1dE25754xoSAxo8wAAiudjwHPRZJVnV5MC3RPx+CT3Ufjqobdwr5wK1Js2nAHjKC4S2sEx0bfpKkcZySpCZV2DbCRrgMEDcBJfRAm7HBL6rPxqhMOrIyviBRqhqhpdE6PrAPEBbTxhgBudhGst/rbH2XSf0QVSNcUqB+S2g3pWRZA6SDbmbqodY9JqR2+vJzfZl1RsBi6HH/63kvqWxagVKbOr3VlsoGNyORCq1mFYqn1KbECbBnIn1UJTIOEij5AZAur7pLpcTepypEC5+nT3uFE+XP1HEh1kH438bgbk+1XLaqW6XM3eQvvhDjqh1Ic4iSDWasIW2iL82g7oUzTQ+spZ1wFoGSfh8sG8mVR2c3GcIwsdJ9Bw0ctA9Me4+s9cQ1dliwY1xPBNkD0BvkacnUq9fS00ZO9S9hn2C1dAWduZUAouGUCLbA5vAQuNk3AV+UkllJ50hZXkR9upA5qO1YIrZEkxJe+fgvNA4JKKr3COiL5tgVbWQIZts3khCL6pLPT1BlpEs/bC+G6shEiKB6hot+SvQ+PjZNxTwOQ6NZmYFNNHbx1OUDBdVwSrWbocSuPFNeB1GPYLGxpB++OQeCOBvvE+NByFnwMDvLLGLffqoyfawoeOM9qOZIPgXgQmp+PkjNNjqrJCyt4GSQG6p5ywePta6Jk1eAZYJ9NxpOvwfmE1at5Aww0ll3DN7WpBBKJTm3RSGCL6CbDRpN7nuhiJno5v2gNEv+xgE/w2jbYDoCGr+GZwOtYZlrSuwU8XQ/TF7etyiJblhzT7zgFlmZeXe+TqMzEk3+XAYl2QsiRdXSucEgvRopdEbPm3kyJYGc3XQpcfRJtgIt84mjbRmyCsYduYE83OQsv0GuaSYTj+UOZFIDolEQt9yAHQQHTq80D0UAJnTDaalNVSig8A0Y/a2ujbGOjRCNIBBqjlJzXrZbGy/6dEdwqTCLRoVsktzq3vluN2G9sFOvOvF0dSwPadyOMYzZSmdTmI4Px2cG5mKq6vNVl//MC6Ihup7VKs1F+Bslp32PF4W7scaPwl2C/cRM8L8xqhW6sS31iRzSq53VgLjYOjWEWDKmgb7cWRFEXKVBGX3sxocqDhWlwB0YtTStSPszIOosgoGVSsrLrgzvLYAXlbnvoOA11FZoArvfQs4yNSK+Rm8aGhDNvpo1+F29HTE2sSi+UgNVZ8hsIvfhbRF3Ba/85OD8l+khjQcHHbp0W+ehc8s3zRpztN2qeLVhjLaon7YSRnLgmVdWuuFloWpWtkXuilUkbX4RCvBF0OGX1/fn+Uw29+CAuTYo62G6eLthvWMhlAG0w0rH19LRqI/gL2VxY18REsXRXxFjI/74RNzCiU1TJUSBSPasq6NVcfGo5er4ChbTTsF17w+3y+hOOht+qi7XY5D06izxTuxtt2kThUKCUmkY1fCdXGC7Rv1LoDM7Rt3E6IrANI6aJBNXNiSGOQqIUmRD8k86VQbsy8FQeUfSWMsm57o2XdblmgpcRcjnSPWvfAuF84DUcyJAo0lHWLxENDhSnkVQMQqmIGGsdDnxpWDu0sZP7dEa4iKidwYsVYNGgP7uRU2ksffum6Ag3/fLWrzDfMVqxMdBEuq0Uv3GjLujVXC93jRdGdp84LqTjSg2dhDFiTwthOrPiDBMPyYRDprzmxcjn2AH/fldKGhobxVYtAYxt3hdu1eM8UkjQGBdo5a7p7SpHzokFN5HIQHXTsLfN5X44zaQfGHTqiFsGyKOvWLLe+AejC3BaSsA7Us1IUDRXTipJxpvBIy0rgsKF0JRwFXHZCpfDET7NtzhSy0hhcxMJxiSN9JbdgnKe+QSNpr/V5INxycSjFoS2OiwYlNdEMrYRW7UXBfE5d4IbT4AFlQ4NFWbfmusrh6dgJZckr4U0+MpRFHZGUQ7Kfk8VdRiW3LbFa6CWoICfNC9kzkpOXA6cC0xUNGojuJSFb85ooFdhFy+AkbcvgWmeLBear0OnuWhw5tbnUvKxbczyChYHObM11k/lNRcY4UpiI+ZKUl8PTK1NCieflWIJ6PPeYjP7jL5caw+3SpcZLjX/5K4ozcxIUDcrQ5KdOQtGg5Yn70OoTXu2jyTPeR9da3w2F4oDooFVZt9vB5ZgSH9D9QT3seeF+Y63vuDIntYMaWZl/njmnMQpi4z/P/tfYMydlZ7yF3Gm/rvmNttUUpsWb2y75RYPizm33VJee2nZnu0h7vudAvcQU7jVPlXs7SFxycwJ9I12OzP4c94HI5+0AX9SwX3gwMF9KUiow5Mn5jb7VvJ8Ze247ZvZRFHf20ZuoJMXriDc5kyJAyV59NuJ8qOIuHLCugtVcVzkAaFeHhyRgqAjPCymnY9FVMTnJGl9MVvbRB9p3ZbRB/V667kAnObddT+QxSYzkYUi0L+vWbF2O/pCY8SUkiIw4UhjL0zXJAfqD7EEMDnu3iDE/NGTwf6QDqz2SepNUwYo/na5Y+P9OnP+ObudP/CHTvMbKLxaaBTQUzugm8Ztgv/ASNS+EjeV51C5DnGXdOrA57OC6dWuszE969tHljK0Un3Kk9LoC3USxHC67IjvJBRrPCysY80LRENx2w2usJLEKVu1NVtZttjF+A3YEZz/bbC10nC5HCozUkyLfspFkrJWtiP6lClYT11g59fkRbft8m3VZt1vHQt/Hbm2bxELjjPCDMEbFyjVJtA4/TrySrPn3zy+VZCGpV7Um9XO1XSXZW8ZCpzydk93D0LILn4k8KqkWGi56DQnezfA+1qczb7JKsgkCfaNdjuWJlHW7tYBO7Y0EVt3xdk0ENFz1POwXQrxoY0urkyLJATojn91uEwv9dEIZ/L2avDzekIXuQhFG6hTeUi5HyiDk+Q3dnvXYAP1z/ECncK1hXvg1zAu3Wp0mTQbQKdxT2V3bG1rvwW04EsXgdFKtvsw8AAAO6ElEQVTogGYXZAaws9ApEVG2QOeHL7Vahy5FbSiXCmpWSe7JcZd1mw8S4UX0oR5v4Y9IXEATpdhZ6FQ7/ZJOWALdSjd9T+2K3v37mqt7Ne1q4zceMQw0FmdqoVOinSHPtdv6Jr1PxfPC0TAv9G+yIDoCdKqWKfIUa6AzNO8GZ/V5o2g3yrHf+r6/bZItdPekWmgcW1iVBdleqC508QpgT33xuRyzq7PEgbTEAZIwLgEL3cECaCS95chDTOWGWAH9tu6UvGsQOlivX5X0K8d5scksNH7JQWoc6WZZtAeaS8RCd4MabwVUS+dRL+6uu+5qyw2x2ins3uGuUHvEXuX42g7de1gB3T8fy3I5AfoNri1cmmEF9EQ4BnMFglAHpra9K9I6vN1FFuTTwMqS2Mu6wYmfeizxQb3EAWKB+FV8wUlYKY/cN9gK6JdS8MOs3I4UMlLvWQHdOv8ubeuKT2JQUb91EaDzsbiBbKAH4B7nq8/NJ8/9wBLo3Py2ZEhhXigK7DhSY4D/IC1TGeQpz1juFGqGo62rm+ypWKNbn5q//NqvAeh+0Ab3qEKmQKff309tg3vcmW9bje/5XoP79bs/3QJoIi+7heqZWwG9yO1NA2GDez2mxY8GejHYg1Mr3OmRbpKu5sgCoW/mwdiBxhK3rXAX8JREXj4KEk+NiRVoF/cMVko/D6o0BdrbA67IHtSdM1/c7zgoGyvDi0y3vgu0HSYPPAih5isrjh7dD+3o0QoIiA8Dnco9Bp0anIOWFBtcjo9QJvyq1+/UAvRDcOcH51S515oCnZXdL9T7FDwvhJOEyo4803mhaqGR7CFMtcOvnMq9hBUwuFBymwB9LyocrH03fOlKOpYUjr3mcOG71rGB1sQTC6i9HdAp3ADi2kBOhmEWR7AgkD7bHuhQ+sRQlVa2hYZLcSaBmYcgW7y2ZQnSaVKohSroyXI5jholwknuL920RGLx62mJ9kCn4EoB6knJfWygvyA/c2OfwRzoVmlwhfqBM7HQsiFTYN4qTT4oCaLaNUDfgTslo4VGH5qsuvFqhrNU7lHVWfVCWh020HlkSKH3z+H9wtaFdvNCAnQdESTiIDAC9GPqioyMfrII8DfkoNZtikEZoPEANO/2vJvXMq96MRvo3TV5LUnLe7cv6moP9Oso8324unKWiYVeUgkPe7+veL890EtL4dHvQpjqEHMLje+aCjVlij4O9zPUGnCS15Pj6FhG+0khlghE+4KX9RLzGvAnpP4L+mInQLdDnvdB2PCSYWygL5M3zcSh4hZA54h934V+lC5iA72C0gAehbFb4KwcqlZPKFRBCj8N0EOQB6TVXDG6HIurQZIHPRkBOg2eO7q6zAToWZXwKAjj7IWXr1K5l2FeeBa2WzeZZdcgQI/AN+X18qAWYaD5THhqXuUJ9hGs0ePpl8urhPNYa84v+4m0ZedHELXkcAKqXVO+b+QOOMjNKhoEvyJtX/m/vol62wP9tNj396t2jNw3DPK6M4D24Udtg6hsBxZ6y46R0K3/7ZaG6C20bCxqWKwUhfo5Mtxd8BchbQxdcKzUtvAmyR9D0ijREhWmxHmTHFho0fP7LY0jR54FpRiB9iundmD9voNtnKWFfvNfh6kjxQDaV67vL+kzHoU9UQu9SG+h8/aW79tXHqSB9sH4nb10JgK0JPwJd34HuC/MhOe4T6f+7X11PRbvF4biSM3mhRhoX/E+LPHPmXIYaEn4+SQ8ZR8kSmccki0aaWz7AhrEsCKVkdhCZ6ESMhUGAMrz6DQGQX/UQfFfdAQ0enYSmYj4i5Uyauy2K8V+ImpUrS3Qc9SvE6jKyWuAJmUyjbkxvlKKg3RARrEy6pDhUlR9VVHW62M5lK8Ml+H8MY4lHrFLY4CB5tWzQ/6AYQ4wGZSC1a8UldgCvToca7KDAvrLaMIJKutJMQAtmQG9Co9UsdY7wEAX42xHxb+NAI2ng0EypfRtYdQpVIe0fHxog4HsF0p1jHykUZ3VqXf5lWuC2CYC9EfqU4qVE+ZpDPQjElAmhnO3VUFergjQWwiBcOBQN4PSJZqB7Z9Rv3UG9L0b1HwyfsqNwrryq5+Nk2NsgW5U+wRpm3m9hd5ywUg0+MuGCCMlONmwAYtrlhcpO3nvEE20HUuiDJ8Ro8TiGQyJn+Iik5aJZgjQm9XTnUHDFHR7WCn19kDPCvrUkSqngN6u+E1yL/ijdTGNQJM1EL/WRmAf2k96owX6M9W6wAm+WgroBeTB0KsdDeEdM5gXSvwF+Gq4ZDIvFNHs8OBu5OUo0OvCNuyaRaIZfRXiaGQf/v5XXQ4CtHK+bOu3W89V6lOBnan4diJpW8vAswmsdmihwejNGTpx4oJp26mUTkumLpi49dwG8s1lA3Tp3Ipvtx77Bo6aR4F+XRTOA4/bLhoycqF5n4W7Gm4LphqsKUlSDoqezEuReGgeS2RkRELVPxolHjCTOCMk0QJo8PeWl22duGD/z5RSxmKlYP3CnpMt0GApTsBIVSyt0Y/UahDCbgumbormsTACfari2wXTvo92CYqjTF2wtewTPdCLIDHGV0OBkGP6M+9QPWka7j18SY3UAG07L1z8NdbtWfCWBVlroZVVW3GPf6Aesv2oydst2P9x9OU+Jha6VwjoTZaZb7GD4osF6F2mazZepC5nWgId+USNigINUyvRA7mNIH/RLAPRon0BRPzoPdgqrIcl5tdUiVCKumZzghL9QVIT5jVbC20owayVsx2UUuII6O2xZ5FH5kAvr2aMlARziJN6oH31B00zKOKVew3QsBf2oHq+0L/JMuviCCPQa6ocpQtldkJvoS8QX4T+bgif4McOSkxAn0BeuE1kyKsGj8gJ0OSpCwNaC/1cb5EfvgH4u2TIyCXaJ78Far4PF/pRD8DC0m5XkIhLb8IUiH55RxIvKyGJT1koJmyhTxMdywylVOGpmEML/bHlSDGaaAX01RrRq++SiLuznwbaP6qEPFdk9n6aDmjYVO1qHUdK8uN6NxiBnoO7Y1CR7CDDMQ20nYW+HCvQ5hZ6qXMLPQuAXh8CGmT3v1/mR38CRF8dHbuZAisIa3HKP0jhKleot636Qbak+aD6vQfjkTgjCBO0tUSipVLCQEum+v3eMdDJtdBXS5kWepoR6FoLCz1VB7S6qgyZR4tM54Xks8ACujQxCz3+Jgd6rMZC42tze0j8wavA3+wGZymEtc/9MkAqbKaLz0TKVmkljo9d4iEssQwkdkuxKoTlFOiS2wVo7B7CfiHM/C41mAPaFEC3vKWAhr/79JKE2jVgoydUxsafF+0+CdguwMVfNYFkRCI/Zm/8EidiiRmWcXLNzkKD/FyYF04DrX5rEdLRDIHWuRxkuvFAjiSUzAGQ6mLiD8pcrIKbpuHy3BnayONU7oE0kIgrb62siUWihC5gifsdFPy+eSz0Z9cJaHW/8OA+yzjSX1wOQvQ9wN+sfYDSxnnO392LlpSTQkTp4p2P6F8BJBZ6hVnDYpQoqYVgvhFBYgeb2PzwKkfzsdD4OENvSeiM54Wi+IuFNgca+Hsp0+tecgpU9V2VKDp92dXDwAT/VM2LLdrS9IFEjySsmAkSf5KQY4kLicQqXnyhrd1Zk+bnchBCRUE6bjUvbK4Wer0OaODvMd4rbMJf918hWXT2rrMagb5d1bAtdZ+RPiyxwE0ciNNIdCjxzD5VosiS2OwnheF54RWr84W/WOgwf0Pc6e4ruKrQVOSs3DI43QHlRCkvP/Qqiz6QKBS4r6yKQWKttcRm73KQ/cK+knuqxX5hUwOtPShKNy8OlIsNaNlEVBVaawK04Q6JTAppoIG/91C6+4t6+DobavqYaIMCGjhR+Uqgr3d39nYeSITPyG4scYEzictB4jWQ2PU5Byenwhb6K1MdV2GD4Rhorxhf87InhTLjQiPQMGSSqdyvjUDj410QRzoMgo02mdzJ2CmcM8+B/k06sV0XnLR8wgirNmFvbLEcM4+biqrbwYjl8Ac2MO44fgTiJAxA43uA6BlQ+dX3+fERtm1CI5jeEZW8fH9/M/ogqS+61z25GCROciCx7pKtRJaFLjfXcR3od5QToBVl74QR8ba6RgPQ9Sy9j6gbhkPRtEAHrRQzYRgDaNgvhHnhDxBAtK+OeddxiNWmgPYFRhyP9+UwouFYjlW+oGLTIHSw3mG03bMbLKujhaIQtUCvNQkPJNGP6w1A48PFQPQUH2xrOGkQZThpPC/pS4fTRGOJsDVe7FhiS7oYuTXQ13BUprVSHABd7PcrCTR4vZVaoE+ZhbH5fCf10XYBvzUdSiMNND56jfiq46Zji3uzURs+us7mKbaIKo2qhT5Tb1X7Kd54aCtRVDx0mWL6gYrGQ+uJHgj7zesUB/0mz/tktCDl9LGqMI8letzOJS4fzUs5DzjL5UOAnqD4bUQG7SeFC5UEm18ZoQF69Cqz14Xo7NUaoP+hBO0UEomH1na5ncRfsVApBIryGqA7K8GEXi50plBAecuubfzQrm289vt3nJ1YKfxDnbW4jSv/ew8N0BL/3yZsNL/2b0g2AA1pGaDakHtdnX2/cc931QpS2gNWPMcl8S1LidSJFVulYP3aAf3O76856Z/FU+qOeaJAN5gO/MYPT9RGgJaFv9qpZePKP6cZgMb7hbL7sPm9G+v+Z/TEiiyMm5Dgy20+j099u5HgdjSP5D3OLDRcZ9c8vAZoxPMWHRA8AjIGz8Pp4hfBRjttWWLfTjb0xSwxs5NDntVDsry9fnlboB1IsWtCKBVY6JCsRXeiZwrxGDgYUhpo0M9AG5XCXdFDskLiLycQoGHxFVdhEMkf+EsM/afmp6JapsEZ0NE7ZIYc8i+3DmjNNeTx2jtkkWcAjfl7AhWIYZEmfQ79K0v0vGbrHagSZSs5kT8ikeiQZxVoUaTlGLSeZQt0Fqs/lBzZ5JqoOqNAs69Rf6oBmlxnkKr+f2Tg3EagXdx97WGQjGMafZb21LcqS3Y2pmwd4sxJvOC08U6Afh15HInSAG1zg4cFNM4cdSfinXb8UQf0QbquGCS+55hnArQzpVgDnYOcj5WVOiNAe6yviwDtcaaSHEatk/dsbuY1p76T8HI86vX/AR4fa/lteVcGAAAAAElFTkSuQmCC"></div></header>
+<main class="indre">
+  <h1 id="tittel">Ordreoversikt</h1>
+  <p class="status" id="status">Henter …</p>
+  <div class="rad ikke-utskrift" id="handling" hidden>
+    <button type="button" class="knapp" id="skriv-ut">Skriv ut eller lagre som PDF</button>
+    <span class="hint">Viser bestillingene slik de står nå. Lagre en PDF når fakturaen lages, så bilaget ikke endrer seg.</span>
+  </div>
+  <div id="innhold" hidden>
+    <dl class="fakta" id="fakta"></dl>
+    <h2 style="margin-top:18px">Bestilt</h2>
+    <div class="tabell"><table>
+      <thead><tr><th>Plagg</th><th>Variant</th><th class="tall">Antall</th><th class="tall">Pris per stk.</th><th class="tall">Sum inkl. mva</th></tr></thead>
+      <tbody id="rader"></tbody>
+      <tfoot id="sum"></tfoot>
+    </table></div>
+    <p class="status feil" id="varsel" style="margin-top:8px"></p>
+    <h2 style="margin-top:14px">Fakturaen</h2>
+    <div class="tabell"><table>
+      <thead><tr><th></th><th>Forfall</th><th class="tall">Eks. mva</th><th class="tall">Mva 25 %</th><th class="tall">Inkl. mva</th></tr></thead>
+      <tbody id="faktura"></tbody>
+      <tfoot id="faktura-sum"></tfoot>
+    </table></div>
+    <p class="hint" style="margin-top:10px">Prisene er inkludert 25 % mva. Mva er regnet av hver faktura og rundet til hele øre. Oversikten har ingen navn eller andre opplysninger om dem som bestilte.</p>
+  </div>
+</main>
+<script>/* Ordreoversikt til bilag: hva en gruppe har bestilt, summert per plagg, variant og pris, med
+ * mva skilt ut og fakturaen i to deler.
+ *
+ * Mathilde, 2026-12-09: oversikten er grunnlaget for bilaget når salget føres som inntekt, og
+ * lenken til den står i fakturaoversikten. Regnskapsføreren og de andre skal åpne den uten
+ * passord, så den ligger på en åpen side, frostlinenorge.no/bilag?<bilagskode>, med en hemmelig
+ * kode per gruppe (som klesansvarlig-lenken).
+ *
+ * Dataene er svaret fra hent_bilag i databasen: allerede summert per plagg, variant og pris, uten
+ * navn, mobilnummer, egennavn, størrelser eller beløp per person. Et bilag oppbevares i fem år,
+ * mens bestillingssystemet anonymiserer gruppen seks måneder etter fristen; linjene står igjen,
+ * så oversikten er den samme før og etter.
+ *
+ * Prisene er hele kroner inkludert 25 % mva. Fakturaen deles som på klesansvarlig-siden: første
+ * halvdel rundes opp, så delene går opp i summen. Mva regnes av hver faktura for seg i øre;
+ * totalraden er summen av de to, så tabellen går opp.
+ *
+ * Vanlig skript, ikke modul: legger FrostlineBilag på globalThis (lag-admin.mjs bygger det inn i
+ * bilag.html; russeklaer/test.mjs laster det med vm).
+ */
+(function (rot) {
+  const MVA = 0.25;
+
+  /** Et beløp i kroner inkl. mva delt i eks. mva og mva, i øre så ingenting rundes to ganger. */
+  function mvaDel(inkl) {
+    const ore = Math.round(Number(inkl) * 100) || 0;
+    const eks = Math.round(ore / (1 + MVA));
+    return { inkl: ore / 100, eks: eks / 100, mva: (ore - eks) / 100 };
+  }
+  const delSum = sum => { const en = Math.ceil(sum / 2); return [en, sum - en]; };
+  const tall = x => Number(x) || 0;
+
+  /** «1 398,00 kr» (norsk tallformat, alltid to desimaler). */
+  const kr = x => tall(x).toLocaleString('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kr';
+  /** «1. januar 2027» fra «2027-01-01» eller en full ISO-tid. */
+  const dato = iso => {
+    if (!iso) return '';
+    const s = String(iso);
+    const d = new Date(s.length === 10 ? s + 'T12:00' : s);
+    return isNaN(d) ? '' : d.toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Oslo' });
+  };
+
+  /** s: svaret fra hent_bilag ({ gruppe, rekkefolge, rader, bestillinger, total, forste, siste }). */
+  function lagBilag(s) {
+    const svar = s || {};
+    const gruppe = svar.gruppe || {};
+    // Plaggene i katalogens rekkefølge; plagg som ikke står i katalogen lenger kommer til slutt.
+    const rekke = new Map();
+    (svar.rekkefolge || []).forEach((p, i) => { if (!rekke.has(p)) rekke.set(p, i); });
+    const rader = new Map();
+    let plagg = 0, linjesum = 0, utenPris = 0;
+    (svar.rader || []).forEach(l => {
+      const antall = tall(l.antall), pris = tall(l.pris), sum = tall(l.sum);
+      const variant = String(l.variant || '').trim() || 'Standard';
+      const nokkel = [l.produkt, variant, pris].join('\u0001');
+      const r = rader.get(nokkel) || { produkt: String(l.produkt || ''), variant, pris, antall: 0, sum: 0 };
+      r.antall += antall; r.sum += sum; rader.set(nokkel, r);
+      plagg += antall; linjesum += sum;
+      if (!pris && antall) utenPris += antall;
+    });
+    const sortert = [...rader.values()].sort((a, b) => {
+      const ra = rekke.has(a.produkt) ? rekke.get(a.produkt) : 1e9, rb = rekke.has(b.produkt) ? rekke.get(b.produkt) : 1e9;
+      return ra - rb || a.produkt.localeCompare(b.produkt, 'nb') || a.variant.localeCompare(b.variant, 'nb') || a.pris - b.pris;
+    });
+    // Fakturaen gjelder det bestillingene står med (som på klesansvarlig-siden).
+    const total = tall(svar.total);
+    const [en, to] = delSum(total);
+    const faktura = [
+      Object.assign({ navn: 'Faktura 1 (50 %)', forfall: 'Når bestillingen er stengt' }, mvaDel(en)),
+      Object.assign({ navn: 'Faktura 2 (50 %)', forfall: gruppe.faktura2 ? dato(gruppe.faktura2) : 'En måned etter faktura 1' }, mvaDel(to))
+    ];
+    const sumFaktura = ['inkl', 'eks', 'mva'].reduce((a, k) => { a[k] = Math.round(faktura.reduce((x, f) => x + f[k] * 100, 0)) / 100; return a; }, {});
+    return {
+      gruppe: { navn: String(gruppe.navn || ''), frist: gruppe.frist || '', apen: !!gruppe.apen },
+      rader: sortert, bestillinger: tall(svar.bestillinger), plagg, total, linjesum, avvik: total !== linjesum, utenPris,
+      faktura, sumFaktura, forste: svar.forste || '', siste: svar.siste || ''
+    };
+  }
+
+  /** Filnavnet PDF-en får når siden lagres (dokumenttittelen): «Ordreoversikt, <gruppe>, <dato>». */
+  const tittel = (gruppenavn, naa) => ('Ordreoversikt, ' + gruppenavn + ', ' + (naa || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }))
+    .replace(/[\\/:*?"<>|]/g, '-');
+
+  rot.FrostlineBilag = { lagBilag, mvaDel, delSum, kr, dato, tittel };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+(() => {
+  const SUPABASE = { url: "https://qgkjmbhqcxdppxnzehti.supabase.co", nokkel: "sb_publishable_yuqEq50eErg7tW5tjwWn3A_TcMNDU5M" };
+  const $ = id => document.getElementById(id);
+  function el(tag, attrs, ...barn) {
+    const e = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => { if (k === 'text') e.textContent = v; else if (v != null) e.setAttribute(k, v); });
+    barn.flat().forEach(b => e.append(b instanceof Node ? b : document.createTextNode(String(b))));
+    return e;
+  }
+  const feil = tekst => { $('status').textContent = tekst; $('status').className = 'status feil'; };
+
+  // Lenken er frostlinenorge.no/bilag?<kode>, som bestillingssiden; ?k=<kode> virker også.
+  const q = new URLSearchParams(location.search);
+  const kode = (q.get('k') || location.search.slice(1).split('&')[0] || '').trim().toLowerCase();
+
+  function tegn(b) {
+    const B = window.FrostlineBilag, kr = B.kr;
+    const tallTd = tekst => el('td', { class: 'tall', text: tekst });
+    $('tittel').textContent = 'Ordreoversikt: ' + b.gruppe.navn;
+    document.title = B.tittel(b.gruppe.navn);
+    const fakta = [
+      ['Kunde', b.gruppe.navn],
+      ['Bestillinger', b.bestillinger + ', til sammen ' + b.plagg + ' plagg'],
+      ['Bestilt', b.forste ? B.dato(b.forste) + (b.siste && B.dato(b.siste) !== B.dato(b.forste) ? ' til ' + B.dato(b.siste) : '') : 'Ingen bestillinger ennå'],
+      ['Frist', b.gruppe.frist ? B.dato(b.gruppe.frist) : '(ingen)'],
+      ['Bestillingen', b.gruppe.apen ? 'Åpen (kan fortsatt endres)' : 'Stengt'],
+      ['Hentet', new Date().toLocaleString('nb-NO', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Oslo' })]
+    ];
+    fakta.forEach(([k, v]) => $('fakta').append(el('dt', { text: k }), el('dd', { text: v })));
+    b.rader.forEach(r => $('rader').append(el('tr', {},
+      el('td', { text: r.produkt }), el('td', { text: r.variant }), tallTd(r.antall), tallTd(kr(r.pris)), tallTd(kr(r.sum)))));
+    if (!b.rader.length) $('rader').append(el('tr', {}, el('td', { colspan: 5, class: 'hint', text: 'Ingen bestillinger ennå.' })));
+    const m = B.mvaDel(b.total);
+    $('sum').append(
+      el('tr', {}, el('td', { colspan: 2, text: 'Sum inkl. mva' }), tallTd(b.plagg), el('td'), tallTd(kr(b.total))),
+      el('tr', {}, el('td', { colspan: 4, class: 'hint', text: 'Herav mva 25 %' }), tallTd(kr(m.mva))),
+      el('tr', {}, el('td', { colspan: 4, class: 'hint', text: 'Sum eks. mva' }), tallTd(kr(m.eks))));
+    const varsel = [];
+    if (b.avvik) varsel.push('Linjene summerer til ' + kr(b.linjesum) + ', bestillingene til ' + kr(b.total) + '. Sjekk før fakturaen lages.');
+    if (b.utenPris) varsel.push(b.utenPris + ' plagg står med pris 0 kr. Sjekk prisen før fakturaen lages.');
+    if (b.gruppe.apen && b.bestillinger) varsel.push('Bestillingen er fortsatt åpen, så tallene kan endre seg.');
+    $('varsel').textContent = varsel.join(' ');
+    b.faktura.forEach(f => $('faktura').append(el('tr', {}, el('td', { text: f.navn }), el('td', { text: f.forfall }), tallTd(kr(f.eks)), tallTd(kr(f.mva)), tallTd(kr(f.inkl)))));
+    $('faktura-sum').append(el('tr', {}, el('td', { colspan: 2, text: 'Totalt' }), tallTd(kr(b.sumFaktura.eks)), tallTd(kr(b.sumFaktura.mva)), tallTd(kr(b.sumFaktura.inkl))));
+  }
+
+  async function start() {
+    if (!/^[a-z0-9]{16,40}$/.test(kode)) { feil('Lenken mangler koden. Bruk hele lenken fra fakturaoversikten.'); return; }
+    try {
+      const r = await fetch(SUPABASE.url + '/rest/v1/rpc/hent_bilag', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE.nokkel, Authorization: 'Bearer ' + SUPABASE.nokkel },
+        body: JSON.stringify({ kode })
+      });
+      const svar = await r.json();
+      if (!r.ok) throw new Error((svar && svar.message) || 'Fikk ikke hentet oversikten.');
+      if (!svar || !svar.ok) { feil('Fant ingen ordreoversikt for denne lenken. Den kan være byttet ut; be om den nye.'); return; }
+      tegn(window.FrostlineBilag.lagBilag(svar));
+      $('status').textContent = '';
+      $('handling').hidden = false; $('innhold').hidden = false;
+    } catch (e) { feil('Fikk ikke hentet oversikten. Prøv igjen om litt. (' + e.message + ')'); }
+  }
+  $('skriv-ut').addEventListener('click', () => window.print());
+  start();
+})();
+</script>
+</body>
+</html>
