@@ -216,7 +216,8 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
 
 <main class="indre" id="gruppe" hidden>
   <button class="tilbake" id="til-oversikt">Alle grupper</button>
-  <div class="hode"><h1 id="g-tittel"></h1><span class="pill" id="g-status"></span></div>
+  <div class="hode"><h1 id="g-tittel"></h1><span class="pill" id="g-status"></span><button class="knapp" id="g-steng" type="button" hidden></button></div>
+  <p class="status" id="g-steng-status"></p>
 
   <div class="kort" id="g-klar-kort">
     <h2>Klar for å dele lenken?</h2>
@@ -230,7 +231,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <div class="lenke-rad"><strong>Passord</strong><code id="g-passord"></code><button class="knapp liten" data-kopier="g-passord">Kopier</button></div>
     <div class="lenke-rad"><strong>Klesansvarlig</strong><code id="g-crlenke"></code><button class="knapp liten" data-kopier="g-crlenke">Kopier</button></div>
     <div class="lenke-rad"><strong>Bilag</strong><code id="g-bilag-lenke"></code><button class="knapp liten" data-kopier="g-bilag-lenke">Kopier</button></div>
-    <p class="hint">Deltakerlenken og passordet deles med gruppen. Klesansvarlig-lenken gir oversikt over alle bestillinger og skal bare til klesansvarlig. Bilag-lenken er ordreoversikten til bilaget (plagg, beløp, mva og de to fakturaene, ingen navn): den åpnes uten passord og settes inn i fakturaoversikten.</p>
+    <p class="hint">Deltakerlenken og passordet deles med gruppen. Klesansvarlig-lenken gir oversikt over alle bestillinger og skal bare til klesansvarlig. Bilag-lenken er ordreoversikten til bilaget (plagg, størrelser, beløp, mva og de to fakturaene, ingen navn): den åpnes uten passord og settes inn i fakturaoversikten.</p>
     <div class="rad"><button class="knapp liten" id="g-nytt-passord">Lag nytt passord</button><a class="knapp liten" id="g-apne-cr" target="_blank" rel="noopener">Åpne klesansvarlig-siden</a><a class="knapp liten" id="g-bilag-apne" target="_blank" rel="noopener">Åpne ordreoversikten</a><button class="knapp liten" id="g-bilag-ny">Lag ny bilagslenke</button></div>
   </div>
 
@@ -243,7 +244,6 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <div class="felt smal"><label for="g-frist">Frist</label><input type="date" id="g-frist"></div>
       <div class="felt smal"><label for="g-faktura2">Faktura 2 forfaller</label><input type="date" id="g-faktura2" title="De siste 50 %. Tom: en måned etter."></div>
       <div class="felt smal"><label for="g-design">Logo</label><select id="g-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
-      <div class="felt smal"><label for="g-apen">Bestilling</label><select id="g-apen"><option value="true">Åpen</option><option value="false">Stengt</option></select></div>
       <div class="felt smal" id="g-min-trykk-felt"><label for="g-min-trykk">Min. per trykk</label><input type="number" id="g-min-trykk" min="0" step="1" title="Minst så mange av hvert trykk (plagg + logo + backprint, alle farger). 0 = av."></div>
       <div class="felt" style="flex-basis:100%"><span class="etikett-tekst">Prisliste</span><div class="prisvalg" id="g-prisliste" role="radiogroup" aria-label="Prisliste"></div></div>
       <div class="felt" style="flex-basis:100%" id="g-canva-felt"><label for="g-canva-lenke">Canva-design</label><input type="text" id="g-canva-lenke" placeholder="https://www.canva.com/design/..."></div>
@@ -1333,7 +1333,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
         el('td', {}, el('strong', { text: g.navn }), el('div', { class: 'hint', text: g.id }),
           el('div', { class: g.prisliste_id ? 'hint' : 'status feil', text: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt' })),
         el('td', { text: kjonnNavn(g.kjonn) }),
-        el('td', {}, el('span', { class: 'pill' + (g.apen ? ' apen' : ''), text: g.anonymisert ? 'Anonymisert' : g.apen ? 'Åpen' : 'Stengt' }),
+        el('td', {}, el('span', { class: 'pill' + (tarImot(g) ? ' apen' : ''), text: gruppeStatus(g) }),
           borAnonymiseres(g) ? el('div', { class: 'status feil', text: 'Bør anonymiseres' }) : null),
         el('td', { text: g.frist ? new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') : '' }),
         el('td', { text: antB[g.id] || 0 }),
@@ -1578,14 +1578,55 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   $('ny-std-pris').addEventListener('click', () => nyPris(null, $('std-priser')));
   $('g-ny-pris').addEventListener('click', () => nyPris(S.valgt.id, $('g-priser')));
 
+  /* ---------------- Åpen eller stengt ---------------- */
+  // Bestillingen tar imot til og med fristen (norsk dato), så lenge den ikke er stengt. Samme
+  // regel som _offentlig_gruppe i databasen.
+  const fristUte = g => !!g.frist && new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }) > g.frist;
+  const tarImot = g => !!g.apen && !g.anonymisert && !fristUte(g);
+  const gruppeStatus = g => g.anonymisert ? 'Anonymisert' : !g.apen ? 'Stengt' : fristUte(g) ? 'Fristen er ute' : 'Åpen';
+  // Egen knapp, ikke et felt i skjemaet: der ble åpen/stengt lagret sammen med alt annet, så en
+  // side som sto oppe mens klesansvarlig stengte, åpnet bestillingen igjen ved neste «Lagre».
+  function visSteng(g) {
+    $('g-status').textContent = gruppeStatus(g);
+    $('g-status').className = 'pill' + (tarImot(g) ? ' apen' : '');
+    const ute = fristUte(g);
+    $('g-steng').hidden = !!g.anonymisert || ute;
+    $('g-steng').textContent = g.apen ? 'Steng bestillingen' : 'Åpne bestillingen';
+    status('g-steng-status', ute && !g.anonymisert ? 'Fristen gikk ut ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') + ', så ingen kan bestille. Sett en ny frist under Gruppen for å åpne igjen.' : '');
+  }
+  $('g-steng').addEventListener('click', async e => {
+    const g = S.valgt, apne = !g.apen, knapp = e.currentTarget;
+    knapp.disabled = true;
+    try {
+      let tekst;
+      if (apne) {
+        tekst = 'Åpne bestillingen for ' + g.navn + ' igjen? Alle med lenken kan da bestille og endre.' +
+          (g.produksjon_godkjent ? ' Den er allerede godkjent til produksjon, så endringer må godkjennes på nytt.' : '');
+      } else {
+        // Ferske tall: hva som stenges, og om noen trykk er under minimum (det stopper bare klesansvarlig).
+        const cr = sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode }));
+        const min = Number(cr.minimumPerTrykk) || 0, under = (cr.trykk || []).filter(t => min && t.antall > 0 && t.antall < min);
+        const antall = (cr.bestillinger || []).length;
+        tekst = 'Stenge bestillingen for ' + g.navn + '? ' + (antall ? antall + (antall === 1 ? ' bestilling' : ' bestillinger') + ' er inne.' : 'Ingen har bestilt ennå.') +
+          ' Ingen i gruppen kan bestille eller endre etterpå. Du kan åpne den igjen her.' +
+          (under.length ? '\n\nOBS: ' + under.length + ' trykk er under minimum (' + min + '): ' + under.map(t => t.navn + ' (' + t.antall + ')').join('; ') + '.' : '');
+      }
+      if (confirm(tekst)) {
+        sjekk(await sb.from('grupper').update({ apen: apne }).eq('id', g.id));
+        await visGruppe(g.id);
+        status('g-steng-status', apne ? 'Bestillingen er åpnet.' : 'Bestillingen er stengt.', 'ok');
+      }
+    } catch (err) { status('g-steng-status', 'Kunne ikke endre: ' + err.message, 'feil'); }
+    knapp.disabled = false;
+  });
+
   /* ---------------- Én gruppe ---------------- */
   async function visGruppe(id) {
     vis('gruppe');
     const g = sjekk(await sb.from('grupper').select('*').eq('id', id).single());
     S.valgt = g;
     $('g-tittel').textContent = g.navn;
-    $('g-status').textContent = g.anonymisert ? 'Anonymisert' : g.apen ? 'Åpen' : 'Stengt';
-    $('g-status').className = 'pill' + (g.apen ? ' apen' : '');
+    visSteng(g);
     visPersonvern(g);
     $('g-lenke').textContent = lenke(g);
     $('g-passord').textContent = g.passord || '(ingen)';
@@ -1599,7 +1640,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     if (!S.prislister) await hentPrislister();
     tegnPrisvalg('g-prisliste', g.prisliste_id, false);
     $('g-navn').value = g.navn; $('g-kjonn').value = g.kjonn; $('g-cr').value = g.cr_navn;
-    $('g-frist').value = g.frist || ''; $('g-faktura2').value = g.faktura2_dato || ''; $('g-apen').value = String(g.apen); $('g-design').value = g.uten_logo ? 'uten' : 'logo'; visDesign('g'); $('g-canva-lenke').value = g.canva_lenke || ''; $('g-min-trykk').value = g.min_per_trykk == null ? 5 : g.min_per_trykk;
+    $('g-frist').value = g.frist || ''; $('g-faktura2').value = g.faktura2_dato || ''; $('g-design').value = g.uten_logo ? 'uten' : 'logo'; visDesign('g'); $('g-canva-lenke').value = g.canva_lenke || ''; $('g-min-trykk').value = g.min_per_trykk == null ? 5 : g.min_per_trykk;
     $('g-canva-apne').hidden = !g.canva_lenke; $('g-canva-apne').href = g.canva_lenke || '#';
     $('g-canva-import').href = $('g-canva').href;
     $('g-canva-hint').textContent = g.canva_lenke
@@ -1619,7 +1660,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   }
 
   // Minimum per trykk: tellingen fra klesansvarlig-dataene. Personalet kan stenge likevel
-  // (Bestilling: Stengt under Gruppen); klesansvarlig kan ikke før alle trykk er 0 eller nok.
+  // (Steng bestillingen øverst); klesansvarlig kan ikke før alle trykk er 0 eller nok.
   async function visTrykk(g) {
     const rot = $('g-trykk'); rot.textContent = '';
     const cr = sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode }));
@@ -1657,7 +1698,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       // Klesansvarlig er valgfritt, og mobil brukes ikke (2026-12-02).
       { ok: !!g.cr_navn, krav: false, tekst: g.cr_navn ? 'Klesansvarlig: ' + g.cr_navn : 'Uten klesansvarligs navn står det «Klesansvarlig» på siden' },
       { ok: !!g.frist && new Date(g.frist + 'T12:00') >= idag, krav: true, tekst: !g.frist ? 'Frist mangler' : new Date(g.frist + 'T12:00') < idag ? 'Fristen er passert' : 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') },
-      { ok: !!g.apen, krav: true, tekst: g.apen ? 'Bestillingen er åpen' : 'Bestillingen er stengt (Bestilling: Åpen under Gruppen)' },
+      { ok: !!g.apen, krav: true, tekst: g.apen ? 'Bestillingen er åpen' : 'Bestillingen er stengt (Åpne bestillingen øverst)' },
       { ok: !!g.passord, krav: false, tekst: g.passord ? 'Passord satt' : 'Uten passord kan alle med lenken bestille' },
       g.uten_logo ? null : { ok: !!g.canva_lenke, krav: false, tekst: g.canva_lenke ? 'Canva-designet er koblet til gruppen' : 'Canva-designet er ikke koblet til gruppen' }
     ].filter(Boolean);
@@ -1775,7 +1816,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     try {
       sjekk(await sb.from('grupper').update({
         navn, kjonn: $('g-kjonn').value, prisliste_id: valgtPrisliste('g-prisliste'), cr_navn: $('g-cr').value.trim(),
-        frist: $('g-frist').value || null, faktura2_dato: $('g-faktura2').value || null, apen: $('g-apen').value === 'true', uten_logo: $('g-design').value === 'uten',
+        frist: $('g-frist').value || null, faktura2_dato: $('g-faktura2').value || null, uten_logo: $('g-design').value === 'uten',
         canva_lenke: $('g-canva-lenke').value.trim(),
         // Tilbake til med logo: minimum per trykk på igjen (databasen satte det til 0).
         min_per_trykk: $('g-design').value === 'uten' ? 0 : S.valgt.uten_logo && !Number($('g-min-trykk').value) ? 5
