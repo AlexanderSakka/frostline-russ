@@ -483,7 +483,7 @@ body.zoom-apen { overflow: hidden; }
     <p class="hint" style="margin:0">Alle i gruppen bestiller selv her. Lenken din (den du har nå) er kun for deg som klesansvarlig slik at du skal kunne holde oversikt. All bestilling skjer gjennom lenken under (inkludert din egen klesbestilling).</p>
     <div class="del-rad">
       <input type="text" id="deltakerlenke" readonly aria-label="Lenke til bestillingssiden">
-      <button type="button" class="knapp hoved" id="kopier-lenke">Kopier lenke</button>
+      <button type="button" class="knapp hoved" id="kopier-lenke">Kopier melding</button>
     </div>
     <p class="passord-linje" id="cr-passord-linje">Passord: <b id="cr-passord"></b></p>
   </div>
@@ -615,6 +615,22 @@ body.zoom-apen { overflow: hidden; }
     $('dialog').hidden = false;
     if (felt != null) { f.focus(); f.select(); } else rad.lastChild.focus();
   }
+
+  /* gruppechatLenke START: Mathildes mal for bestillingslenken i gruppechatten (2026-12-11), lik for
+     jenter og gutter. Samme tekst i meldinger/maler.js og Index.html (russeklaer/test.mjs sjekker). */
+  function gruppechatLenke(d) {
+    const min = d.utenLogo ? 0 : Number(d.min) || 0;
+    return [
+      'Her er ' + (d.passord ? 'link og passord' : 'link') + ' til bestilling av klær:',
+      d.lenke || '',
+      d.passord ? 'Passord: ' + d.passord : null,
+      '',
+      '- Størrelsesguide: ' + (d.storrelser || 'https://frostlinenorge.no/storrelser'),
+      min ? '- Må være minst ' + min + ' av hvert trykk i gruppa totalt (uavhengig av fargen)' : null,
+      '- Hvis du vil endre bestillingen: samme navn og mobil, så «Hent bestillingen din»'
+    ].filter(x => x !== null).join('\n');
+  }
+  /* gruppechatLenke SLUTT */
 
   async function kopier(tekst) {
     try { await navigator.clipboard.writeText(tekst); return true; } catch (e) { /* prøv neste */ }
@@ -1738,9 +1754,9 @@ body.zoom-apen { overflow: hidden; }
   $('kopier-lenke').addEventListener('click', () => {
     const lenke = S.cr.deltakerlenke;
     if (!lenke) { toast('Lenken finnes når siden er publisert.'); return; }
-    const tekst = 'Bestill russeklærne dine her (frist ' + (S.cr.gruppe.frist ? datoTekst(S.cr.gruppe.frist) : 'snart') + '): ' + lenke +
-      (S.cr.passord ? '\nPassord: ' + S.cr.passord : '');
-    kopier(tekst).then(ok => ok && toast('Lenken er kopiert. Lim den inn i gruppechatten.'));
+    // Samme melding som personalet sender klesansvarlig til gruppechatten (gruppechatLenke).
+    const tekst = gruppechatLenke({ lenke, passord: S.cr.passord, min: S.cr.minimumPerTrykk, utenLogo: !!(S.cr.gruppe && S.cr.gruppe.utenLogo) });
+    kopier(tekst).then(ok => ok && toast('Meldingen er kopiert. Lim den inn i gruppechatten.'));
   });
   $('cr-oppdater').addEventListener('click', async e => { const k = e.currentTarget; k.disabled = true; await lastCr(); k.disabled = false; toast('Oppdatert.'); });
   $('kopier-betaling').addEventListener('click', () => {
