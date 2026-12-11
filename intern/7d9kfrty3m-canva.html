@@ -2,6 +2,8 @@
 <html lang="no">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js; style-src 'unsafe-inline'; img-src 'self' data: blob: https://qgkjmbhqcxdppxnzehti.supabase.co https://frostlinenorge.no; connect-src 'self' https://qgkjmbhqcxdppxnzehti.supabase.co https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js; worker-src blob:; font-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<script>if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location = window.self.location.href; } catch (e) {} }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Canva-bilder</title>
 <meta name="robots" content="noindex, nofollow">
@@ -1082,7 +1084,9 @@ $('pdf').addEventListener('change', function () {
 function lesPdf(buf) {
   status('Leser PDF …');
   return (pdfArbeider || Promise.reject(new Error('Fikk ikke lastet PDF-leseren. Sjekk nettet og last siden på nytt.'))).then(function () {
-    return pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+    // isEvalSupported: false, fordi innholdsregelen på frostlinenorge.no (csp.mjs) ikke tillater eval;
+    // pdf.js tegner da skriftene uten å lage kode av dem.
+    return pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
   }).then(function (doc) {
     // Canva setter designets navn som PDF-tittel: brukes til å sjekke at arket hører til gruppen.
     doc.getMetadata().then(function (m) { S.pdfTittel = String((m && m.info && m.info.Title) || '').trim(); visCanvaInfo(); }).catch(function () {});
