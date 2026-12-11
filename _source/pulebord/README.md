@@ -7,7 +7,9 @@ and "Endre billetten" changes the group or the e-mail. The person gets a confirm
 
 Since the evening of 2026-12-08 the sign-up is a **free ticket** that people need to get in
 (Alexander). Since 2026-12-09 every text says "billett", never "gratisbillett": the sign-up card
-says "Få din billett" over the Vipps button, with no line under it, the button says "Få billett", the
+says "Få din billett" over the Vipps button, the form's button says "Få billett", and both carry the
+note that places are few and only those 100 % sure should sign up (Alexander, 2026-12-11; hidden for
+someone changing a ticket they have). The
 done card is headed "Din billett" over "Du trenger billetten for å komme inn." and shows the ticket's QR code and number, and the e-mail carries the QR code and a PDF
 ticket (`Frostlines-julefest-billett.pdf`). See "Tickets and the door" below.
 
