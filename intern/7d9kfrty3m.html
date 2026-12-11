@@ -349,6 +349,14 @@ section.fane { display: grid; gap: 12px; }
       <div class="lenke-rad"><strong>Bilag</strong><code id="g-bilag-lenke"></code><button class="knapp liten" data-kopier="g-bilag-lenke">Kopier</button></div>
       <div class="rad"><a class="knapp liten" id="g-bilag-apne" target="_blank" rel="noopener">Åpne ordreoversikten</a><button class="knapp liten" id="g-bilag-ny">Lag ny bilagslenke</button></div>
       <p class="hint">Plagg, størrelser, beløp, mva og de to fakturaene, ingen navn. Åpnes uten passord og settes inn i fakturaoversikten.</p>
+      <div class="rad"><button class="knapp hoved" id="g-disk-last" type="button">Legg PDF i Google Disk</button><button class="knapp" id="g-pdf-last" type="button">Last ned PDF</button></div>
+      <p class="status" id="g-disk-status"></p>
+      <details id="g-disk-oppsett">
+        <summary>Google Disk-tilkobling</summary>
+        <p class="hint">PDF-en legges i regnskapsførerens mappe «Packing list oversikt» (Klær ny › Ting til skaar) av skriptet «Frostline Google Disk». Lim inn nettappens adresse fra skriptet (slutter på /exec). Oppsettet står i OPPSETT.md under «Google Disk».</p>
+        <div class="rad"><div class="felt" style="flex:1 1 320px"><label for="g-disk-url">Adressen til skriptet</label><input type="url" id="g-disk-url" placeholder="https://script.google.com/macros/s/.../exec"></div><button class="knapp" id="g-disk-lagre" type="button">Lagre adressen</button></div>
+        <p class="status" id="g-disk-oppsett-status"></p>
+      </details>
     </div>
   </section>
 
@@ -1282,11 +1290,106 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     };
   }
 
+  /** Faktaradene øverst, som på bilagssiden. hentet: når tallene ble hentet (Date). */
+  function fakta(b, hentet) {
+    return [
+      ['Kunde', b.gruppe.navn],
+      ['Bestillinger', b.bestillinger + ', til sammen ' + b.plagg + ' plagg'],
+      ['Bestilt', b.forste ? dato(b.forste) + (b.siste && dato(b.siste) !== dato(b.forste) ? ' til ' + dato(b.siste) : '') : 'Ingen bestillinger ennå'],
+      ['Frist', b.gruppe.frist ? dato(b.gruppe.frist) : '(ingen)'],
+      ['Bestillingen', b.gruppe.apen ? 'Åpen (kan fortsatt endres)' : 'Stengt'],
+      ['Hentet', (hentet || new Date()).toLocaleString('nb-NO', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Oslo' })]
+    ];
+  }
+
+  /** De røde merknadene, som på bilagssiden. */
+  function merknader(b) {
+    const ut = [];
+    if (b.avvik) ut.push('Linjene summerer til ' + kr(b.linjesum) + ', bestillingene til ' + kr(b.total) + '. Sjekk før fakturaen lages.');
+    if (b.utenPris) ut.push(b.utenPris + ' plagg står med pris 0 kr. Sjekk prisen før fakturaen lages.');
+    if (b.gruppe.apen && b.bestillinger) ut.push('Bestillingen er fortsatt åpen, så tallene kan endre seg.');
+    return ut;
+  }
+
+  /**
+   * Oversikten som PDF (A4), til regnskapsførerens Google Disk-mappe (2026-12-11). Samme innhold
+   * som bilagssiden: fakta, plaggene, summene med mva og de to fakturaene, ingen navn.
+   * o: { jsPDF (med jspdf-autotable lastet), logo (data-URL, valgfri), hentet (Date) }.
+   * Standardskriften i jsPDF har bare Latin-1 (og WinAnsi), så mellomrommene Intl setter i
+   * tall gjøres om til vanlige.
+   */
+  function lagPdf(b, o) {
+    const ren = t => String(t == null ? '' : t).replace(/[    ]/g, ' ').replace(/−/g, '-');
+    const doc = new o.jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    const V = 16, BREDDE = 210 - 2 * V, BUNN = 297 - 18;
+    const nySideOm = h => { if (y + h > BUNN) { doc.addPage(); y = 18; } };
+    let y = 16;
+    if (o.logo) {
+      try { const p = doc.getImageProperties(o.logo); const w = 46, h = w * p.height / p.width; doc.addImage(o.logo, V, y, w, h); y += h + 7; } catch (e) { /* uten logo */ }
+    }
+    doc.setTextColor(17, 17, 17); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
+    doc.text(ren('Ordreoversikt: ' + b.gruppe.navn), V, y + 4); y += 12;
+    doc.setFontSize(9.5);
+    fakta(b, o.hentet).forEach(([k, v]) => {
+      const linjer = doc.splitTextToSize(ren(v), BREDDE - 30);
+      doc.setFont('helvetica', 'normal'); doc.setTextColor(110, 110, 110); doc.text(ren(k), V, y);
+      doc.setTextColor(17, 17, 17); doc.text(linjer, V + 30, y); y += 5 * linjer.length;
+    });
+    const tabell = (startY, oppsett) => {
+      doc.autoTable(Object.assign({
+        startY, margin: { left: V, right: V, bottom: 18 }, theme: 'plain', showHead: 'everyPage', showFoot: 'lastPage',
+        styles: { font: 'helvetica', fontSize: 8.5, cellPadding: { top: 1.6, bottom: 1.6, left: 1.5, right: 1.5 }, textColor: [17, 17, 17], overflow: 'linebreak' },
+        headStyles: { fontStyle: 'bold', fontSize: 7.5, textColor: [100, 100, 100], fillColor: [238, 238, 238] },
+        footStyles: { fontStyle: 'bold', fillColor: [255, 255, 255] },
+        alternateRowStyles: { fillColor: [248, 248, 248] }
+      }, oppsett));
+      return doc.lastAutoTable.finalY;
+    };
+    const overskrift = tekst => { nySideOm(22); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(17, 17, 17); doc.text(tekst, V, y); y += 3; };
+
+    y += 4; overskrift('Bestilt');
+    const m = mvaDel(b.total);
+    y = tabell(y, {
+      head: [['PLAGG', 'VARIANT', 'STØRRELSE', 'ANTALL', 'PRIS PER STK.', 'SUM INKL. MVA']],
+      body: b.rader.length ? b.rader.map(r => [r.produkt, r.variant, r.storrelser, String(r.antall), kr(r.pris), kr(r.sum)].map(ren))
+        : [[{ content: 'Ingen bestillinger ennå.', colSpan: 6 }]],
+      foot: [
+        [{ content: 'Sum inkl. mva', colSpan: 3 }, String(b.plagg), '', ren(kr(b.total))],
+        [{ content: 'Herav mva 25 %', colSpan: 5, styles: { fontStyle: 'normal', textColor: [100, 100, 100] } }, ren(kr(m.mva))],
+        [{ content: 'Sum eks. mva', colSpan: 5, styles: { fontStyle: 'normal', textColor: [100, 100, 100] } }, ren(kr(m.eks))]
+      ],
+      columnStyles: { 0: { cellWidth: 34 }, 1: { cellWidth: 50 }, 2: { cellWidth: 34 } },
+      didParseCell: d => { if (d.column.index >= 3 && !(d.cell.colSpan > 1)) d.cell.styles.halign = 'right'; }
+    }) + 6;
+    const rode = merknader(b);
+    if (rode.length) {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(198, 40, 40);
+      const linjer = doc.splitTextToSize(ren(rode.join(' ')), BREDDE);
+      nySideOm(5 * linjer.length); doc.text(linjer, V, y); y += 5 * linjer.length + 2;
+    }
+    overskrift('Fakturaen');
+    y = tabell(y, {
+      head: [['', 'FORFALL', 'EKS. MVA', 'MVA 25 %', 'INKL. MVA']],
+      body: b.faktura.map(f => [f.navn, f.forfall, kr(f.eks), kr(f.mva), kr(f.inkl)].map(ren)),
+      foot: [[{ content: 'Totalt', colSpan: 2 }, ren(kr(b.sumFaktura.eks)), ren(kr(b.sumFaktura.mva)), ren(kr(b.sumFaktura.inkl))]],
+      didParseCell: d => { if (d.column.index >= 2 && !(d.cell.colSpan > 1)) d.cell.styles.halign = 'right'; }
+    }) + 6;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(110, 110, 110);
+    const merk = doc.splitTextToSize('Prisene er inkludert 25 % mva. Mva er regnet av hver faktura og rundet til hele øre. Oversikten har ingen navn eller mobilnummer til dem som bestilte.', BREDDE);
+    nySideOm(4.5 * merk.length); doc.text(merk, V, y);
+    const sider = doc.getNumberOfPages();
+    for (let i = 1; i <= sider; i++) {
+      doc.setPage(i); doc.setFontSize(8); doc.setTextColor(140, 140, 140);
+      doc.text(ren('Ordreoversikt, ' + b.gruppe.navn + (sider > 1 ? '  ·  side ' + i + ' av ' + sider : '')), V, 297 - 10);
+    }
+    return doc;
+  }
+
   /** Filnavnet PDF-en får når siden lagres (dokumenttittelen): «Ordreoversikt, <gruppe>, <dato>». */
   const tittel = (gruppenavn, naa) => ('Ordreoversikt, ' + gruppenavn + ', ' + (naa || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }))
     .replace(/[\\/:*?"<>|]/g, '-');
 
-  rot.FrostlineBilag = { lagBilag, mvaDel, delSum, kr, dato, tittel, plaggRang };
+  rot.FrostlineBilag = { lagBilag, mvaDel, delSum, kr, dato, tittel, plaggRang, fakta, merknader, lagPdf };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
@@ -1831,7 +1934,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     // Det som hentes videre nede på siden skal heller ikke stå igjen fra forrige gruppe.
     if (bytte) {
       ['g-klar', 'g-plagg', 'g-priser', 'g-canva-logg', 'g-trykk', 'g-meldinger', 'g-navnsjekk', 'g-best-tekst', 'g-faktura', 'g-info', 'g-teller-best', 'g-teller-meld'].forEach(x => { $(x).textContent = ''; });
-      $('g-neste').hidden = true; $('g-trykkvalg-kort').open = false; status('g-faktura-status', '');
+      $('g-neste').hidden = true; $('g-trykkvalg-kort').open = false; status('g-faktura-status', ''); status('g-disk-status', ''); status('g-disk-oppsett-status', '');
       visFane('oversikt');
     }
     vis('gruppe');
@@ -1847,7 +1950,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       ? best.length + ' bestillinger, ' + best.filter(b => b.betalt).length + ' betalt, til sammen ' + sum.toLocaleString('nb-NO') + ' kr.'
       : 'Ingen bestillinger ennå.';
     status('g-prod-status', '');
-    await Promise.all([visPlagg(), visPriser(g.id, $('g-priser')), visCanvaLogg(g.id), visTrykk(g), visProduksjonGruppe(g), visFaktura(g)]);
+    await Promise.all([visPlagg(), visPriser(g.id, $('g-priser')), visCanvaLogg(g.id), visTrykk(g), visProduksjonGruppe(g), visFaktura(g), visDisk()]);
   }
 
   // Minimum per trykk: tellingen fra klesansvarlig-dataene. Personalet kan stenge likevel
@@ -2473,6 +2576,79 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       sjekk(await sb.from('grupper').update({ bilag_kode: '' }).eq('id', S.valgt.id));
       await visGruppe(S.valgt.id);
     } catch (e) { alert(e.message); }
+  });
+
+  /* ---------------- Bilaget som PDF, til regnskapsførerens Google Disk ---------------- */
+  // Regnskapsføreren vil ha PDF-en rett i en Google Disk-mappe (Mathilde, 2026-12-11). PDF-en lages
+  // her med bilag.js (samme tall som bilagssiden), og skriptet «Frostline Google Disk»
+  // (russeklaer/disk/Disk.gs, en nettapp på kontoen som har mappen) lagrer den. Skriptet sjekker
+  // innloggingen mot databasen (er_personale) før det lagrer noe. Adressen står i innstillinger
+  // («Disk-URL»), så den kan settes her uten å bygge siden på nytt.
+  const DISK_URL_MONSTER = /^https:\/\/script\.google\.com\/(a\/macros\/[^/\s]+|macros)\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
+  let pdfLover = null;
+  const lastPdf = () => pdfLover || (pdfLover = new Promise((ok, nei) => {
+    const hent = (src, ferdig) => { const s = document.createElement('script'); s.src = src; s.onload = ferdig; s.onerror = () => { pdfLover = null; nei(new Error('Fikk ikke lastet PDF-biblioteket. Sjekk nettet og prøv igjen.')); }; document.head.append(s); };
+    const med = () => (window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable) ? ok(window.jspdf.jsPDF) : hent('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js', () => ok(window.jspdf.jsPDF));
+    if (window.jspdf && window.jspdf.jsPDF) med(); else hent('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js', med);
+  }));
+  async function diskUrl() {
+    const rad = sjekk(await sb.from('innstillinger').select('verdi').eq('navn', 'Disk-URL').maybeSingle());
+    return rad ? String(rad.verdi || '').trim() : '';
+  }
+  async function visDisk() {
+    const url = await diskUrl().catch(() => '');
+    $('g-disk-url').value = url;
+    $('g-disk-last').disabled = !url;
+    $('g-disk-last').title = url ? '' : 'Koble til Google Disk først (under).';
+    $('g-disk-oppsett').open = !url;
+  }
+  async function lagBilagPdf(g) {
+    const [svar, jsPDF] = await Promise.all([sb.rpc('hent_bilag', { kode: g.bilag_kode }).then(sjekk), lastPdf()]);
+    const B = window.FrostlineBilag, b = B.lagBilag(svar);
+    const logo = (document.querySelector('img.logo') || {}).src || '';
+    const doc = B.lagPdf(b, { jsPDF, logo: /^data:image\/(png|jpeg)/.test(logo) ? logo : '', hentet: new Date() });
+    return { b, doc, navn: B.tittel(b.gruppe.navn) + '.pdf' };
+  }
+  $('g-pdf-last').addEventListener('click', async () => {
+    const g = S.valgt, knapp = $('g-pdf-last');
+    knapp.disabled = true; status('g-disk-status', 'Lager PDF-en …');
+    try { const { doc, navn } = await lagBilagPdf(g); doc.save(navn); status('g-disk-status', 'Lastet ned ' + navn + '.', 'ok'); }
+    catch (e) { status('g-disk-status', e.message, 'feil'); }
+    knapp.disabled = false;
+  });
+  $('g-disk-last').addEventListener('click', async () => {
+    const g = S.valgt, knapp = $('g-disk-last');
+    knapp.disabled = true; status('g-disk-status', 'Lager PDF-en …');
+    try {
+      const url = await diskUrl();
+      if (!url) throw new Error('Google Disk er ikke koblet til ennå. Lim inn adressen under.');
+      const { b, doc, navn } = await lagBilagPdf(g);
+      if (b.gruppe.apen && b.bestillinger && !confirm('Bestillingen er fortsatt åpen, så tallene kan endre seg. Legge PDF-en i regnskapsmappen likevel?')) { status('g-disk-status', ''); return; }
+      const okt = (await sb.auth.getSession()).data.session;
+      if (!okt) throw new Error('Du er logget ut. Last inn siden på nytt.');
+      status('g-disk-status', 'Legger ' + navn + ' i Google Disk …');
+      let svar;
+      try {
+        // Ren tekst (ingen Content-Type), så nettleseren ikke spør Google om CORS først.
+        const r = await fetch(url, { method: 'POST', body: JSON.stringify({ token: okt.access_token, filnavn: navn, pdf: doc.output('datauristring').split(',')[1] }) });
+        svar = await r.json();
+      } catch (err) { throw new Error('Fikk ikke kontakt med Google Disk-skriptet. Sjekk adressen under og at det er distribuert som nettapp med tilgang for alle.'); }
+      if (!svar || !svar.ok) throw new Error((svar && svar.feil) || 'Google Disk svarte ikke.');
+      const rot = $('g-disk-status');
+      rot.textContent = ''; rot.className = 'status ok';
+      rot.append('Lagt i «' + (svar.mappe || 'Google Disk') + '»' + (svar.erstattet ? ', og den fra tidligere i dag er byttet ut' : '') + ': ',
+        el('a', { href: svar.url, target: '_blank', rel: 'noopener', text: svar.navn || navn }));
+    } catch (e) { status('g-disk-status', e.message, 'feil'); }
+    finally { knapp.disabled = !(await diskUrl().catch(() => '')); }
+  });
+  $('g-disk-lagre').addEventListener('click', async () => {
+    const url = $('g-disk-url').value.trim();
+    if (url && !DISK_URL_MONSTER.test(url)) { status('g-disk-oppsett-status', 'Adressen skal se slik ut: https://script.google.com/macros/s/…/exec (fra Distribuer, Nettapp).', 'feil'); return; }
+    try {
+      sjekk(await sb.from('innstillinger').upsert({ navn: 'Disk-URL', verdi: url }, { onConflict: 'navn' }));
+      await visDisk();
+      status('g-disk-oppsett-status', url ? 'Lagret. Knappen «Legg PDF i Google Disk» virker nå på alle grupper.' : 'Fjernet.', 'ok');
+    } catch (e) { status('g-disk-oppsett-status', e.message, 'feil'); }
   });
 
   sb.auth.onAuthStateChange((hendelse) => { if (hendelse === 'SIGNED_IN' && !$('logg-inn').hidden) start(); });
