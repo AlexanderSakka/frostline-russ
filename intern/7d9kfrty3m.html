@@ -223,6 +223,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <h2>Klar for å dele lenken?</h2>
     <p class="hint">Sjekkes hver gang gruppen åpnes. Rødt må fikses før deltakerlenken sendes til gruppen; grått er anbefalt.</p>
     <ul class="sjekkliste" id="g-klar"></ul>
+    <div class="rad"><button class="knapp hoved" id="g-neste" type="button" hidden></button></div>
   </div>
 
   <div class="kort">
@@ -260,7 +261,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
       <tbody id="g-plagg"></tbody>
     </table></div>
     <div class="rad">
-      <a class="knapp hoved" id="g-canva" target="_blank" rel="noopener">Importer fra Canva</a>
+      <a class="knapp hoved" id="g-canva">Importer fra Canva</a>
       <span class="hint" id="g-uten-logo-hint" hidden>Gruppen er uten logo: legg til plaggene med «Legg til rad» eller kopier fra en annen gruppe. Bilde er valgfritt. Logo senere: sett Logo til «Med logo», lagre og importer fra Canva. Plaggene som er bestilt, får bare bildet, så bestillingene står.</span>
       <button class="knapp" id="g-nytt-plagg">Legg til rad</button>
       <button class="knapp" id="g-standardplagg" title="Legger inn alle vanlige plagg (grå og navy; longsleeve, T-skjorte og singlet i hvit; svart bokser og truse; pannebånd i hvit, grå, navy og svart) som gruppen ikke har ennå">Legg inn standardplagg</button>
@@ -282,7 +283,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <h2>Canva</h2>
     <div class="rad">
       <a class="knapp" id="g-canva-apne" target="_blank" rel="noopener">Åpne designet i Canva</a>
-      <a class="knapp hoved" id="g-canva-import" target="_blank" rel="noopener">Importer fra Canva</a>
+      <a class="knapp hoved" id="g-canva-import">Importer fra Canva</a>
     </div>
     <p class="hint" id="g-canva-hint"></p>
     <div class="tabell"><table><thead><tr><th>Når</th><th>Av</th><th>PDF</th><th>Bilder</th><th>Nye</th><th>Endret</th><th>Skjult</th><th></th></tr></thead><tbody id="g-canva-logg"></tbody></table></div>
@@ -1148,7 +1149,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   const BOTTE = 'produktbilder';
   const sb = window.supabase.createClient(SUPABASE.url, SUPABASE.nokkel, { auth: { flowType: 'implicit', detectSessionInUrl: true, persistSession: true } });
   const $ = id => document.getElementById(id);
-  const S = { grupper: [], valgt: null, sideUrl: '' };
+  const S = { grupper: [], valgt: null, sideUrl: '', lasting: 0 };
 
   function vis(id) {
     ['laster', 'kode', 'logg-inn', 'ingen-tilgang', 'oversikt', 'gruppe'].forEach(x => { $(x).hidden = x !== id; });
@@ -1189,6 +1190,13 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   const glemBillett = () => { try { localStorage.removeItem(BILLETT); } catch (e) { /* ingenting */ } };
   let billettIMinne = null;
 
+  // ?gruppe=<id> åpner gruppen etter innloggingen, også når innloggingen går via Google.
+  let apneGruppe = new URLSearchParams(location.search).get('gruppe');
+  try {
+    if (apneGruppe) { sessionStorage.setItem('frostline-apne', apneGruppe); history.replaceState(null, '', location.pathname + location.hash); }
+    else apneGruppe = sessionStorage.getItem('frostline-apne');
+  } catch (e) { /* privat vindu */ }
+
   async function start() {
     const { data } = await sb.auth.getSession();
     if (!data.session) {
@@ -1208,6 +1216,10 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const inn = sjekk(await sb.from('innstillinger').select('verdi').eq('navn', 'Side-URL').maybeSingle());
     S.sideUrl = inn ? inn.verdi : '';
     await visOversikt();
+    // Fra Canva-verktøyet («Neste: gå til gruppen»): rett til gruppen.
+    const id = apneGruppe; apneGruppe = null;
+    try { sessionStorage.removeItem('frostline-apne'); } catch (e) { /* privat vindu */ }
+    if (id && S.grupper.some(g => g.id === id)) await visGruppe(id);
   }
   $('kode-skjema').addEventListener('submit', async e => {
     e.preventDefault();
@@ -1274,6 +1286,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     rot.textContent = '';
     const sendt = Object.fromEntries(logg.map(m => [m.steg, m]));
     const neste = M.nesteSteg(g, Object.fromEntries(logg.map(m => [m.steg, m.sendt])));
+    visNeste(neste);
     const bestillinger = cr.bestillinger || [];
     const data = {
       kjonn: g.kjonn, utenLogo: !!g.uten_logo, gruppe: g.navn, crNavn: g.cr_navn, lenke: lenke(g), crLenke: crLenke(g), faktura2: g.faktura2_dato, passord: g.passord, frist: g.frist,
@@ -1316,6 +1329,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   friMelding();
 
   async function visOversikt() {
+    S.lasting++; // en gruppe som fortsatt hentes, skal ikke åpne seg etterpå
     vis('oversikt');
     status('oversikt-status', 'Henter …');
     try {
@@ -1624,8 +1638,20 @@ function navnelisteSjekk_(fulltNavn, linjer) {
 
   /* ---------------- Én gruppe ---------------- */
   async function visGruppe(id) {
-    vis('gruppe');
-    const g = sjekk(await sb.from('grupper').select('*').eq('id', id).single());
+    // Siden vises først når gruppen er hentet. Ellers sto forrige gruppes lenke, passord og
+    // skjema der imens, og kunne kopieres eller lagres. Det siste klikket gjelder.
+    const denne = ++S.lasting, bytte = $('gruppe').hidden || !S.valgt || S.valgt.id !== id;
+    if (bytte) vis('laster');
+    let g;
+    try {
+      g = sjekk(await sb.from('grupper').select('*').eq('id', id).single());
+      if (!S.prislister) await hentPrislister();
+    } catch (e) {
+      if (!bytte) throw e;
+      if (denne === S.lasting) { await visOversikt(); status('oversikt-status', 'Fikk ikke åpnet gruppen: ' + e.message, 'feil'); }
+      return;
+    }
+    if (denne !== S.lasting) return;
     S.valgt = g;
     $('g-tittel').textContent = g.navn;
     visSteng(g);
@@ -1639,7 +1665,6 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     $('g-bilag-lenke').textContent = bilagLenke; $('g-bilag-apne').href = bilagLenke;
     // Canva-verktøyet ligger ved siden av denne siden (lag-admin.mjs bygger begge).
     $('g-canva').href = location.pathname.replace(/\.html$/, '') + '-canva?gruppe=' + encodeURIComponent(g.id);
-    if (!S.prislister) await hentPrislister();
     tegnPrisvalg('g-prisliste', g.prisliste_id, false);
     $('g-navn').value = g.navn; $('g-kjonn').value = g.kjonn; $('g-cr').value = g.cr_navn;
     $('g-frist').value = g.frist || ''; $('g-faktura2').value = g.faktura2_dato || ''; $('g-design').value = g.uten_logo ? 'uten' : 'logo'; visDesign('g'); $('g-canva-lenke').value = g.canva_lenke || ''; $('g-min-trykk').value = g.min_per_trykk == null ? 5 : g.min_per_trykk;
@@ -1649,6 +1674,12 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       ? 'I Canva: Del, Last ned, PDF. Trykk så «Importer fra Canva» og velg PDF-en. Er designet endret, f.eks. med et nytt slagord, gjør du det samme igjen: du ser hva som er nytt, endret eller borte, og bestillingsskjemaet endres først når du godkjenner.'
       : 'Legg inn lenken til gruppens Canva-design under Gruppen, så hører designet til denne gruppen.';
     status('g-status-tekst', ''); status('g-plagg-status', '');
+    // Det som hentes videre nede på siden skal heller ikke stå igjen fra forrige gruppe.
+    if (bytte) {
+      ['g-klar', 'g-plagg', 'g-priser', 'g-canva-logg', 'g-trykk', 'g-meldinger', 'g-navnsjekk', 'g-best-tekst'].forEach(x => { $(x).textContent = ''; });
+      $('g-neste').hidden = true;
+    }
+    vis('gruppe');
     const fra = $('g-kopier-fra'); fra.length = 1;
     (S.grupper.length ? S.grupper : sjekk(await sb.from('grupper').select('id, navn'))).filter(x => x.id !== g.id)
       .forEach(x => fra.append(el('option', { value: x.id, text: x.navn })));
@@ -1694,15 +1725,15 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const navn = liste => [...new Set(liste.map(p => p.produkt + (p.variant ? ' (' + p.variant + ')' : '')))].slice(0, 4).join(', ') + (liste.length > 4 ? ' …' : '');
     const idag = new Date(); idag.setHours(0, 0, 0, 0);
     return [
-      { ok: plagg.length > 0, krav: true, tekst: plagg.length ? plagg.length + ' varianter på bestillingssiden' : (g.uten_logo ? 'Ingen aktive plagg ennå (Legg til rad under Plagg)' : 'Ingen aktive plagg ennå (Importer fra Canva eller Legg til plagg)') },
+      { ok: plagg.length > 0, krav: true, mal: 'g-plagg-status', tekst: plagg.length ? plagg.length + ' varianter på bestillingssiden' : (g.uten_logo ? 'Ingen aktive plagg ennå (Legg til rad under Plagg)' : 'Ingen aktive plagg ennå (Importer fra Canva eller Legg til plagg)') },
       g.uten_logo ? { ok: true, krav: false, tekst: 'Uten logo: plaggene trenger ikke bilde' }
-        : { ok: plagg.length > 0 && !utenBilde.length, krav: true, tekst: utenBilde.length ? utenBilde.length + ' varianter mangler bilde: ' + navn(utenBilde) : 'Alle plagg har bilde' },
-      { ok: !!g.prisliste_id, krav: true, tekst: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt (Prisliste under Gruppen)' },
-      { ok: plagg.length > 0 && !utenPris.length, krav: true, tekst: utenPris.length ? utenPris.length + ' varianter mangler pris: ' + navn(utenPris) : 'Alle plagg har pris' },
+        : { ok: plagg.length > 0 && !utenBilde.length, krav: true, mal: 'g-plagg', tekst: utenBilde.length ? utenBilde.length + ' varianter mangler bilde: ' + navn(utenBilde) : 'Alle plagg har bilde' },
+      { ok: !!g.prisliste_id, krav: true, mal: 'g-prisliste', tekst: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt (Prisliste under Gruppen)' },
+      { ok: plagg.length > 0 && !utenPris.length, krav: true, mal: 'g-priser', tekst: utenPris.length ? utenPris.length + ' varianter mangler pris: ' + navn(utenPris) : 'Alle plagg har pris' },
       // Klesansvarlig er valgfritt, og mobil brukes ikke (2026-12-02).
       { ok: !!g.cr_navn, krav: false, tekst: g.cr_navn ? 'Klesansvarlig: ' + g.cr_navn : 'Uten klesansvarligs navn står det «Klesansvarlig» på siden' },
-      { ok: !!g.frist && new Date(g.frist + 'T12:00') >= idag, krav: true, tekst: !g.frist ? 'Frist mangler' : new Date(g.frist + 'T12:00') < idag ? 'Fristen er passert' : 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') },
-      { ok: !!g.apen, krav: true, tekst: g.apen ? 'Bestillingen er åpen' : 'Bestillingen er stengt (Åpne bestillingen øverst)' },
+      { ok: !!g.frist && new Date(g.frist + 'T12:00') >= idag, krav: true, mal: 'g-frist', tekst: !g.frist ? 'Frist mangler' : new Date(g.frist + 'T12:00') < idag ? 'Fristen er passert' : 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') },
+      { ok: !!g.apen, krav: true, mal: 'g-steng', tekst: g.apen ? 'Bestillingen er åpen' : 'Bestillingen er stengt (Åpne bestillingen øverst)' },
       { ok: !!g.passord, krav: false, tekst: g.passord ? 'Passord satt' : 'Uten passord kan alle med lenken bestille' },
       g.uten_logo ? null : { ok: !!g.canva_lenke, krav: false, tekst: g.canva_lenke ? 'Canva-designet er koblet til gruppen' : 'Canva-designet er ikke koblet til gruppen' }
     ].filter(Boolean);
@@ -1766,6 +1797,21 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const ul = $('g-klar'); ul.textContent = '';
     ul.append(el('li', { class: 'status ' + (mangler ? 'feil' : 'ok'), text: mangler ? mangler + ' ting må fikses før lenken sendes.' : 'Klar: deltakerlenken kan sendes til gruppen.' }));
     punkter.forEach(p => ul.append(el('li', { class: p.ok ? 'ok' : p.krav ? 'feil' : 'hint' }, (p.ok ? '✓ ' : p.krav ? '✗ ' : '○ ') + p.tekst)));
+    S.forsteMangel = punkter.find(p => p.krav && !p.ok) || null;
+  }
+  // Neste steg for gruppen: det første som mangler, ellers meldingen som skal sendes nå.
+  function visNeste(neste) {
+    const k = $('g-neste'), m = S.forsteMangel;
+    k.hidden = !m && !neste;
+    if (k.hidden) return;
+    k.textContent = m ? 'Neste: fiks det som mangler' : 'Neste: send meldingen «' + neste.steg.tittel + '»';
+    k.onclick = () => {
+      const til = m ? $(m.mal) : document.querySelector('#g-meldinger .steg[data-steg="' + neste.steg.id + '"]');
+      if (!til) return;
+      til.scrollIntoView({ block: m ? 'center' : 'start' });
+      const felt = m ? til : til.querySelector('button');
+      if (felt.focus) felt.focus({ preventScroll: true });
+    };
   }
 
   // Navnelisten: bare egennavn likt etternavnet kommer med (FrostlineSkjema.navnelisteSjekk).

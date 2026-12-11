@@ -20,6 +20,10 @@
   button { font: inherit; padding: 7px 12px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; cursor: pointer; }
   button.hoved { background: var(--ink); color: #fff; }
   button:disabled { opacity: .4; cursor: default; }
+  a.knapp { display: inline-block; padding: 7px 12px; border: 1px solid var(--ink); border-radius: 6px; color: var(--ink); background: #fff; text-decoration: none; white-space: nowrap; }
+  a.knapp.hoved { background: var(--ink); color: #fff; }
+  #ferdig { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 16px; background: #dff3e4; color: #14532a; border-bottom: 1px solid #b5dfc0; font-size: 16px; }
+  #ferdig a.knapp { font-size: 16px; padding: 10px 18px; }
   #hjelp { color: var(--mute); padding: 8px 16px; margin: 0; }
   main { display: grid; grid-template-columns: 1fr 320px; gap: 0; min-height: 0; }
   #arkfelt { position: relative; overflow: auto; border-right: 1px solid var(--line); background: var(--soft); max-height: calc(100vh - 120px); }
@@ -60,12 +64,15 @@
 </head>
 <body>
 <header>
+  <a id="tilbake" class="knapp" hidden>Tilbake til gruppen</a>
   <h1>Canva-bilder</h1>
   <label class="felt">Gruppe <select id="gruppe"><option value="">Velg gruppe …</option></select></label>
   <label class="felt">Canva-PDF <input type="file" id="pdf" accept="application/pdf"></label>
   <button id="tegn" disabled>Tegn ny boks</button>
   <button id="lagre" class="hoved" disabled>Lagre bilder</button>
+  <a id="neste" class="knapp hoved" hidden>Neste: gå til gruppen</a>
 </header>
+<div id="ferdig" role="status" hidden><strong id="ferdigTekst"></strong><a id="ferdigNeste" class="knapp hoved">Neste: gå til gruppen</a></div>
 <p id="canvaInfo" hidden style="padding:8px 16px;margin:0;border-bottom:1px solid var(--line)"></p>
 <p id="hjelp">I Canva: Del → Last ned → PDF. Velg gruppen og PDF-en. Hvert plagg blir ett bilde. Gi logoene og trykkene navn til høyre. Klikk en boks for å rette plagg eller farge. «Tegn ny boks» for et plagg som mangler. Er designet endret, last opp PDF-en på nytt: da ser du hva som er nytt, og godkjenner det før det kommer i bestillingsskjemaet.</p>
 <main>
@@ -1051,7 +1058,7 @@ PRODUKTER.forEach(function (p) { var o = document.createElement('option'); o.val
 FARGER.forEach(function (p) { var o = document.createElement('option'); o.value = o.textContent = p; $('fFarge').appendChild(o); });
 kall('hentGrupper').then(function (gr) {
   gr.forEach(function (g) { var o = document.createElement('option'); o.value = g.id; o.textContent = g.navn ? g.navn + ' (' + g.id + ')' : g.id; $('gruppe').appendChild(o); });
-  setTimeout(function () { hentCanvaInfo(); if (S.bokser.length) hentGrunnlag(); }, 0);
+  setTimeout(function () { visVeien(); hentCanvaInfo(); if (S.bokser.length) hentGrunnlag(); }, 0);
   var forvalgt = /[?&]gruppe=([^&]+)/.exec(location.search);
   if (forvalgt && gr.some(function (g) { return g.id === decodeURIComponent(forvalgt[1]); })) $('gruppe').value = decodeURIComponent(forvalgt[1]);
 }).catch(function (e) { status('Fant ikke gruppene: ' + e.message, true); });
@@ -1281,7 +1288,17 @@ function tegnAlt() {
   var mot = motSkjema(), n = mot ? tellEndringer().godkjent : S.bokser.length;
   $('lagre').textContent = !mot ? 'Lagre bilder' : n ? 'Godkjenn endringene (' + n + ')' : 'Ingen endringer';
   $('lagre').disabled = !n || !$('gruppe').value || (API === 'sb' && !S.grunnlag) || !!S.lagrer;
+  // Er alt lagret, er veien videre den eneste hovedknappen.
+  var alt = API === 'sb' && mot && !n && !S.lagrer;
+  $('lagre').hidden = alt; $('neste').hidden = !alt;
+  if (!alt && !S.lagrer) $('ferdig').hidden = true;
   $('antall').textContent = S.bokser.length;
+}
+// Personalsiden ligger ved siden av (<sti> og <sti>-canva) og åpner gruppen med ?gruppe=.
+function visVeien() {
+  var g = $('gruppe').value, url = location.pathname.replace(/-canva(\.html)?$/, '$1') + '?gruppe=' + encodeURIComponent(g);
+  $('tilbake').hidden = API !== 'sb' || !g;
+  ['tilbake', 'neste', 'ferdigNeste'].forEach(function (id) { $(id).href = url; });
 }
 
 // Utsnittet for en boks: hele plagget med litt luft rundt. En boks som er tegnet
@@ -1543,7 +1560,7 @@ function tellEndringer() {
 }
 function visSvar() {
   if (!S.bokser.length) return;
-  if (!motSkjema()) { status(S.bokser.length + ' plagg funnet. Sjekk boksene, gi trykkene navn, og lagre.' + (S.merknad || '')); return; }
+  if (!motSkjema()) { status(S.bokser.length + ' plagg funnet. ' + ($('gruppe').value ? 'Sjekk boksene, gi trykkene navn, og trykk «Lagre bilder» øverst.' : 'Velg gruppen øverst, så kan du lagre.') + (S.merknad || '')); return; }
   var n = tellEndringer(), deler = [];
   if (n.ny) deler.push(n.ny + (n.ny === 1 ? ' nytt' : ' nye'));
   if (n.endret) deler.push(n.endret + ' endret');
@@ -1619,7 +1636,7 @@ function del(loddrett) {
 }
 $('delLodd').addEventListener('click', function () { del(true); });
 $('delVann').addEventListener('click', function () { del(false); });
-$('gruppe').addEventListener('change', function () { hentCanvaInfo(); hentGrunnlag(); });
+$('gruppe').addEventListener('change', function () { $('ferdig').hidden = true; visVeien(); hentCanvaInfo(); hentGrunnlag(); });
 
 // Supabase: gruppens Canva-design og forrige PDF-tittel, vist under overskriften.
 S.canva = null;
@@ -1717,7 +1734,9 @@ $('lagre').addEventListener('click', function () {
     return hentGrunnlag().then(function () {
       hentCanvaInfo();
       status((mot ? 'Endringene er i bestillingsskjemaet: ' : 'Lagt i bestillingsskjemaet: ') + r.nye + (r.nye === 1 ? ' ny rad' : ' nye rader') + ', ' + r.endret + ' endret, ' + r.skjult + ' skjult.'
-        + (r.linjer ? ' ' + r.linjer + (r.linjer === 1 ? ' bestilt plagg' : ' bestilte plagg') + ' fulgte med til det nye navnet.' : '') + ' Priser og størrelser ser du på personalsiden.');
+        + (r.linjer ? ' ' + r.linjer + (r.linjer === 1 ? ' bestilt plagg' : ' bestilte plagg') + ' fulgte med til det nye navnet.' : ''));
+      $('ferdigTekst').textContent = (mot ? 'Lagret. Endringene er i bestillingsskjemaet til ' : 'Lagret. Plaggene er i bestillingsskjemaet til ') + $('gruppe').selectedOptions[0].textContent.replace(/ \([^()]*\)$/, '') + '.';
+      $('ferdig').hidden = false; window.scrollTo(0, 0);
     });
   }).then(function () { window.__ferdig = true; }).catch(function (e) {
     status('Lagring stoppet: ' + e.message, true);
