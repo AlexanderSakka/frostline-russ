@@ -16,37 +16,41 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--tekst); font-family: var(--f-tekst); font-size: 15px; line-height: 1.45; }
+body { margin: 0; background: var(--bg); color: var(--tekst); font-family: var(--f-tekst); font-size: 14px; line-height: 1.4; }
 h1, h2, h3 { margin: 0; line-height: 1.25; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--tekst); outline-offset: 2px; }
 .indre { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
 .topp { border-bottom: 1px solid var(--linje); }
-.topp .indre { display: flex; align-items: center; gap: 16px; padding-block: 12px; flex-wrap: wrap; }
-.logo { height: 28px; width: auto; display: block; }
+.topp .indre { display: flex; align-items: center; gap: 14px; padding-block: 8px; flex-wrap: wrap; }
+.logo { height: 24px; width: auto; display: block; }
 .topp .meg { margin-left: auto; color: var(--dempet); font-size: 14px; display: flex; gap: 10px; align-items: center; }
-main { padding-block: 22px 60px; display: grid; gap: 22px; }
-.kort { border: 1px solid var(--linje); border-radius: 8px; padding: 16px; display: grid; gap: 12px; }
-.kort > h2 { font-size: 17px; }
-.hint { color: var(--dempet); font-size: 13px; margin: 0; }
-.rad { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
-.felt { display: grid; gap: 4px; min-width: 140px; flex: 1; }
-.felt.smal { flex: 0 0 120px; min-width: 0; }
-label { font-size: 13px; font-weight: 600; }
+/* Tettere enn før (2026-12-11, Mathilde: «very spacious and very long»). */
+main { padding-block: 14px 40px; display: grid; gap: 12px; }
+.kort { border: 1px solid var(--linje); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
+.kort > h2, .kort h2 { font-size: 15px; }
+details.kort > summary { cursor: pointer; }
+details.kort:not([open]) { padding-block: 9px; }
+.hint { color: var(--dempet); font-size: 12.5px; margin: 0; }
+.rad { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+.rad.mellom { align-items: center; }
+.felt { display: grid; gap: 2px; min-width: 140px; flex: 1; }
+.felt.smal { flex: 0 0 132px; min-width: 0; }
+label { font-size: 12.5px; font-weight: 600; }
 input[type="text"], input[type="email"], input[type="tel"], input[type="date"], input[type="number"], select, textarea {
-  width: 100%; border: 1px solid var(--linje); background: var(--bg); border-radius: 6px; padding: 8px 10px;
+  width: 100%; border: 1px solid var(--linje); background: var(--bg); border-radius: 6px; padding: 6px 8px;
 }
 textarea { min-height: 60px; resize: vertical; }
-.knapp { border: 1px solid var(--linje); background: #fff; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+.knapp { border: 1px solid var(--linje); background: #fff; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-weight: 600; white-space: nowrap; }
 .knapp:hover { border-color: var(--dempet); }
 .knapp.hoved { background: #111; color: #fff; border-color: #111; }
 .knapp.fare { color: var(--fare); }
-.knapp.liten { padding: 4px 9px; font-size: 13px; font-weight: 500; }
+.knapp.liten { padding: 3px 8px; font-size: 12.5px; font-weight: 500; }
 .knapp:disabled { opacity: .5; cursor: default; }
 table { border-collapse: collapse; width: 100%; }
-th, td { border-bottom: 1px solid var(--linje); padding: 6px 8px; text-align: left; vertical-align: middle; }
-th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--dempet); font-weight: 600; }
+th, td { border-bottom: 1px solid var(--linje); padding: 4px 6px; text-align: left; vertical-align: middle; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--dempet); font-weight: 600; }
 .tabell { overflow-x: auto; }
 .prismatrise th.pl-kol { text-transform: none; letter-spacing: 0; color: var(--tekst); font-size: 13px; min-width: 150px; vertical-align: top; }
 .prismatrise th.pl-kol .hint { font-weight: 400; font-size: 12px; }
@@ -58,39 +62,57 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 .prismatrise thead th:first-child { vertical-align: bottom; }
 .lenkeknapp { background: none; border: 0; padding: 0; font: inherit; font-size: 11.5px; color: var(--dempet); font-weight: 400; text-decoration: underline; cursor: pointer; }
 .lenkeknapp.fare { color: var(--fare); }
-.prisvalg { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
-.prisvalg-kort { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--linje); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+/* Alle prislistene på én linje (A til E), så lenge det er plass. */
+.prisvalg { display: flex; flex-wrap: wrap; gap: 6px; }
+.prisvalg-kort { flex: 1 1 0; min-width: 150px; max-width: 260px; display: flex; gap: 6px; align-items: flex-start; border: 1px solid var(--linje); border-radius: 6px; padding: 6px 8px; cursor: pointer; font-size: 13px; }
+.prisvalg-kort .hint { font-size: 11.5px; }
 .prisvalg-kort:has(input:checked) { border-color: var(--tekst); box-shadow: 0 0 0 1px var(--tekst); }
-.prisvalg-kort input { margin-top: 3px; }
+.prisvalg-kort input { margin-top: 2px; }
 .prisvalg-tekst { display: grid; gap: 2px; }
 .merke { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; background: var(--tekst); color: var(--bg); margin-left: 6px; vertical-align: 1px; }
 .etikett-tekst { font-size: 13px; color: var(--dempet); display: block; margin-bottom: 4px; }
-.tabell td input[type="text"], .tabell td input[type="number"], .tabell td select { padding: 5px 7px; min-width: 70px; }
+.tabell td input[type="text"], .tabell td input[type="number"], .tabell td select { padding: 3px 6px; min-width: 64px; }
 .klikkbar { cursor: pointer; }
 .klikkbar:hover td { background: var(--flate); }
 .pill { display: inline-block; border-radius: 99px; padding: 1px 9px; font-size: 12px; font-weight: 600; border: 1px solid var(--linje); }
 .pill.apen { background: #111; color: #fff; border-color: #111; }
-.lenke-rad { display: grid; grid-template-columns: 130px 1fr auto; gap: 8px; align-items: center; }
-.lenke-rad code { background: var(--flate); padding: 7px 10px; border-radius: 6px; overflow-wrap: anywhere; font-size: 13px; }
-.tommel { width: 64px; height: 48px; object-fit: contain; background: var(--flate); border-radius: 4px; display: block; }
+.lenke-rad { display: grid; grid-template-columns: 110px 1fr auto; gap: 6px; align-items: center; }
+.lenke-rad code { background: var(--flate); padding: 4px 8px; border-radius: 6px; overflow-wrap: anywhere; font-size: 13px; }
+.tommel { width: 48px; height: 36px; object-fit: contain; background: var(--flate); border-radius: 4px; display: block; }
 .tommel.tom { display: grid; place-items: center; font-size: 11px; color: var(--dempet); }
-.status { font-size: 13px; color: var(--dempet); min-height: 1.2em; }
+.status { font-size: 13px; color: var(--dempet); min-height: 1.2em; margin: 0; }
+p.status:empty { display: none; }
+.kort p { margin: 0; }
 .status.feil { color: var(--fare); }
 .status.ok { color: var(--ok); }
-textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 1.45; padding: 10px; border: 1px solid var(--linje, #ccc); border-radius: 6px; resize: vertical; margin-top: 8px; }
-.steg { border-top: 1px solid var(--linje, #ddd); padding: 12px 0 4px; }
+textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size: 13.5px; line-height: 1.4; padding: 8px; border: 1px solid var(--linje, #ccc); border-radius: 6px; resize: vertical; margin-top: 6px; }
+.steg { border-top: 1px solid var(--linje, #ddd); padding: 8px 0 2px; }
+.steg-hode { display: flex; gap: 6px 14px; align-items: center; flex-wrap: wrap; }
+.steg-hode > div:first-child { flex: 1 1 260px; }
+.steg details > summary { cursor: pointer; font-size: 12.5px; color: var(--dempet); margin-top: 4px; }
 .steg:first-child { border-top: 0; }
-.steg h3 { margin: 0; font-size: 15px; }
+.steg h3 { margin: 0; font-size: 14px; }
 .steg .naar { margin: 2px 0 0; }
-.sjekkliste { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.sjekkliste { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px 18px; font-size: 13.5px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
 .sjekkliste li.ok { color: var(--ok); }
 .sjekkliste li.feil { color: var(--fare); }
 .sjekkliste li.hint { color: var(--dempet); }
-.sjekkliste li.status { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+.sjekkliste li.status { font-weight: 600; font-size: 14px; margin-bottom: 2px; grid-column: 1 / -1; }
 .midt { max-width: 420px; margin: 60px auto; text-align: center; display: grid; gap: 14px; }
 .tilbake { background: none; border: 0; padding: 0; cursor: pointer; color: var(--dempet); text-decoration: underline; justify-self: start; }
 .hode { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.hode h1 { font-size: 22px; }
+.hode h1 { font-size: 20px; }
+/* Fanene på gruppesiden (2026-12-11): alltid synlige øverst, så meldinger, faktura og skjemaet er ett klikk unna. */
+.faner { position: sticky; top: 0; z-index: 5; background: var(--bg); display: flex; gap: 2px; box-shadow: inset 0 -1px 0 var(--linje); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.faner button { border: 0; background: none; padding: 8px 12px; font-weight: 600; color: var(--dempet); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+.faner button:hover { color: var(--tekst); }
+.faner button[aria-selected="true"] { color: var(--tekst); border-bottom-color: var(--tekst); }
+.teller:empty { display: none; }
+.teller { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--flate); color: var(--tekst); font-size: 11px; line-height: 18px; text-align: center; margin-left: 2px; }
+.teller.varsel { background: var(--fare); color: #fff; }
+section.fane { display: grid; gap: 12px; }
+.faktura-tabell td:not(:first-child), .faktura-tabell th:not(:first-child) { text-align: right; white-space: nowrap; }
+.faktura-tabell tr.sum td { font-weight: 600; }
 @media (max-width: 640px) { .lenke-rad { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -152,7 +174,7 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
   </div>
   <div class="kort" id="prod-kort">
     <h2 id="prod-tittel">Klar til produksjon</h2>
-    <p class="hint">Grupper der bestillingen er stengt, av klesansvarlig, av dere eller fordi fristen gikk ut. Du får e-post når en gruppe blir klar. «Godkjenn og last ned» gir fila til produksjonen: last den opp der variantskjemaet går. Endres bestillingen etterpå, må den godkjennes på nytt.</p>
+    <p class="hint">Grupper der bestillingen er stengt. «Godkjenn og last ned» gir fila til produksjonen (last den opp der variantskjemaet går). Endres bestillingen etterpå, må den godkjennes på nytt.</p>
     <div class="tabell"><table>
       <thead><tr><th>Gruppe</th><th>Status</th><th>Bestillinger</th><th>Plagg</th><th></th></tr></thead>
       <tbody id="prod-rader"></tbody>
@@ -171,8 +193,8 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     <tbody id="gruppe-rader"></tbody>
   </table></div>
   <p class="status" id="oversikt-status"></p>
-  <div class="kort">
-    <h2>Meldinger for grupper i Google-arket</h2>
+  <details class="kort">
+    <summary><strong>Meldinger for grupper i Google-arket</strong> <span class="hint">(BS, Bavaria)</span></summary>
     <p class="hint">Samme standardmeldinger som under hver gruppe her, for gruppene som fortsatt ligger i Google-arket (BS). Fyll inn, velg steg, kopier til Messenger.</p>
     <form id="fri-skjema" class="rad" novalidate>
       <div class="felt"><label for="fri-gruppe">Gruppe</label><input type="text" id="fri-gruppe" placeholder="Oslo jenter, BS"></div>
@@ -187,20 +209,20 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
     </form>
     <textarea id="fri-tekst" class="melding" rows="12" readonly aria-label="Meldingen"></textarea>
     <div class="rad"><button class="knapp hoved" id="fri-kopier" type="button">Kopier meldingen</button></div>
-  </div>
-  <div class="kort">
-    <h2>Til produksjon for grupper i Google-arket</h2>
+  </details>
+  <details class="kort">
+    <summary><strong>Til produksjon for grupper i Google-arket</strong> <span class="hint">(BS, Bavaria)</span></summary>
     <p class="hint">Samme fil som «Last ned til produksjon» under hver gruppe, for gruppene som fortsatt ligger i Google-arket (BS). Lim inn klesansvarlig-lenken. Bestillingene leses bare, ingenting i arket endres.</p>
     <form id="gprod-skjema" class="rad" novalidate>
       <div class="felt"><label for="gprod-lenke">Klesansvarlig-lenke</label><input type="text" id="gprod-lenke" placeholder="https://frostlinenorge.no/bestilling?...&amp;cr=..."></div>
       <button class="knapp hoved" id="gprod-last" type="submit">Last ned til produksjon</button>
     </form>
     <p class="status" id="gprod-status"></p>
-  </div>
+  </details>
 
   <div class="kort">
     <h2>Prislister</h2>
-    <p class="hint">Alle prislistene side om side. Skriv inn en pris og gå ut av ruten, så er den lagret; tom rute betyr at plagget ikke er i listen. Plagget skrives som i prislisten: «Zip» gjelder Zip-hoodie, «Bukse» og «Shorts» gjelder både herre og dame. Standardlisten velges automatisk for nye grupper. En egen pris under «Priser for gruppen» går foran listen.</p>
+    <p class="hint">Skriv en pris og gå ut av ruten, så er den lagret; tom rute: plagget er ikke i listen. «Zip» gjelder Zip-hoodie, «Bukse» og «Shorts» både herre og dame. Standardlisten velges for nye grupper.</p>
     <div class="tabell"><table class="prismatrise" id="pl-matrise"></table></div>
     <div class="rad"><button class="knapp" id="pl-ny" type="button">Ny prisliste</button><button class="knapp" id="pl-ny-plagg" type="button">Nytt plagg</button></div>
     <p class="status" id="pl-status"></p>
@@ -216,125 +238,148 @@ textarea.melding { width: 100%; box-sizing: border-box; font: inherit; font-size
 
 <main class="indre" id="gruppe" hidden>
   <button class="tilbake" id="til-oversikt">Alle grupper</button>
-  <div class="hode"><h1 id="g-tittel"></h1><span class="pill" id="g-status"></span><button class="knapp" id="g-steng" type="button" hidden></button></div>
+  <div class="hode"><h1 id="g-tittel"></h1><span class="pill" id="g-status"></span><button class="knapp" id="g-steng" type="button" hidden></button><span class="hint" id="g-info"></span></div>
   <p class="status" id="g-steng-status"></p>
 
-  <div class="kort" id="g-klar-kort">
-    <h2>Klar for å dele lenken?</h2>
-    <p class="hint">Sjekkes hver gang gruppen åpnes. Rødt må fikses før deltakerlenken sendes til gruppen; grått er anbefalt.</p>
-    <ul class="sjekkliste" id="g-klar"></ul>
-    <div class="rad"><button class="knapp hoved" id="g-neste" type="button" hidden></button></div>
-  </div>
+  <nav class="faner" id="g-faner" role="tablist" aria-label="Gruppen">
+    <button type="button" role="tab" data-fane="oversikt">Oversikt</button>
+    <button type="button" role="tab" data-fane="plagg">Plagg og priser</button>
+    <button type="button" role="tab" data-fane="bestillinger">Bestillinger <span class="teller" id="g-teller-best"></span></button>
+    <button type="button" role="tab" data-fane="meldinger">Meldinger <span class="teller" id="g-teller-meld"></span></button>
+    <button type="button" role="tab" data-fane="faktura">Faktura</button>
+    <button type="button" role="tab" data-fane="innstillinger">Innstillinger</button>
+  </nav>
 
-  <div class="kort">
-    <h2>Lenker og passord</h2>
-    <div class="lenke-rad"><strong>Deltakerlenke</strong><code id="g-lenke"></code><button class="knapp liten" data-kopier="g-lenke">Kopier</button></div>
-    <div class="lenke-rad"><strong>Passord</strong><code id="g-passord"></code><button class="knapp liten" data-kopier="g-passord">Kopier</button></div>
-    <div class="lenke-rad"><strong>Klesansvarlig</strong><code id="g-crlenke"></code><button class="knapp liten" data-kopier="g-crlenke">Kopier</button></div>
-    <div class="lenke-rad"><strong>Bilag</strong><code id="g-bilag-lenke"></code><button class="knapp liten" data-kopier="g-bilag-lenke">Kopier</button></div>
-    <p class="hint">Deltakerlenken og passordet deles med gruppen. Klesansvarlig-lenken gir oversikt over alle bestillinger og skal bare til klesansvarlig. Bilag-lenken er ordreoversikten til bilaget (plagg, størrelser, beløp, mva og de to fakturaene, ingen navn): den åpnes uten passord og settes inn i fakturaoversikten.</p>
-    <div class="rad"><button class="knapp liten" id="g-nytt-passord">Lag nytt passord</button><a class="knapp liten" id="g-apne-cr" target="_blank" rel="noopener">Åpne klesansvarlig-siden</a><a class="knapp liten" id="g-bilag-apne" target="_blank" rel="noopener">Åpne ordreoversikten</a><button class="knapp liten" id="g-bilag-ny">Lag ny bilagslenke</button></div>
-  </div>
-
-  <div class="kort">
-    <h2>Gruppen</h2>
-    <form id="g-skjema" class="rad" novalidate>
-      <div class="felt"><label for="g-navn">Navn</label><input type="text" id="g-navn"></div>
-      <div class="felt smal"><label for="g-kjonn">Kjønn</label><select id="g-kjonn"><option value="dame">Jenter (dame)</option><option value="herre">Gutter (herre)</option></select></div>
-      <div class="felt"><label for="g-cr">Klesansvarlig (valgfritt)</label><input type="text" id="g-cr"></div>
-      <div class="felt smal"><label for="g-frist">Frist</label><input type="date" id="g-frist"></div>
-      <div class="felt smal"><label for="g-faktura2">Faktura 2 forfaller</label><input type="date" id="g-faktura2" title="De siste 50 %. Tom: en måned etter."></div>
-      <div class="felt smal"><label for="g-design">Logo</label><select id="g-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
-      <div class="felt smal" id="g-min-trykk-felt"><label for="g-min-trykk">Min. per trykk</label><input type="number" id="g-min-trykk" min="0" step="1" title="Minst så mange av hvert trykk (plagg + logo + backprint, alle farger). 0 = av."></div>
-      <div class="felt" style="flex-basis:100%"><span class="etikett-tekst">Prisliste</span><div class="prisvalg" id="g-prisliste" role="radiogroup" aria-label="Prisliste"></div></div>
-      <div class="felt" style="flex-basis:100%" id="g-canva-felt"><label for="g-canva-lenke">Canva-design</label><input type="text" id="g-canva-lenke" placeholder="https://www.canva.com/design/..."></div>
-      <button class="knapp hoved" type="submit">Lagre</button>
-    </form>
-    <p class="status" id="g-status-tekst"></p>
-  </div>
-
-  <div class="kort">
-    <h2>Plagg</h2>
-    <p class="hint">Én rad per variant. Farge, backprint og logo blir valgknapper på bestillingssiden. Skriv et valg i parentes, f.eks. «(Med finger)», for å legge det til uten at varianten endrer navn. Størrelser med komma: XS, S, M, L, XL. Endringer lagres med en gang.</p>
-    <div class="tabell"><table>
-      <thead><tr><th>Bilde</th><th>Plagg</th><th>Kjønn</th><th>Vis for</th><th>Farge</th><th>Backprint</th><th>Logo</th><th>Pris</th><th>Størrelser</th><th>Egennavn</th><th>Aktiv</th><th>Rekkefølge</th><th></th></tr></thead>
-      <tbody id="g-plagg"></tbody>
-    </table></div>
-    <div class="rad">
-      <a class="knapp hoved" id="g-canva">Importer fra Canva</a>
-      <span class="hint" id="g-uten-logo-hint" hidden>Gruppen er uten logo: legg til plaggene med «Legg til rad» eller kopier fra en annen gruppe. Bilde er valgfritt. Logo senere: sett Logo til «Med logo», lagre og importer fra Canva. Plaggene som er bestilt, får bare bildet, så bestillingene står.</span>
-      <button class="knapp" id="g-nytt-plagg">Legg til rad</button>
-      <button class="knapp" id="g-standardplagg" title="Legger inn alle vanlige plagg (grå og navy; longsleeve, T-skjorte og singlet i hvit; svart bokser og truse; pannebånd i hvit, grå, navy og svart) som gruppen ikke har ennå">Legg inn standardplagg</button>
-      <button class="knapp" id="g-nytt-design" title="Lager en rad med dette trykket (i Logo-kolonnen) for hvert plagg og hver farge som er uten trykk">Nytt trykk</button>
-      <div class="felt smal" style="flex-basis:220px"><select id="g-kopier-fra" aria-label="Kopier plagg fra gruppe"><option value="">Kopier plagg fra …</option></select></div>
-      <button class="knapp" id="g-kopier">Kopier</button>
+  <section class="fane" data-fane="oversikt" role="tabpanel">
+    <div class="kort" id="g-klar-kort">
+      <h2>Klar for å dele lenken?</h2>
+      <ul class="sjekkliste" id="g-klar"></ul>
+      <div class="rad"><button class="knapp hoved" id="g-neste" type="button" hidden></button></div>
     </div>
-    <p class="status" id="g-plagg-status"></p>
-  </div>
-
-  <div class="kort">
-    <h2>Priser for gruppen</h2>
-    <p class="hint">Gruppens egen pris per plagg. Står ingen her, brukes standardprisen. En pris på selve plaggraden går foran begge.</p>
-    <div class="tabell"><table><thead><tr><th>Plagg</th><th>Pris</th><th></th></tr></thead><tbody id="g-priser"></tbody></table></div>
-    <div class="rad"><button class="knapp" id="g-ny-pris">Legg til pris</button></div>
-  </div>
-
-  <div class="kort" id="g-canva-kort">
-    <h2>Canva</h2>
-    <div class="rad">
-      <a class="knapp" id="g-canva-apne" target="_blank" rel="noopener">Åpne designet i Canva</a>
-      <a class="knapp hoved" id="g-canva-import">Importer fra Canva</a>
+    <div class="kort">
+      <h2>Bestillingsskjemaet</h2>
+      <div class="lenke-rad"><strong>Deltakerlenke</strong><code id="g-lenke"></code><button class="knapp liten" data-kopier="g-lenke">Kopier</button></div>
+      <div class="lenke-rad"><strong>Passord</strong><code id="g-passord"></code><button class="knapp liten" data-kopier="g-passord">Kopier</button></div>
+      <div class="lenke-rad"><strong>Klesansvarlig</strong><code id="g-crlenke"></code><button class="knapp liten" data-kopier="g-crlenke">Kopier</button></div>
+      <div class="rad"><button class="knapp liten" id="g-nytt-passord">Lag nytt passord</button><a class="knapp liten" id="g-apne-cr" target="_blank" rel="noopener">Åpne klesansvarlig-siden</a></div>
+      <p class="hint">Deltakerlenken og passordet deles med gruppen. Klesansvarlig-lenken viser alle bestillingene og skal bare til klesansvarlig.</p>
     </div>
-    <p class="hint" id="g-canva-hint"></p>
-    <div class="tabell"><table><thead><tr><th>Når</th><th>Av</th><th>PDF</th><th>Bilder</th><th>Nye</th><th>Endret</th><th>Skjult</th><th></th></tr></thead><tbody id="g-canva-logg"></tbody></table></div>
-  </div>
+  </section>
 
-  <div class="kort">
-    <h2>Bestillinger</h2>
-    <p id="g-best-tekst"></p>
-    <div id="g-trykk"></div>
-    <div id="g-navnsjekk"></div>
-    <div class="rad"><button class="knapp hoved" id="g-skjema-last">Last ned bestillingsskjema</button></div>
-    <p class="hint">Excel-fil i Macan-formatet: totaloversikt, navneblokker for plagg med egennavn og navnelisten i klesansvarligs rekkefølge (bare egennavn som er likt etternavnet). Lages av de aktive bestillingene akkurat nå. Hele oversikten og betaling ligger på klesansvarlig-siden.</p>
-    <p class="status" id="g-skjema-status"></p>
-    <div class="rad"><button class="knapp hoved" id="g-prod-last">Last ned til produksjon</button></div>
-    <p class="hint">Hele bestillingen med ett plagg per rad: trykk, størrelse og egennavn, i variantskjemaets oppsett. Last den opp i produksjonen der variantskjemaet går; den erstatter både bestillingsskjemaet og variantskjemaet. Uten navn og mobilnummer på dem som bestilte.</p>
-    <p class="status" id="g-prod-status"></p>
-    <div class="rad" id="g-prod-klar"></div>
-  </div>
-
-  <div class="kort" id="g-trykkvalg-kort">
-    <h2>Trykkvalg</h2>
-    <p class="hint">For en gruppe som bestilte uten logo: når logoen er klar og importert fra Canva (Logo: Med logo), åpner du trykkvalget. Da er «Hent bestillingen din» eneste inngang på bestillingssiden: hver deltaker henter bestillingen sin med navn og mobil (også betalte), ser plaggene med logo, velger trykk der det er flere og kan bestille mer. Plagg med bare ett mulig trykk får det med en gang.</p>
-    <p id="g-tv-status"></p>
-    <div class="rad">
-      <div class="felt smal"><label for="g-tv-frist">Frist for trykkvalg</label><input type="date" id="g-tv-frist"></div>
-      <button class="knapp hoved" id="g-tv-apne" type="button">Åpne trykkvalget</button>
-      <button class="knapp" id="g-tv-avslutt" type="button">Avslutt: resten får første trykk</button>
+  <section class="fane" data-fane="plagg" role="tabpanel" hidden>
+    <div class="kort">
+      <h2>Plagg</h2>
+      <p class="hint">Én rad per variant, i fast rekkefølge (zip-hoodie, hoodie, crewneck, longsleeve, bukse, singlet, T-skjorte, pannebånd, bokser, truse, shorts). Rekkefølge-tallet ordner variantene av samme plagg. Farge, backprint og logo blir valgknapper på bestillingssiden; «(Med finger)» i parentes legger til et valg uten nytt variantnavn. Størrelser med komma. Endringer lagres med en gang.</p>
+      <div class="tabell"><table>
+        <thead><tr><th>Bilde</th><th>Plagg</th><th>Kjønn</th><th>Vis for</th><th>Farge</th><th>Backprint</th><th>Logo</th><th>Pris</th><th>Størrelser</th><th>Egennavn</th><th>Aktiv</th><th>Rekkefølge</th><th></th></tr></thead>
+        <tbody id="g-plagg"></tbody>
+      </table></div>
+      <div class="rad">
+        <a class="knapp hoved" id="g-canva">Importer fra Canva</a>
+        <span class="hint" id="g-uten-logo-hint" hidden>Uten logo: legg til plaggene med «Legg til rad» eller kopier fra en annen gruppe. Logo senere: sett Logo til «Med logo» under Innstillinger og importer fra Canva; bestillingene står.</span>
+        <button class="knapp" id="g-nytt-plagg">Legg til rad</button>
+        <button class="knapp" id="g-standardplagg" title="Legger inn alle vanlige plagg (grå og navy; longsleeve, T-skjorte og singlet i hvit; svart bokser og truse; pannebånd i hvit, grå, navy og svart) som gruppen ikke har ennå">Legg inn standardplagg</button>
+        <button class="knapp" id="g-nytt-design" title="Lager en rad med dette trykket (i Logo-kolonnen) for hvert plagg og hver farge som er uten trykk">Nytt trykk</button>
+        <div class="felt smal" style="flex-basis:200px"><select id="g-kopier-fra" aria-label="Kopier plagg fra gruppe"><option value="">Kopier plagg fra …</option></select></div>
+        <button class="knapp" id="g-kopier">Kopier</button>
+      </div>
+      <p class="status" id="g-plagg-status"></p>
     </div>
-    <div id="g-tv-mangler"></div>
-    <div id="g-tv-meldinger"></div>
-    <p class="status" id="g-tv-status-tekst"></p>
-  </div>
+    <div class="kort">
+      <h2>Priser for gruppen</h2>
+      <p class="hint">Gruppens egen pris per plagg går foran prislisten. En pris på selve plaggraden går foran begge.</p>
+      <div class="tabell"><table><thead><tr><th>Plagg</th><th>Pris</th><th></th></tr></thead><tbody id="g-priser"></tbody></table></div>
+      <div class="rad"><button class="knapp" id="g-ny-pris">Legg til pris</button></div>
+    </div>
+    <div class="kort" id="g-canva-kort">
+      <div class="rad mellom"><h2>Canva</h2><a class="knapp liten" id="g-canva-apne" target="_blank" rel="noopener">Åpne designet i Canva</a><a class="knapp liten" id="g-canva-import">Importer fra Canva</a></div>
+      <p class="hint" id="g-canva-hint"></p>
+      <div class="tabell"><table><thead><tr><th>Når</th><th>Av</th><th>PDF</th><th>Bilder</th><th>Nye</th><th>Endret</th><th>Skjult</th><th></th></tr></thead><tbody id="g-canva-logg"></tbody></table></div>
+    </div>
+  </section>
 
-  <div class="kort" id="g-meldinger-kort">
-    <h2>Meldinger til gruppen</h2>
-    <p class="hint">Standardmeldingene til Messenger, fylt ut med gruppens lenke, passord, frist og tall. Ett steg om gangen: kopier, send til klesansvarlig, og merk som sendt. Jentegrupper og guttegrupper får hver sin tone (kjønn under Gruppen).</p>
-    <div id="g-meldinger"></div>
-  </div>
+  <section class="fane" data-fane="bestillinger" role="tabpanel" hidden>
+    <div class="kort">
+      <h2>Bestillinger</h2>
+      <p id="g-best-tekst"></p>
+      <div id="g-trykk"></div>
+      <div id="g-navnsjekk"></div>
+      <div class="rad"><button class="knapp hoved" id="g-skjema-last">Last ned bestillingsskjema</button><button class="knapp hoved" id="g-prod-last">Last ned til produksjon</button></div>
+      <p class="hint"><strong>Bestillingsskjema:</strong> Excel i Macan-formatet (totaloversikt, navneblokker, navnelisten i klesansvarligs rekkefølge). <strong>Til produksjon:</strong> ett plagg per rad med trykk, størrelse og egennavn i variantskjemaets oppsett, uten navn og mobil; last den opp der variantskjemaet går. Begge lages av de aktive bestillingene nå.</p>
+      <p class="status" id="g-skjema-status"></p>
+      <p class="status" id="g-prod-status"></p>
+      <div class="rad" id="g-prod-klar"></div>
+    </div>
+    <details class="kort" id="g-trykkvalg-kort">
+      <summary><strong>Trykkvalg</strong> <span class="hint">for grupper som bestilte uten logo</span></summary>
+      <p class="hint">Når logoen er importert fra Canva (Logo: Med logo), åpner du trykkvalget. Da henter hver deltaker bestillingen sin med navn og mobil, ser plaggene med logo, velger trykk der det er flere og kan bestille mer. Plagg med bare ett mulig trykk får det med en gang.</p>
+      <p id="g-tv-status"></p>
+      <div class="rad">
+        <div class="felt smal"><label for="g-tv-frist">Frist for trykkvalg</label><input type="date" id="g-tv-frist"></div>
+        <button class="knapp hoved" id="g-tv-apne" type="button">Åpne trykkvalget</button>
+        <button class="knapp" id="g-tv-avslutt" type="button">Avslutt: resten får første trykk</button>
+      </div>
+      <div id="g-tv-mangler"></div>
+      <div id="g-tv-meldinger"></div>
+      <p class="status" id="g-tv-status-tekst"></p>
+    </details>
+  </section>
 
-  <div class="kort">
-    <h2>Personvern</h2>
-    <p class="hint">Når gruppen har fått klærne og russetiden er over, trengs ikke navn og mobilnummer lenger. Anbefalt: anonymiser 6 måneder etter fristen. Navn blir «Person 1», «Person 2» …, mobilnummer, kommentarer og klesansvarligs navn og mobil fjernes, og bestillingen stenges. Plagg, størrelser, egennavn og beløp blir stående, så omtrykk og regnskap fortsatt virker. Kan ikke angres.</p>
-    <p id="g-personvern-status"></p>
-    <div class="rad"><button class="knapp" id="g-anonymiser">Anonymiser bestillingene</button></div>
-  </div>
+  <section class="fane" data-fane="meldinger" role="tabpanel" hidden>
+    <div class="kort" id="g-meldinger-kort">
+      <h2>Meldinger til gruppen</h2>
+      <p class="hint">Standardmeldingene til Messenger med gruppens lenke, passord, frist og tall. Kopier, send til klesansvarlig og merk som sendt. Tonen følger kjønn under Innstillinger.</p>
+      <div id="g-meldinger"></div>
+    </div>
+  </section>
 
-  <div class="kort">
-    <h2>Slett gruppen</h2>
-    <p class="hint">Sletter gruppen med plagg, priser og alle bestillinger. Kan ikke angres.</p>
-    <div class="rad"><button class="knapp fare" id="g-slett">Slett gruppen</button></div>
-  </div>
+  <section class="fane" data-fane="faktura" role="tabpanel" hidden>
+    <div class="kort">
+      <h2>Faktura</h2>
+      <div id="g-faktura"></div>
+      <div class="rad">
+        <div class="felt smal" style="flex-basis:160px"><label for="g-faktura2">Faktura 2 forfaller</label><input type="date" id="g-faktura2" title="De siste 50 %. Tom: en måned etter."></div>
+        <button class="knapp" id="g-faktura2-lagre" type="button">Lagre datoen</button>
+        <button class="knapp" id="g-faktura-melding" type="button">Meldingen «Faktura 2»</button>
+      </div>
+      <p class="status" id="g-faktura-status"></p>
+    </div>
+    <div class="kort">
+      <h2>Ordreoversikt til bilag</h2>
+      <div class="lenke-rad"><strong>Bilag</strong><code id="g-bilag-lenke"></code><button class="knapp liten" data-kopier="g-bilag-lenke">Kopier</button></div>
+      <div class="rad"><a class="knapp liten" id="g-bilag-apne" target="_blank" rel="noopener">Åpne ordreoversikten</a><button class="knapp liten" id="g-bilag-ny">Lag ny bilagslenke</button></div>
+      <p class="hint">Plagg, størrelser, beløp, mva og de to fakturaene, ingen navn. Åpnes uten passord og settes inn i fakturaoversikten.</p>
+    </div>
+  </section>
+
+  <section class="fane" data-fane="innstillinger" role="tabpanel" hidden>
+    <div class="kort">
+      <h2>Gruppen</h2>
+      <form id="g-skjema" class="rad" novalidate>
+        <div class="felt"><label for="g-navn">Navn</label><input type="text" id="g-navn"></div>
+        <div class="felt smal"><label for="g-kjonn">Kjønn</label><select id="g-kjonn"><option value="dame">Jenter (dame)</option><option value="herre">Gutter (herre)</option></select></div>
+        <div class="felt"><label for="g-cr">Klesansvarlig (valgfritt)</label><input type="text" id="g-cr"></div>
+        <div class="felt smal"><label for="g-frist">Frist</label><input type="date" id="g-frist"></div>
+        <div class="felt smal"><label for="g-design">Logo</label><select id="g-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
+        <div class="felt smal" id="g-min-trykk-felt"><label for="g-min-trykk">Min. per trykk</label><input type="number" id="g-min-trykk" min="0" step="1" title="Minst så mange av hvert trykk (plagg + logo + backprint, alle farger). 0 = av."></div>
+        <div class="felt" style="flex-basis:100%"><span class="etikett-tekst">Prisliste</span><div class="prisvalg" id="g-prisliste" role="radiogroup" aria-label="Prisliste"></div></div>
+        <div class="felt" style="flex-basis:100%" id="g-canva-felt"><label for="g-canva-lenke">Canva-design</label><input type="text" id="g-canva-lenke" placeholder="https://www.canva.com/design/..."></div>
+        <button class="knapp hoved" type="submit">Lagre</button>
+      </form>
+      <p class="status" id="g-status-tekst"></p>
+    </div>
+    <div class="kort">
+      <h2>Personvern</h2>
+      <p class="hint">Anbefalt 6 måneder etter fristen. Navn blir «Person 1», «Person 2» …; mobil, kommentarer og klesansvarligs navn fjernes, og bestillingen stenges. Plagg, størrelser, egennavn og beløp blir stående. Kan ikke angres.</p>
+      <p id="g-personvern-status"></p>
+      <div class="rad"><button class="knapp" id="g-anonymiser">Anonymiser bestillingene</button></div>
+    </div>
+    <div class="kort">
+      <h2>Slett gruppen</h2>
+      <p class="hint">Sletter gruppen med plagg, priser og alle bestillinger. Kan ikke angres.</p>
+      <div class="rad"><button class="knapp fare" id="g-slett">Slett gruppen</button></div>
+    </div>
+  </section>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -1143,6 +1188,107 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   rot.FrostlineProduksjon = { lagArk, tilExcel, filnavn };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
+<script>/* Ordreoversikt til bilag: hva en gruppe har bestilt, summert per plagg, variant og pris, med
+ * mva skilt ut og fakturaen i to deler.
+ *
+ * Mathilde, 2026-12-09: oversikten er grunnlaget for bilaget når salget føres som inntekt, og
+ * lenken til den står i fakturaoversikten. Regnskapsføreren og de andre skal åpne den uten
+ * passord, så den ligger på en åpen side, frostlinenorge.no/bilag?<bilagskode>, med en hemmelig
+ * kode per gruppe (som klesansvarlig-lenken).
+ *
+ * Dataene er svaret fra hent_bilag i databasen: allerede summert per plagg, variant og pris, uten
+ * navn, mobilnummer, egennavn, størrelser eller beløp per person. Et bilag oppbevares i fem år,
+ * mens bestillingssystemet anonymiserer gruppen seks måneder etter fristen; linjene står igjen,
+ * så oversikten er den samme før og etter.
+ *
+ * Prisene er hele kroner inkludert 25 % mva. Fakturaen deles som på klesansvarlig-siden: første
+ * halvdel rundes opp, så delene går opp i summen. Mva regnes av hver faktura for seg i øre;
+ * totalraden er summen av de to, så tabellen går opp.
+ *
+ * Vanlig skript, ikke modul: legger FrostlineBilag på globalThis (lag-admin.mjs bygger det inn i
+ * bilag.html; russeklaer/test.mjs laster det med vm).
+ */
+(function (rot) {
+  const MVA = 0.25;
+
+  /** Et beløp i kroner inkl. mva delt i eks. mva og mva, i øre så ingenting rundes to ganger. */
+  function mvaDel(inkl) {
+    const ore = Math.round(Number(inkl) * 100) || 0;
+    const eks = Math.round(ore / (1 + MVA));
+    return { inkl: ore / 100, eks: eks / 100, mva: (ore - eks) / 100 };
+  }
+  const delSum = sum => { const en = Math.ceil(sum / 2); return [en, sum - en]; };
+  const tall = x => Number(x) || 0;
+
+  /** «1 398,00 kr» (norsk tallformat, alltid to desimaler). */
+  const kr = x => tall(x).toLocaleString('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kr';
+  /** «1. januar 2027» fra «2027-01-01» eller en full ISO-tid. */
+  const dato = iso => {
+    if (!iso) return '';
+    const s = String(iso);
+    const d = new Date(s.length === 10 ? s + 'T12:00' : s);
+    return isNaN(d) ? '' : d.toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Oslo' });
+  };
+
+  // Størrelsene i vanlig rekkefølge; andre (One size, M/L) etter dem. Én størrelse står alene,
+  // antallet står i egen kolonne: «M», ellers «S × 1, M × 2».
+  const STR = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+  const strPlass = s => { const i = STR.indexOf(s.toUpperCase()); return i < 0 ? STR.length : i; };
+  function strTekst(antallPer) {
+    const liste = [...antallPer].sort((a, b) => strPlass(a[0]) - strPlass(b[0]) || a[0].localeCompare(b[0], 'nb'));
+    return liste.length === 1 ? liste[0][0] : liste.map(([s, n]) => (s || 'uten størrelse') + ' × ' + n).join(', ');
+  }
+
+  // Fast rekkefølge på plaggene (Mathilde, 2026-12-11), shorts nederst. Samme liste står i Index.html og
+  // admin/Admin.html; russeklaer/test.mjs sjekker at de er like.
+  const PLAGG_REKKE = ['zip', 'hoodie', 'crew', 'longsleeve', 'bukse', 'singlet', 'tskjorte', 'pannebånd', 'bokser', 'truse', 'shorts'];
+  const plaggRang = navn => { const n = String(navn || '').toLowerCase().replace(/[^a-zæøå]/g, ''); const i = PLAGG_REKKE.findIndex(p => n.startsWith(p)); return i < 0 ? PLAGG_REKKE.length : i; };
+
+  /** s: svaret fra hent_bilag ({ gruppe, rekkefolge, rader, bestillinger, total, forste, siste }). */
+  function lagBilag(s) {
+    const svar = s || {};
+    const gruppe = svar.gruppe || {};
+    // Plaggene i den faste rekkefølgen, så i katalogens; plagg som ikke står i katalogen lenger kommer til slutt.
+    const rekke = new Map();
+    (svar.rekkefolge || []).forEach((p, i) => { if (!rekke.has(p)) rekke.set(p, i); });
+    const rader = new Map();
+    let plagg = 0, linjesum = 0, utenPris = 0;
+    (svar.rader || []).forEach(l => {
+      const antall = tall(l.antall), pris = tall(l.pris), sum = tall(l.sum);
+      const variant = String(l.variant || '').trim() || 'Standard';
+      const nokkel = [l.produkt, variant, pris].join('\u0001');
+      const r = rader.get(nokkel) || { produkt: String(l.produkt || ''), variant, pris, antall: 0, sum: 0, per: new Map() };
+      const str = String(l.storrelse || '').trim();
+      r.antall += antall; r.sum += sum; r.per.set(str, (r.per.get(str) || 0) + antall); rader.set(nokkel, r);
+      plagg += antall; linjesum += sum;
+      if (!pris && antall) utenPris += antall;
+    });
+    const sortert = [...rader.values()].map(({ per, ...r }) => ({ ...r, storrelser: strTekst(per) })).sort((a, b) => {
+      const ra = rekke.has(a.produkt) ? rekke.get(a.produkt) : 1e9, rb = rekke.has(b.produkt) ? rekke.get(b.produkt) : 1e9;
+      return plaggRang(a.produkt) - plaggRang(b.produkt) || ra - rb || a.produkt.localeCompare(b.produkt, 'nb') || a.variant.localeCompare(b.variant, 'nb') || a.pris - b.pris;
+    });
+    // Fakturaen gjelder det bestillingene står med (som på klesansvarlig-siden).
+    const total = tall(svar.total);
+    const [en, to] = delSum(total);
+    const faktura = [
+      Object.assign({ navn: 'Faktura 1 (50 %)', forfall: 'Når bestillingen er stengt' }, mvaDel(en)),
+      Object.assign({ navn: 'Faktura 2 (50 %)', forfall: gruppe.faktura2 ? dato(gruppe.faktura2) : 'En måned etter faktura 1' }, mvaDel(to))
+    ];
+    const sumFaktura = ['inkl', 'eks', 'mva'].reduce((a, k) => { a[k] = Math.round(faktura.reduce((x, f) => x + f[k] * 100, 0)) / 100; return a; }, {});
+    return {
+      gruppe: { navn: String(gruppe.navn || ''), frist: gruppe.frist || '', apen: !!gruppe.apen },
+      rader: sortert, bestillinger: tall(svar.bestillinger), plagg, total, linjesum, avvik: total !== linjesum, utenPris,
+      faktura, sumFaktura, forste: svar.forste || '', siste: svar.siste || ''
+    };
+  }
+
+  /** Filnavnet PDF-en får når siden lagres (dokumenttittelen): «Ordreoversikt, <gruppe>, <dato>». */
+  const tittel = (gruppenavn, naa) => ('Ordreoversikt, ' + gruppenavn + ', ' + (naa || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }))
+    .replace(/[\\/:*?"<>|]/g, '-');
+
+  rot.FrostlineBilag = { lagBilag, mvaDel, delSum, kr, dato, tittel, plaggRang };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
 (() => {
   const SUPABASE = { url: "https://qgkjmbhqcxdppxnzehti.supabase.co", nokkel: "sb_publishable_yuqEq50eErg7tW5tjwWn3A_TcMNDU5M" };
@@ -1163,7 +1309,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       else if (v === true) e.setAttribute(k, '');
       else if (v !== false && v != null) e.setAttribute(k, v);
     });
-    barn.flat().forEach(b => e.append(b instanceof Node ? b : document.createTextNode(String(b))));
+    barn.flat().filter(b => b != null && b !== false).forEach(b => e.append(b instanceof Node ? b : document.createTextNode(String(b))));
     return e;
   }
   function status(id, tekst, type) { const s = $(id); s.textContent = tekst || ''; s.className = 'status' + (type ? ' ' + type : ''); }
@@ -1287,6 +1433,9 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const sendt = Object.fromEntries(logg.map(m => [m.steg, m]));
     const neste = M.nesteSteg(g, Object.fromEntries(logg.map(m => [m.steg, m.sendt])));
     visNeste(neste);
+    const teller = $('g-teller-meld');
+    teller.textContent = neste && neste.forfalt ? '1' : ''; teller.className = 'teller' + (neste && neste.forfalt ? ' varsel' : '');
+    teller.title = neste && neste.forfalt ? 'Send nå: ' + neste.steg.tittel : '';
     const bestillinger = cr.bestillinger || [];
     const data = {
       kjonn: g.kjonn, utenLogo: !!g.uten_logo, gruppe: g.navn, crNavn: g.cr_navn, lenke: lenke(g), crLenke: crLenke(g), faktura2: g.faktura2_dato, passord: g.passord, frist: g.frist,
@@ -1306,13 +1455,15 @@ function navnelisteSjekk_(fulltNavn, linjer) {
             await visMeldinger(g, cr);
           } catch (err) { alert(err.message); }
         } }, m ? 'Angre sendt' : 'Merk som sendt'));
+      const tekstboks = el('details', erNeste ? { open: '' } : {}, el('summary', { text: 'Vis meldingen' }),
+        el('textarea', { class: 'melding', rows: String(Math.min(16, tekst.split(String.fromCharCode(10)).length + 1)), readonly: true, 'aria-label': s.tittel, text: tekst }));
       rot.append(el('div', { class: 'steg', 'data-steg': s.id },
-        el('h3', { text: s.tittel }),
-        el('p', { class: 'hint naar', text: 'Til: ' + s.til + '. Når: ' + s.naar + '.' }),
-        el('p', { class: 'status' + (m ? ' ok' : erNeste && neste.forfalt ? ' feil' : ''),
-          text: m ? 'Sendt ' + kortDato(m.sendt) + (m.av ? ' av ' + m.av : '') + '.' : erNeste ? 'Neste' + (neste.naar ? ', fra ' + kortDato(neste.naar.toISOString()) : '') + '.' : 'Ikke sendt.' }),
-        el('textarea', { class: 'melding', rows: String(Math.min(16, tekst.split(String.fromCharCode(10)).length + 1)), readonly: true, 'aria-label': s.tittel, text: tekst }),
-        knapper));
+        el('div', { class: 'steg-hode' },
+          el('div', {}, el('h3', { text: s.tittel }), el('p', { class: 'hint naar', text: 'Til: ' + s.til + '. Når: ' + s.naar + '.' })),
+          el('span', { class: 'status' + (m ? ' ok' : erNeste && neste.forfalt ? ' feil' : ''),
+            text: m ? 'Sendt ' + kortDato(m.sendt) + (m.av ? ' av ' + m.av : '') + '.' : erNeste ? 'Neste' + (neste.naar ? ', fra ' + kortDato(neste.naar.toISOString()) : '') + '.' : 'Ikke sendt.' }),
+          knapper),
+        tekstboks));
     });
   }
   // Meldinger for gruppene i Google-arket: samme maler, utfylt for hånd.
@@ -1346,8 +1497,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       const antB = tell(best, () => true), antBetalt = tell(best, x => x.betalt), antP = tell(plagg, () => true);
       const rot = $('gruppe-rader'); rot.textContent = '';
       grupper.forEach(g => rot.append(el('tr', { class: 'klikkbar', onclick: () => visGruppe(g.id) },
-        el('td', {}, el('strong', { text: g.navn }), el('div', { class: 'hint', text: g.id }),
-          el('div', { class: g.prisliste_id ? 'hint' : 'status feil', text: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt' })),
+        el('td', {}, el('strong', { text: g.navn }), el('div', {}, el('span', { class: 'hint', text: g.id + ' · ' }),
+          el('span', { class: g.prisliste_id ? 'hint' : 'status feil', text: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt' }))),
         el('td', { text: kjonnNavn(g.kjonn) }),
         el('td', {}, el('span', { class: 'pill' + (tarImot(g) ? ' apen' : ''), text: gruppeStatus(g) }),
           borAnonymiseres(g) ? el('div', { class: 'status feil', text: 'Bør anonymiseres' }) : null),
@@ -1447,7 +1598,11 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     await visPlagg();
   });
 
-  const PLAGGREKKE = ['zip', 'hoodie', 'crewneck', 'longsleeve', 'tskjorte', 'singlet', 'bukse', 'shorts', 'bokser', 'truse', 'pannebånd'];
+  // Fast rekkefølge på plaggene (Mathilde, 2026-12-11): zip-hoodie, hoodie, crewneck, longsleeve,
+  // bukse, singlet, T-skjorte, pannebånd, bokser, truse og shorts nederst (Mathilde); ukjente plagg etter dem.
+  // Samme liste står i Index.html og skjema/bilag.js; russeklaer/test.mjs sjekker at de er like.
+  const PLAGG_REKKE = ['zip', 'hoodie', 'crew', 'longsleeve', 'bukse', 'singlet', 'tskjorte', 'pannebånd', 'bokser', 'truse', 'shorts'];
+  const plaggRang = navn => { const n = String(navn || '').toLowerCase().replace(/[^a-zæøå]/g, ''); const i = PLAGG_REKKE.findIndex(p => n.startsWith(p)); return i < 0 ? PLAGG_REKKE.length : i; };
   const listeNavn = id => ((S.prislister || []).find(l => l.id === id) || {}).navn || '';
   async function hentPrislister() {
     const [lister, rader] = await Promise.all([
@@ -1490,8 +1645,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const leggTil = navn => { const n = prisnavn(navn); if (n && !plagg.some(p => p.n === n)) plagg.push({ n, navn }); };
     S.listepriser.forEach(r => leggTil(r.produkt));
     (S.ekstraPlagg || []).forEach(leggTil);
-    const plass = n => { const i = PLAGGREKKE.indexOf(n); return i < 0 ? 99 : i; };
-    plagg.sort((a, b) => plass(a.n) - plass(b.n));
+    plagg.sort((a, b) => plaggRang(a.n) - plaggRang(b.n));
     const bruk = id => (S.grupper || []).filter(g => g.prisliste_id === id).length;
     tab.append(el('thead', {}, el('tr', {}, el('th', { text: 'Plagg' }), lister.map(l => el('th', { class: 'pl-kol' + (l.standard ? ' standard' : ''), 'data-liste': String(l.id) },
       el('div', {}, el('span', { text: l.navn }), l.standard ? el('span', { class: 'merke', text: 'Standard' }) : null),
@@ -1562,7 +1716,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   async function visPriser(gruppeId, rot) {
     let q = sb.from('priser').select('*').order('produkt');
     q = gruppeId ? q.eq('gruppe_id', gruppeId) : q.is('gruppe_id', null);
-    const priser = sjekk(await q);
+    const priser = sjekk(await q).sort((a, b) => plaggRang(a.produkt) - plaggRang(b.produkt));
     rot.textContent = '';
     priser.forEach(p => rot.append(prisRad(p)));
     if (!priser.length) rot.append(el('tr', {}, el('td', { colspan: 3, class: 'hint', text: 'Ingen priser.' })));
@@ -1676,8 +1830,9 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     status('g-status-tekst', ''); status('g-plagg-status', '');
     // Det som hentes videre nede på siden skal heller ikke stå igjen fra forrige gruppe.
     if (bytte) {
-      ['g-klar', 'g-plagg', 'g-priser', 'g-canva-logg', 'g-trykk', 'g-meldinger', 'g-navnsjekk', 'g-best-tekst'].forEach(x => { $(x).textContent = ''; });
-      $('g-neste').hidden = true;
+      ['g-klar', 'g-plagg', 'g-priser', 'g-canva-logg', 'g-trykk', 'g-meldinger', 'g-navnsjekk', 'g-best-tekst', 'g-faktura', 'g-info', 'g-teller-best', 'g-teller-meld'].forEach(x => { $(x).textContent = ''; });
+      $('g-neste').hidden = true; $('g-trykkvalg-kort').open = false; status('g-faktura-status', '');
+      visFane('oversikt');
     }
     vis('gruppe');
     const fra = $('g-kopier-fra'); fra.length = 1;
@@ -1685,11 +1840,14 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       .forEach(x => fra.append(el('option', { value: x.id, text: x.navn })));
     const best = sjekk(await sb.from('bestillinger').select('betalt, sum').eq('gruppe_id', g.id).eq('status', 'AKTIV'));
     const sum = best.reduce((a, b) => a + b.sum, 0);
+    $('g-teller-best').textContent = best.length ? String(best.length) : '';
+    $('g-info').textContent = [g.frist ? 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') : '',
+      best.length ? best.length + ' bestillinger, ' + best.filter(b => b.betalt).length + ' betalt, ' + sum.toLocaleString('nb-NO') + ' kr' : 'Ingen bestillinger ennå'].filter(Boolean).join(' · ');
     $('g-best-tekst').textContent = best.length
       ? best.length + ' bestillinger, ' + best.filter(b => b.betalt).length + ' betalt, til sammen ' + sum.toLocaleString('nb-NO') + ' kr.'
       : 'Ingen bestillinger ennå.';
     status('g-prod-status', '');
-    await Promise.all([visPlagg(), visPriser(g.id, $('g-priser')), visCanvaLogg(g.id), visTrykk(g), visProduksjonGruppe(g)]);
+    await Promise.all([visPlagg(), visPriser(g.id, $('g-priser')), visCanvaLogg(g.id), visTrykk(g), visProduksjonGruppe(g), visFaktura(g)]);
   }
 
   // Minimum per trykk: tellingen fra klesansvarlig-dataene. Personalet kan stenge likevel
@@ -1705,7 +1863,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     if (S.valgt !== g) return;
     const min = Number(cr.minimumPerTrykk) || 0;
     if (!min) { rot.append(el('p', { class: 'hint', text: 'Ingen minimum per trykk for denne gruppen.' })); return; }
-    const trykk = cr.trykk || [];
+    const trykk = (cr.trykk || []).slice().sort((a, b) => plaggRang(a.produkt) - plaggRang(b.produkt));
     const under = trykk.filter(t => t.antall > 0 && t.antall < min);
     rot.append(el('p', { class: under.length ? 'status feil' : 'hint',
       text: under.length ? under.length + ' trykk er under minimum (' + min + '). Klesansvarlig kan ikke stenge bestillingen før de er fylt opp.'
@@ -1764,6 +1922,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
           el('button', { type: 'button', class: 'knapp', onclick: e => kopierTekst(tekst, e.currentTarget) }, 'Kopier meldingen')));
       });
     }
+    if (tv.apen || ventes.length) $('g-trykkvalg-kort').open = true;
     S.trykkMangler = ventes.length;
   }
   $('g-tv-apne').addEventListener('click', async () => {
@@ -1808,7 +1967,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     k.onclick = () => {
       const til = m ? $(m.mal) : document.querySelector('#g-meldinger .steg[data-steg="' + neste.steg.id + '"]');
       if (!til) return;
-      til.scrollIntoView({ block: m ? 'center' : 'start' });
+      gaaTil(til, m ? 'center' : 'start');
       const felt = m ? til : til.querySelector('button');
       if (felt.focus) felt.focus({ preventScroll: true });
     };
@@ -1838,6 +1997,20 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       ))))));
   }
   $('til-oversikt').addEventListener('click', visOversikt);
+
+  // Fanene på gruppesiden (2026-12-11). Elementene ligger i DOM-en hele tiden; bare panelet vises.
+  function visFane(navn) {
+    S.fane = navn;
+    document.querySelectorAll('#g-faner [data-fane]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.fane === navn)));
+    document.querySelectorAll('#gruppe section.fane').forEach(f => { f.hidden = f.dataset.fane !== navn; });
+  }
+  $('g-faner').addEventListener('click', e => { const b = e.target.closest('[data-fane]'); if (b) visFane(b.dataset.fane); });
+  // Gå til et element: åpne fanen det står i, og bla dit.
+  function gaaTil(elm, blokk) {
+    const f = elm.closest('section.fane'); if (f) visFane(f.dataset.fane);
+    const d = elm.closest('details'); if (d) d.open = true;
+    elm.scrollIntoView({ block: blokk || 'start' });
+  }
   document.querySelectorAll('[data-kopier]').forEach(b => b.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($(b.dataset.kopier).textContent); b.textContent = 'Kopiert'; setTimeout(() => { b.textContent = 'Kopier'; }, 1500); }
     catch (e) { prompt('Kopier:', $(b.dataset.kopier).textContent); }
@@ -2140,7 +2313,8 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   /* ---------------- Plagg ---------------- */
   const PLAGGFELT = ['produkt', 'kjonn', 'vis_for', 'farge', 'backprint', 'logo', 'pris', 'storrelser', 'egennavn', 'aktiv', 'sortering'];
   async function visPlagg() {
-    const rader = sjekk(await sb.from('produkter').select('*').eq('gruppe_id', S.valgt.id).order('sortering').order('id'));
+    const rader = sjekk(await sb.from('produkter').select('*').eq('gruppe_id', S.valgt.id).order('sortering').order('id'))
+      .sort((a, b) => plaggRang(a.produkt) - plaggRang(b.produkt)); // stabil: Rekkefølge-tallet ordner innen plagget
     const rot = $('g-plagg'); rot.textContent = '';
     rader.forEach(p => rot.append(plaggRad(p)));
     if (!rader.length) rot.append(el('tr', {}, el('td', { colspan: 13, class: 'hint', text: 'Ingen plagg ennå. Legg til rader, eller kopier fra en annen gruppe.' })));
@@ -2193,7 +2367,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
           p.bilde = sti; tegnBilde(); status('g-plagg-status', 'Bildet er lagret.', 'ok');
         } catch (e) { status('g-plagg-status', 'Fikk ikke lastet opp: ' + e.message, 'feil'); knapp.disabled = false; knapp.textContent = 'Last opp'; }
       });
-      bilde.append(el('div', { style: 'display:grid;gap:4px;justify-items:start' }, vis, knapp, fil));
+      bilde.append(el('div', { style: 'display:flex;gap:6px;align-items:center' }, vis, knapp, fil));
     };
     tegnBilde();
     return el('tr', {}, bilde,
@@ -2261,6 +2435,37 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   // Mathilde, 2026-12-09: lenken står i fakturaoversikten, og regnskapsføreren og de andre skal
   // åpne den uten passord. Den åpne siden frostlinenorge.no/bilag?<bilagskode> (bilag/Bilag.html,
   // bygd av lag-admin.mjs) viser oversikten; koden er hemmelig per gruppe, som klesansvarlig-lenken.
+  // Faktura: de to fakturaene slik ordreoversikten til bilag regner dem (hent_bilag + FrostlineBilag).
+  async function visFaktura(g) {
+    const rot = $('g-faktura');
+    let b;
+    try { b = window.FrostlineBilag.lagBilag(sjekk(await sb.rpc('hent_bilag', { kode: g.bilag_kode }))); }
+    catch (e) { if (S.valgt === g) { rot.textContent = ''; rot.append(el('p', { class: 'status feil', text: 'Fikk ikke regnet ut fakturaene: ' + e.message })); } return; }
+    if (S.valgt !== g) return;
+    const kr = window.FrostlineBilag.kr;
+    rot.textContent = '';
+    rot.append(el('p', { class: 'hint', text: b.bestillinger + ' bestillinger, ' + b.plagg + ' plagg. Beløpene følger bestillingene slik de står nå, inkludert 25 % mva.' }));
+    rot.append(el('div', { class: 'tabell' }, el('table', { class: 'faktura-tabell' },
+      el('thead', {}, el('tr', {}, ['', 'Inkl. mva', 'Eks. mva', 'Mva', 'Forfaller'].map(t => el('th', { text: t })))),
+      el('tbody', {}, b.faktura.map(f => el('tr', {}, el('td', { text: f.navn }), el('td', { text: kr(f.inkl) }), el('td', { text: kr(f.eks) }), el('td', { text: kr(f.mva) }), el('td', { text: f.forfall }))),
+        el('tr', { class: 'sum' }, el('td', { text: 'Sum' }), el('td', { text: kr(b.sumFaktura.inkl) }), el('td', { text: kr(b.sumFaktura.eks) }), el('td', { text: kr(b.sumFaktura.mva) }), el('td', { text: '' }))))));
+    if (b.utenPris) rot.append(el('p', { class: 'status feil', text: b.utenPris + ' plagg er bestilt uten pris.' }));
+    if (b.avvik) rot.append(el('p', { class: 'status feil', text: 'Summen av linjene (' + kr(b.linjesum) + ') er ikke lik summen av bestillingene (' + kr(b.total) + '). Fakturaen bruker bestillingene.' }));
+  }
+  $('g-faktura2-lagre').addEventListener('click', async () => {
+    try {
+      sjekk(await sb.from('grupper').update({ faktura2_dato: $('g-faktura2').value || null }).eq('id', S.valgt.id));
+      await visGruppe(S.valgt.id);
+      status('g-faktura-status', $('g-faktura2').value ? 'Lagret.' : 'Lagret: faktura 2 forfaller en måned etter faktura 1.', 'ok');
+    } catch (e) { status('g-faktura-status', e.message, 'feil'); }
+  });
+  $('g-faktura-melding').addEventListener('click', () => {
+    const steg = document.querySelector('#g-meldinger .steg[data-steg="faktura2"]');
+    if (!steg) return;
+    gaaTil(steg); const d = steg.querySelector('details'); if (d) d.open = true;
+    steg.querySelector('button').focus({ preventScroll: true });
+  });
+
   $('g-bilag-ny').addEventListener('click', async () => {
     if (!confirm('Lage ny bilagslenke? Den gamle slutter å virke, så lenken i fakturaoversikten må byttes.')) return;
     try {
