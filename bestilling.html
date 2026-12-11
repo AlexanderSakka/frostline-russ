@@ -859,7 +859,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     }
     if (!svar.ok) { settTopp('Fant ikke gruppen', ''); visFeil(svar.feil); return; }
     if (S.passord) lager.skriv(PW_NOKKEL(), S.passord);
-    S.gruppe = svar.gruppe; S.produkter = svar.produkter; S.bilder = S.bilder || {};
+    S.gruppe = svar.gruppe; S.produkter = sorterPlagg(svar.produkter); S.bilder = S.bilder || {};
     S.trykk = svar.trykk || []; S.minTrykk = Number(svar.minimumPerTrykk) || 0;
     const g = S.gruppe;
     settTopp(g.navn, g.frist ? 'Frist ' + datoTekst(g.frist) : '');
@@ -879,6 +879,14 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     }
     tegnVarer(); tegnKurv(); visKun('bestill'); hentBilder();
   }
+
+  // Fast rekkefølge på plaggene (Mathilde, 2026-12-11): zip-hoodie, hoodie, crewneck, longsleeve,
+  // bukse, singlet, T-skjorte, pannebånd, bokser, truse og shorts nederst (Mathilde); ukjente plagg etter dem.
+  // Varianter av samme plagg beholder katalogens rekkefølge. Samme liste står i admin/Admin.html og
+  // skjema/bilag.js; russeklaer/test.mjs sjekker at de er like.
+  const PLAGG_REKKE = ['zip', 'hoodie', 'crew', 'longsleeve', 'bukse', 'singlet', 'tskjorte', 'pannebånd', 'bokser', 'truse', 'shorts'];
+  const plaggRang = navn => { const n = String(navn || '').toLowerCase().replace(/[^a-zæøå]/g, ''); const i = PLAGG_REKKE.findIndex(p => n.startsWith(p)); return i < 0 ? PLAGG_REKKE.length : i; };
+  const sorterPlagg = liste => (liste || []).slice().sort((a, b) => plaggRang(a.produkt) - plaggRang(b.produkt));
 
   function byggPlagg() {
     const per = new Map();
@@ -1435,7 +1443,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     if (venter.length) { toast(x.navn + ' har ikke valgt trykk ennå. Vent til trykkvalget er ferdig, så kan du endre.', 6000); return; }
     S.crEndrer = x;
     S.passord = d.passord || S.passord;
-    S.gruppe = d.gruppe; S.produkter = d.produkter; S.bilder = S.bilder || {};
+    S.gruppe = d.gruppe; S.produkter = sorterPlagg(d.produkter); S.bilder = S.bilder || {};
     S.trykk = d.trykk || []; S.minTrykk = Number(d.minimumPerTrykk) || 0;
     S.prisFor = new Map(d.produkter.map(p => [p.key, Number(p.pris) || 0]));
     byggPlagg();

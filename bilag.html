@@ -160,11 +160,16 @@ tfoot td.hint { font-weight: 600; }
     return liste.length === 1 ? liste[0][0] : liste.map(([s, n]) => (s || 'uten størrelse') + ' × ' + n).join(', ');
   }
 
+  // Fast rekkefølge på plaggene (Mathilde, 2026-12-11), shorts nederst. Samme liste står i Index.html og
+  // admin/Admin.html; russeklaer/test.mjs sjekker at de er like.
+  const PLAGG_REKKE = ['zip', 'hoodie', 'crew', 'longsleeve', 'bukse', 'singlet', 'tskjorte', 'pannebånd', 'bokser', 'truse', 'shorts'];
+  const plaggRang = navn => { const n = String(navn || '').toLowerCase().replace(/[^a-zæøå]/g, ''); const i = PLAGG_REKKE.findIndex(p => n.startsWith(p)); return i < 0 ? PLAGG_REKKE.length : i; };
+
   /** s: svaret fra hent_bilag ({ gruppe, rekkefolge, rader, bestillinger, total, forste, siste }). */
   function lagBilag(s) {
     const svar = s || {};
     const gruppe = svar.gruppe || {};
-    // Plaggene i katalogens rekkefølge; plagg som ikke står i katalogen lenger kommer til slutt.
+    // Plaggene i den faste rekkefølgen, så i katalogens; plagg som ikke står i katalogen lenger kommer til slutt.
     const rekke = new Map();
     (svar.rekkefolge || []).forEach((p, i) => { if (!rekke.has(p)) rekke.set(p, i); });
     const rader = new Map();
@@ -181,7 +186,7 @@ tfoot td.hint { font-weight: 600; }
     });
     const sortert = [...rader.values()].map(({ per, ...r }) => ({ ...r, storrelser: strTekst(per) })).sort((a, b) => {
       const ra = rekke.has(a.produkt) ? rekke.get(a.produkt) : 1e9, rb = rekke.has(b.produkt) ? rekke.get(b.produkt) : 1e9;
-      return ra - rb || a.produkt.localeCompare(b.produkt, 'nb') || a.variant.localeCompare(b.variant, 'nb') || a.pris - b.pris;
+      return plaggRang(a.produkt) - plaggRang(b.produkt) || ra - rb || a.produkt.localeCompare(b.produkt, 'nb') || a.variant.localeCompare(b.variant, 'nb') || a.pris - b.pris;
     });
     // Fakturaen gjelder det bestillingene står med (som på klesansvarlig-siden).
     const total = tall(svar.total);
@@ -202,7 +207,7 @@ tfoot td.hint { font-weight: 600; }
   const tittel = (gruppenavn, naa) => ('Ordreoversikt, ' + gruppenavn + ', ' + (naa || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }))
     .replace(/[\\/:*?"<>|]/g, '-');
 
-  rot.FrostlineBilag = { lagBilag, mvaDel, delSum, kr, dato, tittel };
+  rot.FrostlineBilag = { lagBilag, mvaDel, delSum, kr, dato, tittel, plaggRang };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
