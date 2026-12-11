@@ -324,6 +324,47 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   body.har-kurv { padding-bottom: 0; }
   .toast { bottom: 24px; }
 }
+/* Lupe på bildene og bildet i full skjerm (2026-12-11). Flisen velger varianten; lupen forstørrer. */
+.flis-ramme { position: relative; display: grid; min-width: 0; }
+.lupe {
+  position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%; padding: 0;
+  display: grid; place-items: center; border: 1px solid var(--linje); background: rgba(255, 255, 255, .92); color: #111111; cursor: zoom-in;
+}
+.lupe svg { width: 18px; height: 18px; display: block; }
+.zoom { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .97); display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.zoom-flate { overflow: auto; display: grid; place-items: center; min-height: 0; overscroll-behavior: contain; }
+.zoom-flate img { max-width: 100vw; max-height: calc(100vh - 70px); max-height: calc(100dvh - 70px); object-fit: contain; background: #ffffff; cursor: zoom-in; display: block; }
+.zoom-flate.stor { place-items: start; }
+.zoom-flate.stor img { max-width: none; max-height: none; width: 250vw; cursor: zoom-out; }
+@media (min-width: 700px) { .zoom-flate.stor img { width: 180vw; } }
+.zoom-tekst { color: #ffffff; text-align: center; margin: 0; padding: 10px 56px 14px; font-size: 14px; }
+.zoom-tekst small { display: block; opacity: .7; font-size: 12px; margin-top: 2px; }
+.zoom-lukk {
+  position: fixed; top: 10px; right: 10px; z-index: 61; width: 44px; height: 44px; border-radius: 50%; border: 0;
+  background: #ffffff; color: #111111; font-size: 26px; line-height: 1; cursor: pointer;
+}
+body.zoom-apen { overflow: hidden; }
+
+/* Mobil: tettere plaggkort, alle seks størrelser på én rad (2026-12-11, Mathilde). Feltene holder
+   16 px skrift, ellers forstørrer iPhone siden når man skriver. */
+@media (max-width: 699px) {
+  .varer { gap: 10px; }
+  .vare-tekst { padding: 10px 12px 12px; gap: 8px; }
+  .vare h3 { font-size: 17px; }
+  .kjonn-merke { margin-top: -6px; font-size: 11px; padding: 1px 8px; }
+  legend { margin-bottom: 4px; font-size: 13px; }
+  .chips { gap: 5px; }
+  .chip { min-height: 38px; padding: 6px 10px; font-size: 14px; }
+  .chips.str .chip { min-width: 44px; padding-inline: 6px; }
+  .fliser-bilde { gap: 6px; padding: 6px; }
+  .bilde-flis { padding: 4px; gap: 2px; font-size: 12px; }
+  .bilde-flis img, .bilde-flis .tomt { max-height: 200px; width: 100%; object-fit: contain; }
+  .vare-bilde { min-height: 0; }
+  .vare-bilde .tomt { padding: 10px; font-size: 13px; }
+  .egennavn-rad input { padding: 8px 10px; }
+  .antall button { height: 38px; }
+  .legg-rad .knapp { min-height: 38px; padding-block: 7px; }
+}
 </style>
 </head>
 <body>
@@ -514,6 +555,11 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   </div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="Bildet i stor størrelse" hidden>
+  <div class="zoom-flate" id="zoom-flate"><img id="zoom-bilde" alt=""></div>
+  <p class="zoom-tekst"><span id="zoom-tekst"></span><small>Trykk på bildet for å forstørre mer</small></p>
+  <button type="button" class="zoom-lukk" id="zoom-lukk" aria-label="Lukk">×</button>
+</div>
 
 <script>
 (function () {
@@ -1050,8 +1096,39 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) oppdaterTrykk(); });
   }
 
+  // Lupe på et bilde (2026-12-11): flisen velger varianten, lupen åpner bildet i full skjerm. Der
+  // forstørrer et trykk bildet mer (der man trykket), og telefonens egen knipezoom virker også.
+  const LUPE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6"/></svg>';
+  function medLupe(innhold, tekst) {
+    const lupe = el('button', { type: 'button', class: 'lupe', 'aria-label': 'Se bildet større', hidden: true });
+    lupe.innerHTML = LUPE_SVG;
+    const ramme = el('div', { class: 'flis-ramme' }, innhold, lupe);
+    ramme.visLupe = url => { lupe.hidden = !url; lupe.onclick = url ? (e => { e.stopPropagation(); apneZoom(url, tekst); }) : null; };
+    return ramme;
+  }
+  function apneZoom(url, tekst) {
+    $('zoom-flate').classList.remove('stor');
+    $('zoom-bilde').src = url; $('zoom-bilde').alt = tekst || ''; $('zoom-tekst').textContent = tekst || '';
+    S.zoomFra = document.activeElement;
+    $('zoom').hidden = false; document.body.classList.add('zoom-apen'); $('zoom-lukk').focus();
+  }
+  function lukkZoom() {
+    if ($('zoom').hidden) return;
+    $('zoom').hidden = true; document.body.classList.remove('zoom-apen'); $('zoom-bilde').removeAttribute('src');
+    if (S.zoomFra && S.zoomFra.focus) S.zoomFra.focus({ preventScroll: true });
+  }
+  $('zoom-lukk').addEventListener('click', lukkZoom);
+  $('zoom').addEventListener('click', e => { if (e.target === $('zoom') || e.target === $('zoom-flate')) lukkZoom(); });
+  $('zoom-bilde').addEventListener('click', e => {
+    const f = $('zoom-flate'), img = e.currentTarget, r = img.getBoundingClientRect();
+    const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+    f.classList.toggle('stor');
+    if (f.classList.contains('stor')) { f.scrollLeft = fx * img.offsetWidth - f.clientWidth / 2; f.scrollTop = fy * img.offsetHeight - f.clientHeight / 2; }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') lukkZoom(); });
+
   // Viser alle varianter i valgt farge (og backprint, hvis valgt) side om side.
-  // Trykk på et bilde for å velge den varianten.
+  // Trykk på et bilde for å velge den varianten; lupen i hjørnet viser det større.
   function tegnBilde(pl) {
     if (pl.utenBilde) return;
     const boks = pl.dom.bilde; boks.textContent = '';
@@ -1061,7 +1138,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
     vist.forEach(v => {
       const url = v.bilde ? S.bilder[v.bilde] : '';
       const tekst = pl.dims.filter(d => d.verdier.length > 1 && d.k !== 'farge').map(d => v[d.k]).join(' · ');
-      flater.append(el('button', {
+      const ramme = medLupe(el('button', {
         type: 'button', class: 'bilde-flis', 'aria-pressed': String(v === pl.valgt), 'aria-label': 'Velg ' + v.variant,
         onclick: () => { pl.dims.forEach(d => { pl.valg[d.k] = v[d.k]; }); pl.dom.feil.textContent = ''; finnValgt(pl); oppdaterVare(pl); }
       },
@@ -1069,7 +1146,9 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
         // Bildeteksten i grønt når trykket har nådd minimumet, rødt når det mangler (2026-12-03).
         (() => { const tr = S.minTrykk > 0 ? trykkFor(v) : null;
           return el('span', { class: tr && tr.antall > 0 ? (tr.antall >= S.minTrykk ? 'gjeng-nok' : 'gjeng-for-faa') : '' }, tekst || v.variant); })()
-      ));
+      ), pl.navn + ' · ' + v.variant);
+      ramme.visLupe(url);
+      flater.append(ramme);
     });
     boks.append(flater);
   }
@@ -1368,7 +1447,7 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
         if (v.bilde) {
           const bilde = el('div', { class: 'fliser-bilde' });
           Promise.resolve(S.bilder[v.bilde] || api.bilde(S.gruppeId, v.bilde, S.passord)).then(url => {
-            if (url) bilde.append(el('img', { src: url, alt: l.produkt + ', ' + v.variant, style: 'max-width:260px;border-radius:8px' }));
+            if (url) { const r = medLupe(el('img', { src: url, alt: l.produkt + ', ' + v.variant, style: 'max-width:260px;border-radius:8px' }), l.produkt + ' · ' + v.variant); r.style.justifySelf = 'start'; r.visLupe(url); bilde.append(r); }
           }).catch(() => {});
           boks.append(bilde);
         }
@@ -1382,10 +1461,11 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
             onclick: () => { l.valgt = v.key; tegnTrykkvalg(); }
           }, img, (trykkNavn(v) || v.variant) + (finnes ? '' : ' (ikke i ' + l.storrelse + ')'));
           if (!finnes) knapp.disabled = true;
+          const ramme = medLupe(knapp, l.produkt + ' · ' + (trykkNavn(v) || v.variant));
           if (v.bilde) Promise.resolve(S.bilder[v.bilde] || api.bilde(S.gruppeId, v.bilde, S.passord)).then(url => {
-            if (url) img.replaceWith(el('img', { src: url, alt: l.produkt + ', ' + v.variant })); else img.textContent = 'Uten bilde';
+            if (url) { img.replaceWith(el('img', { src: url, alt: l.produkt + ', ' + v.variant })); ramme.visLupe(url); } else img.textContent = 'Uten bilde';
           }).catch(() => { img.textContent = 'Uten bilde'; });
-          fliser.append(knapp);
+          fliser.append(ramme);
         });
         boks.append(fliser);
       }
