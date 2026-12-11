@@ -6,8 +6,8 @@
 <title>Canva-bilder</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <style>
   :root { --ink: #111; --mute: #666; --line: #d6d6d6; --soft: #f4f4f4; --sel: #111; --box: #e0245e; }
   * { box-sizing: border-box; }
@@ -1063,9 +1063,13 @@ kall('hentGrupper').then(function (gr) {
   if (forvalgt && gr.some(function (g) { return g.id === decodeURIComponent(forvalgt[1]); })) $('gruppe').value = decodeURIComponent(forvalgt[1]);
 }).catch(function (e) { status('Fant ikke gruppene: ' + e.message, true); });
 
-if (window.pdfjsLib) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-}
+// PDF-arbeideren hentes med fingeravtrykk (som pdf.min.js over, se russeklaer/cdn-skript.mjs) og
+// kjøres fra en blob: en endret fil fra cdnjs blir aldri kjørt. En arbeider kan ikke ha integrity selv.
+var pdfArbeider = !window.pdfjsLib ? Promise.reject(new Error('PDF-biblioteket ble ikke lastet.')) :
+  fetch('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js', { integrity: 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2', mode: 'cors', credentials: 'omit' })
+    .then(function (r) { if (!r.ok) throw new Error('PDF-arbeideren svarte ' + r.status); return r.blob(); })
+    .then(function (b) { pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([b], { type: 'text/javascript' })); });
+pdfArbeider.catch(function () { pdfArbeider = null; });
 
 $('pdf').addEventListener('change', function () {
   var fil = this.files && this.files[0];
@@ -1077,7 +1081,9 @@ $('pdf').addEventListener('change', function () {
 // PDF → ett lerret med arket (sidene under hverandre), overskriftene og hvert bilde for seg.
 function lesPdf(buf) {
   status('Leser PDF …');
-  return pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise.then(function (doc) {
+  return (pdfArbeider || Promise.reject(new Error('Fikk ikke lastet PDF-leseren. Sjekk nettet og last siden på nytt.'))).then(function () {
+    return pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+  }).then(function (doc) {
     // Canva setter designets navn som PDF-tittel: brukes til å sjekke at arket hører til gruppen.
     doc.getMetadata().then(function (m) { S.pdfTittel = String((m && m.info && m.info.Title) || '').trim(); visCanvaInfo(); }).catch(function () {});
     var sider = [], y = 0, kjede = Promise.resolve();

@@ -390,7 +390,7 @@ section.fane { display: grid; gap: 12px; }
   </section>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <script>/* Bestillingsskjema (Macan-formatet) fra en gruppes bestillinger, i nettleseren.
  *
  * Samme rutenett som bestillingsskjemaGrid_ i russeklaer/Code.gs (Google-arket), men fra
@@ -2185,6 +2185,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     if (window.ExcelJS) { ok(window.ExcelJS); return; }
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    s.integrity = 'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz'; s.crossOrigin = 'anonymous';
     s.onload = () => ok(window.ExcelJS); s.onerror = () => { excelLover = null; nei(new Error('Fikk ikke lastet Excel-biblioteket.')); };
     document.head.append(s);
   }));
@@ -2587,9 +2588,10 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   const DISK_URL_MONSTER = /^https:\/\/script\.google\.com\/(a\/macros\/[^/\s]+|macros)\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
   let pdfLover = null;
   const lastPdf = () => pdfLover || (pdfLover = new Promise((ok, nei) => {
-    const hent = (src, ferdig) => { const s = document.createElement('script'); s.src = src; s.onload = ferdig; s.onerror = () => { pdfLover = null; nei(new Error('Fikk ikke lastet PDF-biblioteket. Sjekk nettet og prøv igjen.')); }; document.head.append(s); };
-    const med = () => (window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable) ? ok(window.jspdf.jsPDF) : hent('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js', () => ok(window.jspdf.jsPDF));
-    if (window.jspdf && window.jspdf.jsPDF) med(); else hent('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js', med);
+    // Med fingeravtrykk (cdn-skript.mjs): en endret fil fra jsDelivr kjøres ikke.
+    const hent = (src, sri, ferdig) => { const s = document.createElement('script'); s.src = src; s.integrity = sri; s.crossOrigin = 'anonymous'; s.onload = ferdig; s.onerror = () => { pdfLover = null; nei(new Error('Fikk ikke lastet PDF-biblioteket. Sjekk nettet og prøv igjen.')); }; document.head.append(s); };
+    const med = () => (window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable) ? ok(window.jspdf.jsPDF) : hent('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js', 'sha384-Xl/CUCfJbzsngMp0CFxkmF0VW/8C160IsGujqeQlIhaGxKz2+JsIGORFqtCPeldF', () => ok(window.jspdf.jsPDF));
+    if (window.jspdf && window.jspdf.jsPDF) med(); else hent('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js', 'sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/', med);
   }));
   async function diskUrl() {
     const rad = sjekk(await sb.from('innstillinger').select('verdi').eq('navn', 'Disk-URL').maybeSingle());
@@ -2636,8 +2638,10 @@ function navnelisteSjekk_(fulltNavn, linjer) {
       if (!svar || !svar.ok) throw new Error((svar && svar.feil) || 'Google Disk svarte ikke.');
       const rot = $('g-disk-status');
       rot.textContent = ''; rot.className = 'status ok';
+      // Lenken vises bare når den går til Google Disk, aldri en annen adresse skriptet svarer med.
+      const filLenke = /^https:\/\/(drive|docs)\.google\.com\//.test(String(svar.url || '')) ? svar.url : '';
       rot.append('Lagt i «' + (svar.mappe || 'Google Disk') + '»' + (svar.erstattet ? ', og den fra tidligere i dag er byttet ut' : '') + ': ',
-        el('a', { href: svar.url, target: '_blank', rel: 'noopener', text: svar.navn || navn }));
+        filLenke ? el('a', { href: filLenke, target: '_blank', rel: 'noopener noreferrer', text: svar.navn || navn }) : (svar.navn || navn));
     } catch (e) { status('g-disk-status', e.message, 'feil'); }
     finally { knapp.disabled = !(await diskUrl().catch(() => '')); }
   });
