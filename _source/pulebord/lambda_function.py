@@ -9,8 +9,17 @@ so one person has one sign-up and logging in again opens it to change. The bucke
 change never loses what was there before. The group sign-ups from before (reg/<slug>.json: a contact
 person and a list of names) stay in the bucket and /liste returns them as "old".
 
+At most MAX_TICKETS people get a ticket (1000, Alexander 2026-12-11). After that only those who have
+one can log in, to see or change it.
+
 The group a person types is matched to one already signed up by its slug (case, spaces and æøå do
-not count) and saved with that group's spelling, so "bomba" and "Bomba " land in Bomba.
+not count) and saved with that group's spelling, so "bomba" and "Bomba " land in Bomba. Each spelling
+is an empty object under NAMES, so a login lists them in one call and never reads every sign-up.
+
+The mail host (domene.no) sends 100 e-mails an hour for the domain, queues the next 100 and drops the
+rest, so at most MAIL_PER_HOUR go out right away. A person over that gets the ticket on the page, has
+"mailed": "" in the file, and gets the e-mail from send_waiting, which EventBridge runs every 10
+minutes (rule frostline-pulebord-mail).
 
 The person gets a confirmation from post@frostlinenorge.no over the mailbox's own SMTP. NOTIFY gets
 a copy of each sign-up only when the env NOTIFY_EACH is "1": with one per person that could be
@@ -20,7 +29,7 @@ Runs as the Lambda function "frostline-pulebord" (eu-north-1, python3.13, stdlib
 behind a Function URL. CORS is set on the URL config, not here. See README.md beside this file.
 
 Routes:
-  GET  /status        {open, vipps}
+  GET  /status        {open, vipps, full}
   GET  /vipps/start   {url, state}: where to send the browser to log in with Vipps
   POST /vipps/login   {code, state} from Vipps' redirect -> {pass, name, phone, me, groups}
   POST /meg           {pass} -> {name, phone, me, groups}; me is this person's sign-up or null
@@ -70,6 +79,9 @@ import ticket
 BUCKET = os.environ.get("BUCKET", "frostline-pulebord")
 PEOPLE = "p/"      # one file per person
 OLD = "reg/"       # the group sign-ups from before 2026-12-08 evening
+NAMES = "reg/names/"   # an empty object per group spelling: <slug>/<the spelling in base64url>
+MAX_TICKETS = int(os.environ.get("MAX_TICKETS", "1000"))
+MAIL_PER_HOUR = int(os.environ.get("MAIL_PER_HOUR", "90"))
 ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
 SITE = os.environ.get("SITE", "https://frostlinenorge.no")
 NOTIFY = [a.strip() for a in os.environ.get("NOTIFY", "post@frostlinenorge.no").split(",") if a.strip()]
@@ -106,14 +118,19 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PASS_HOURS = 6     # how long a Vipps login lasts on the page before it asks again
 KEYS_TTL = 600     # seconds before the Vipps keys and the mail password are read from SSM again
 GROUPS_TTL = 60    # seconds the list of group names is kept between reads of the bucket
+COUNT_TTL = 10     # seconds the number of tickets is kept, where it need not be exact
 
 MAX_BODY = 16 * 1024
 EMAIL_RE = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$")
+# endings people mistype, none of them real: more than 5 undeliverable e-mails in an hour and the mail
+# host blocks the mailbox for an hour
+TYPO_RE = re.compile(r"\.(con|cim|cpm|vom|xom|comm|coom|nno|noo)$")
 
 s3 = boto3.client("s3")
 ssm = boto3.client("ssm")
 _secrets = {}           # SSM name -> (value, read at)
 _groups = (0.0, {})     # (read at, {slug: spelling})
+_count = (0.0, 0, 0)    # (read at, tickets, how many of them were saved in the last hour)
 
 
 # ---------- helpers ----------
@@ -205,10 +222,27 @@ def save_person(rec):
                   Body=json.dumps(rec, ensure_ascii=False, indent=1).encode())
 
 
-def load_all(prefix):
-    keys = []
+def listing(prefix):
     for page in s3.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=prefix):
-        keys += [o["Key"] for o in page.get("Contents", []) if o["Key"].endswith(".json")]
+        yield from page.get("Contents", [])
+
+
+def ticket_count(fresh=False):
+    """(tickets given out, how many of them were saved in the last hour: about the e-mails sent in it)"""
+    global _count
+    if fresh or time.time() - _count[0] > COUNT_TTL:
+        hour_ago = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
+        saved = [o["LastModified"] for o in listing(PEOPLE) if o["Key"].endswith(".json")]
+        _count = (time.time(), len(saved), sum(t > hour_ago for t in saved))
+    return _count[1:]
+
+
+def is_full(fresh=False):
+    return ticket_count(fresh)[0] >= MAX_TICKETS
+
+
+def load_all(prefix):
+    keys = [o["Key"] for o in listing(prefix) if o["Key"].endswith(".json")]
     with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
         recs = [r for r in pool.map(load, keys) if r]
     return sorted(recs, key=lambda r: r.get("created", ""))
@@ -221,18 +255,27 @@ def best(counter):
 
 
 def group_names(fresh=False):
-    """{slug: best(spellings)} over every sign-up, old group ones included."""
+    """{slug: best(spellings)} of every group anyone has signed up with."""
     global _groups
     at, names = _groups
     if fresh or time.time() - at > GROUPS_TTL:
-        counts = collections.defaultdict(collections.Counter)
-        for r in load_all(PEOPLE):
-            counts[r["group_slug"]][r["group"]] += 1
-        for r in load_all(OLD):
-            counts[r.get("slug") or slugify(r["group"])][r["group"]] += 1
-        names = {s: best(c) for s, c in counts.items() if s}
+        spellings = collections.defaultdict(collections.Counter)
+        for o in listing(NAMES):
+            try:
+                slug, spelling = o["Key"][len(NAMES):].split("/")
+                spellings[slug][unb64(spelling).decode()] += 1
+            except ValueError:
+                continue
+        names = {slug: best(c) for slug, c in spellings.items()}
         _groups = (time.time(), names)
     return names
+
+
+def add_group(slug, spelling):
+    if group_names().get(slug) != spelling:
+        s3.put_object(Bucket=BUCKET, Key=f"{NAMES}{slug}/{b64(spelling.encode())}", Body=b"",
+                      ContentType="text/plain")
+        group_names()[slug] = spelling
 
 
 def group_list():
@@ -394,20 +437,59 @@ def smtp_send(msgs):
                 raise
 
 
+BUSY_RE = re.compile(r"limit|exceed|too many|rate|block|try again", re.I)
+
+
 def send_mail(rec, updated):
-    """True when the server took the confirmation. Never raises: the sign-up is saved either way."""
+    """Sends the confirmation and says what became of it: "sent"; "refused", the server will not have
+    the address; or "later", the server is down or has had enough for now. Never raises: the sign-up
+    is saved either way."""
     try:
         subject, plain, rich, files = confirmation(rec, updated)
         msgs = [message(rec["email"], subject, plain, rich, files=files)]
         if NOTIFY_EACH:
             nsub, nplain = notice(rec, updated)
             msgs += [message(a, nsub, nplain, reply_to=rec["email"]) for a in NOTIFY]
-        refused = smtp_send(msgs)
-        print(json.dumps({"mail": "sent", "refused": len(refused)}))
-        return not refused
+        smtp_send(msgs)
+        print(json.dumps({"mail": "sent"}))
+        return "sent"
+    except smtplib.SMTPRecipientsRefused as e:
+        code, why = next(iter(e.recipients.values()))
+        why = why.decode("utf-8", "replace") if isinstance(why, bytes) else str(why)
+        print(json.dumps({"mail_refused": code, "detail": why[:300]}))
+        return "later" if code < 500 or BUSY_RE.search(why) else "refused"
     except Exception as e:  # noqa: BLE001
         print(json.dumps({"mail_failed": type(e).__name__, "detail": str(e)[:300]}))
-        return False
+        return "later"
+
+
+def mailed(rec, result):
+    """Notes in the person's file what became of the e-mail: when it was sent, "refused", or "" while
+    it waits (a file from before 2026-12-11 has no note; its e-mail was sent)."""
+    rec["mailed"] = {"sent": now(), "refused": "refused"}.get(result, "")
+
+
+def send_waiting(context):
+    """Sends the e-mails that wait, oldest first, as many as the hour and this run have room for."""
+    room = MAIL_PER_HOUR - ticket_count(fresh=True)[1]
+    too_new = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=2)).isoformat()   # may be on its way now
+    waiting = [r for r in load_all(PEOPLE) if r.get("mailed") == "" and r["updated"] < too_new]
+    waiting.sort(key=lambda r: (r.get("mail_tries", 0), r["created"]))
+    sent = failed = 0
+    for r in waiting:
+        if sent >= room or failed >= 3 or (context and context.get_remaining_time_in_millis() < 20000):
+            break
+        result = send_mail(r, updated=False)
+        rec = load(person_key(r["id"]))   # it may have changed while the others were sent
+        if rec and rec["updated"] == r["updated"]:
+            mailed(rec, result)
+            if result == "later":
+                rec["mail_tries"] = rec.get("mail_tries", 0) + 1   # the others go first next time
+            save_person(rec)
+        sent += result != "later"
+        failed += result == "later"
+    print(json.dumps({"mail_waiting": len(waiting), "sent_now": sent}))
+    return {"waiting": len(waiting), "sent": sent}
 
 
 # ---------- Vipps login ----------
@@ -545,7 +627,8 @@ def vipps_login(event):
     p = sign({"k": "pass", "sub": info["sub"], "name": name, "phone": phone, "born": born,
               "exp": in_seconds(PASS_HOURS * 3600)})
     print(json.dumps({"vipps_login": "ok", "known": bool(me), "born": bool(born)}))
-    return reply(200, {"ok": True, "pass": p, "name": name, "phone": phone, "me": mine(me), "groups": group_list()})
+    return reply(200, {"ok": True, "pass": p, "name": name, "phone": phone, "me": mine(me), "groups": group_list(),
+                       "full": not me and is_full()})
 
 
 # ---------- routes ----------
@@ -560,7 +643,7 @@ def meg(event):
         return reply(401, {"error": "vipps_required"})
     me = load(person_key(person_id(who["sub"])))
     return reply(200, {"ok": True, "name": who["name"], "phone": who["phone"], "me": mine(me),
-                       "groups": group_list(), "open": is_open()})
+                       "groups": group_list(), "open": is_open(), "full": not me and is_full()})
 
 
 def sign_up(event):
@@ -580,7 +663,7 @@ def sign_up(event):
     errors = {}
     if len(group) < 2 or not slugify(group):
         errors["group"] = "required"
-    if not EMAIL_RE.match(email):
+    if not EMAIL_RE.match(email) or TYPO_RE.search(email):
         errors["email"] = "invalid"
     if errors:
         return reply(400, {"error": "invalid", "fields": errors})
@@ -592,6 +675,10 @@ def sign_up(event):
         group = known                          # the spelling the group already has
     pid = person_id(who["sub"])
     old = load(person_key(pid))
+    tickets, last_hour = ticket_count(fresh=True)
+    if not old and tickets >= MAX_TICKETS:
+        print(json.dumps({"full": tickets}))
+        return reply(403, {"error": "full"})
     stamp = now()
     rec = {
         "event": EVENT,
@@ -605,14 +692,22 @@ def sign_up(event):
         "created": old["created"] if old else stamp,
         "updated": stamp,
         "edits": old.get("edits", 0) + 1 if old else 0,
+        "mailed": "",
     }
     if old and old.get("checked_in"):
         rec["checked_in"] = old["checked_in"]   # changing the group or e-mail later keeps the check-in
     save_person(rec)
-    group_names()[slug] = group
-    sent = send_mail(rec, updated=bool(old))
-    print(json.dumps({"saved": "changed" if old else "new", "group": slug}))
-    return reply(200 if old else 201, {"ok": True, "created": not old, "email_sent": sent, "me": mine(rec)})
+    add_group(slug, group)
+    if last_hour < MAIL_PER_HOUR:
+        result = send_mail(rec, updated=bool(old) and old.get("mailed") != "")
+    else:
+        result = "later"
+    if result != "later":
+        mailed(rec, result)
+        save_person(rec)
+    print(json.dumps({"saved": "changed" if old else "new", "group": slug, "mail": result}))
+    return reply(200 if old else 201, {"ok": True, "created": not old, "email_sent": result == "sent",
+                                       "email": result, "me": mine(rec)})
 
 
 def is_admin(event):
@@ -651,12 +746,14 @@ def check_in(event):
 
 
 def lambda_handler(event, context):
+    if event.get("source") == "aws.events":   # the EventBridge rule; a web request cannot set this
+        return send_waiting(context)
     http = (event.get("requestContext") or {}).get("http") or {}
     method = http.get("method", "GET")
     path = (event.get("rawPath") or "/").rstrip("/") or "/"
     try:
         if path == "/status" and method == "GET":
-            return reply(200, {"open": is_open(), "vipps": vipps_on()})
+            return reply(200, {"open": is_open(), "vipps": vipps_on(), "full": is_full()})
         if path == "/vipps/start" and method == "GET":
             return vipps_start(event)
         if path == "/vipps/login" and method == "POST":

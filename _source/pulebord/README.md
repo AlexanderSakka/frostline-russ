@@ -75,6 +75,28 @@ into a white block. Its source is `title.html` here; after changing it run
   title at the top of the PDF is `ticket-head.jpg`, made from the page title by
   `python3.14 _source/pulebord/render-ticket-head.py`; run it and `./deploy.sh` after the title changes.
 
+## 1000 tickets, and a lot of traffic (2026-12-11)
+
+- **MAX_TICKETS = 1000** (Alexander; the env MAX_TICKETS overrides it). The count is the files under `p/`,
+  read just before each new sign-up is saved, so two people in the same split second could make it 1001.
+  When it is reached the page says "Alle billettene er tatt"; people with a ticket can still log in,
+  see it and change it. Deleting a person's file frees the place.
+- **Group names** are empty objects `reg/names/<slug>/<spelling in base64url>`, listed in one call. Before,
+  every login read every sign-up, which would have hit the 25 s timeout at about 1000 people. To take a
+  group off the suggestions, delete its object.
+- **E-mail is the bottleneck.** domene.no sends 100 an hour for the domain, queues the next 100, drops the
+  rest, and blocks the mailbox for an hour after more than 5 undeliverable ones
+  (domene.no/klient, "Masseutsendelser"). So at most MAIL_PER_HOUR (90) go out, counted as the files under
+  `p/` saved in the last hour. Anyone over that sees the ticket on the page at once with "Vi sender
+  billetten til … litt senere", has `"mailed": ""` in the file, and gets it from `send_waiting`, run every
+  10 minutes by the EventBridge rule **frostline-pulebord-mail** (turn it off after the party:
+  `aws events disable-rule --region eu-north-1 --name frostline-pulebord-mail`). `"mailed"` is the time it
+  was sent, "refused" for an address the server turned down, and missing on files from before this.
+- **The Lambda** has 1769 MB (one full CPU) and a 60 s timeout, set on the function, not in deploy.sh.
+  The account allows 400 at once, shared with ftmerch; no throttles in the 14 days before.
+- The page itself is static on GitHub Pages' CDN, about 170 KB a visit. Its calls try again by themselves
+  when the backend is busy (429) or, where doing it twice is safe, when a call is lost.
+
 ## Born in 2008 only
 
 Asked for on 2026-12-08: only people born in 2008 get a ticket (`BORN_YEAR` in lambda_function.py).
