@@ -298,7 +298,7 @@ def group_list():
 
 def invites(fresh=False):
     """({token: group}, {slug or alias: group}) from INVITES, kept GROUPS_TTL seconds. A group is
-    {token, slug, name, school, contact, logo (S3 key or ""), logo_v, aliases}."""
+    {token, slug, name, school, contact, logo (S3 key or ""), logo_v, aliases, named}."""
     global _invites
     if fresh or time.time() - _invites[0] > GROUPS_TTL:
         try:
@@ -320,8 +320,12 @@ def invite(token):
 
 
 def public(inv):
-    """What a page with the group's link may know of it."""
-    return {"g": inv["token"], "name": inv["name"], "logo": inv.get("logo_v", "") if inv.get("logo") else ""} if inv else None
+    """What a page with the group's link may know of it. A group with a logo shows only the logo
+    (Alexander, 2026-12-12), unless "named": its name under the logo too, for a logo with no name in it."""
+    if not inv:
+        return None
+    return {"g": inv["token"], "name": inv["name"], "logo": inv.get("logo_v", "") if inv.get("logo") else "",
+            "named": bool(inv.get("named"))}
 
 
 def canonical(slug, name):

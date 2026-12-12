@@ -108,11 +108,14 @@
 .pb-vipps:hover{filter:brightness(1.06)}
 .pb-vipps:disabled{opacity:.55;cursor:default}
 .pb-from{margin:-8px 0 20px;font-size:14px;color:var(--muted)}
-/* a group's own link (?g=): its logo, or its name when it has none, at the top of the sign-up */
+/* a group's own link (?g=): its logo, or its name when it has none, at the top of the sign-up;
+   both only for a group set "named" (a logo with no name in it) */
 .pb-inv{margin:0 0 26px;padding:0 0 24px;border-bottom:1px solid rgba(255,255,255,.07);text-align:center}
 .pb-inv[hidden]{display:none}
 .pb-inv-logo{display:block;width:auto;height:auto;max-width:min(260px,74%);max-height:170px;margin:0 auto 14px;filter:drop-shadow(0 0 18px rgba(190,210,255,.18))}  /* the glow lifts dark ink off the dark card */
 .pb-inv-logo[hidden]{display:none}
+.pb-inv.logo-only .pb-inv-logo{margin-bottom:0}
+.pb-inv.logo-only .pb-inv-n{display:none}
 .pb-inv-n{margin:0;font-family:var(--varsity);font-size:clamp(26px,7.4vw,38px);line-height:1.1;letter-spacing:.04em;text-transform:uppercase;color:#fff;-webkit-text-stroke:.08em currentColor;paint-order:stroke fill;overflow-wrap:anywhere;text-wrap:balance}  /* Graduate has one weight: the stroke makes it thicker */
 .pb-inv.has-logo .pb-inv-n{font-size:clamp(19px,5.4vw,24px);letter-spacing:.09em}
 .pb-from button{margin-left:4px;padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
@@ -266,9 +269,9 @@ function setInvite(i){
   f.group.closest('.pb-f').hidden=!!inv;   // the block on top already says which group
   if(!inv)return;
   $('pb-inv-n').textContent=inv.name;f.group.value=inv.name;
-  box.classList.toggle('has-logo',!!inv.logo);img.hidden=!inv.logo;
+  box.classList.toggle('has-logo',!!inv.logo);box.classList.toggle('logo-only',!!inv.logo&&!inv.named);img.hidden=!inv.logo;
   if(inv.logo){
-    img.onerror=function(){img.hidden=true;box.classList.remove('has-logo')};
+    img.onerror=function(){img.hidden=true;box.classList.remove('has-logo','logo-only')};
     img.alt=inv.name;img.src=API+'/logo?g='+encodeURIComponent(inv.g)+'&v='+encodeURIComponent(inv.logo);
   }
   history.replaceState(null,'',location.pathname+'?g='+encodeURIComponent(inv.g));

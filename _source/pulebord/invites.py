@@ -10,6 +10,8 @@ Run with python3.14 (it has boto3) and AWS credentials that can write the bucket
                                               a new group with a new link; with the slug of one that
                                               exists, changes that one and keeps its link
   python3.14 invites.py logo SLUG FILE        sets a group's logo (PNG, JPEG or WebP); FILE "-" removes it
+  python3.14 invites.py named SLUG on|off     on: the name shows under the logo too (a logo with no name
+                                              in it, like Baboobshka's); off (default): only the logo
   python3.14 invites.py new-link SLUG         a new link for a group; the old one stops working
   python3.14 invites.py remove SLUG           the link stops working (the group's sign-ups stay)
   python3.14 invites.py md FILE               the links as a Markdown list, to send out
@@ -88,6 +90,9 @@ def main():
     lg = sub.add_parser("logo")
     lg.add_argument("slug")
     lg.add_argument("file")
+    nm = sub.add_parser("named")
+    nm.add_argument("slug")
+    nm.add_argument("state", choices=["on", "off"])
     sub.add_parser("new-link").add_argument("slug")
     sub.add_parser("remove").add_argument("slug")
     sub.add_parser("md").add_argument("file")
@@ -97,7 +102,7 @@ def main():
     if args.cmd == "list":
         for g in groups:
             print(f"{g['name']:<26} {g.get('school', ''):<10} {g.get('contact', ''):<22} "
-                  f"{'logo' if g.get('logo') else '    '}  {link(g)}")
+                  f"{('logo+name' if g.get('named') else 'logo') if g.get('logo') else '':<9}  {link(g)}")
         print(f"{len(groups)} groups, {sum(bool(g.get('logo')) for g in groups)} with a logo")
         return
     if args.cmd == "md":
@@ -130,6 +135,9 @@ def main():
     elif args.cmd == "logo":
         g = find(groups, args.slug)
         set_logo(g, args.file)
+    elif args.cmd == "named":
+        g = find(groups, args.slug)
+        g["named"] = args.state == "on"
     elif args.cmd == "new-link":
         g = find(groups, args.slug)
         g["token"] = token()

@@ -101,23 +101,24 @@ into a white block. Its source is `title.html` here; after changing it run
 
 Alexander: every group gets its own page for inviting, it must be clear in the sign-up that the link
 is theirs, the address is a random string so it is not easy to pass on, and the group's logo shows
-(or its name, when there is no logo). The name is the group's (Tivoli, Abra), not the school's or the
+(or its name, when there is no logo). Later the same day: no "Denne lenken er for", a thicker name,
+and where there is a logo only the logo, except Baboobshka (a logo with no name in it). The name is the group's (Tivoli, Abra), not the school's or the
 contact's.
 
 - The link is `https://frostlinenorge.no/julefest?g=<token>`, 10 random letters and digits. The page
-  asks `/status?g=` for the group, shows "Denne lenken er for" with the logo and the name on top of the
-  Vipps step and the form, and leaves out the Gruppe field: the group is set, not typed. The token
+  asks `/status?g=` for the group, shows its logo (or its name in thick Graduate when it has none) on
+  top of the Vipps step and the form, the name under the logo only for a group set `named`, and leaves out the Gruppe field: the group is set, not typed. The token
   rides in the signed Vipps state, so the login comes back to the same group even in another browser.
   An unknown or replaced token just opens the plain page.
 - The plain /julefest still works as before (type the group). A typed name whose slug is a linked
   group's slug or one of its `aliases` lands in that group, under its name ("cape town" -> Cape Town).
   Existing sign-ups keep what is stored; the page, the list and the door show the group's name.
 - **The data is not in this repo** (it is public, and a logo may be unrevealed): `inv/groups.json`
-  (token, slug, name, school, contact, logo key, logo version, aliases) and `inv/logo/<slug>.png` in
+  (token, slug, name, school, contact, logo key, logo version, aliases, named) and `inv/logo/<slug>.png` in
   the bucket. `/logo?g=<token>&v=<version>` sends a logo only to someone with the link. The role can
   read `inv/*` (policy pulebord-data), nothing more.
 - `invites.py` here does the rest: `list`, `add NAME --school --contact --alias --logo`, `logo SLUG
-  FILE`, `new-link SLUG` (if a link leaks; the old one stops working), `remove SLUG`, `md FILE`.
+  FILE`, `named SLUG on|off` (the name under the logo too), `new-link SLUG` (if a link leaks; the old one stops working), `remove SLUG`, `md FILE`.
   The Lambda sees a change within a minute.
 - **/julebord-liste** lists every linked group, signed up or not, with school, contact, the count and
   "Kopier lenke"; "Kopier alle lenker" copies "Name: link" lines for the lot.
