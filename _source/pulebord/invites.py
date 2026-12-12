@@ -128,7 +128,8 @@ def main():
         if args.logo:
             set_logo(g, args.logo)
     elif args.cmd == "logo":
-        set_logo(find(groups, args.slug), args.file)
+        g = find(groups, args.slug)
+        set_logo(g, args.file)
     elif args.cmd == "new-link":
         g = find(groups, args.slug)
         g["token"] = token()
