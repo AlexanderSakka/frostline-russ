@@ -23,7 +23,8 @@
      door has scanned it (billett.html, which uses the same key from this browser).
      Since 2026-12-12 every group with its own link (_source/pulebord/invites.py) is listed, signed up
      or not, with its school, contact and a button that copies the link; "Kopier alle lenker" copies
-     the lot as one list to paste. -->
+     the lot as one list to paste. Since the same day people can deregister on /julefest: they no longer
+     count, and show at the bottom under "Meldt av" with when (and in the CSV, column "Meldt av"). -->
 <style>
 .pl{max-width:1000px;margin:0 auto;padding:calc(var(--bar) + 36px) 16px 72px}
 .pl h1{margin:0 0 6px;font-family:var(--varsity);font-weight:400;font-size:clamp(34px,8vw,56px);line-height:1;text-transform:uppercase}
@@ -53,6 +54,7 @@
 .pl-p i{font-style:normal;font-size:13px;color:var(--muted)}
 .pl-tk{font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--muted);font-variant-numeric:tabular-nums}
 .pl-inn{font-size:13px;font-weight:800;color:#4ade80}
+.pl-off{font-size:13px;font-weight:800;color:#ff8a8a}
 .pl-names{margin:0;padding:4px 16px 16px 44px;columns:220px;column-gap:28px;color:var(--soft);font-size:15px}
 .pl-names li{break-inside:avoid;padding:2px 0}
 .pl-h2{margin:34px 0 4px;font-family:var(--varsity);font-weight:400;font-size:20px;text-transform:uppercase}
@@ -148,9 +150,10 @@ function render(){
   var q=$('pl-q').value.trim().toLowerCase(),gs=groups(),old=(data.old||[]).slice().reverse();
   var oldN=old.reduce(function(n,g){return n+g.people.length},0);
   var inn=data.people.filter(function(p){return p.checked_in}).length;
+  var offs=(data.off||[]).slice().sort(function(a,b){return (b.cancelled||'').localeCompare(a.cancelled||'')});
   $('pl-links').hidden=!(data.links||[]).length;
   var withPeople=gs.filter(function(g){return g.people.length}).length;
-  $('pl-sum').textContent=withPeople+(withPeople===1?' gruppe':' grupper')+' · '+persons(data.people.length)+(inn?' · '+inn+' sjekket inn':'')+
+  $('pl-sum').textContent=withPeople+(withPeople===1?' gruppe':' grupper')+' · '+persons(data.people.length)+(inn?' · '+inn+' sjekket inn':'')+(offs.length?' · '+offs.length+' meldt av':'')+
     (oldN?' · '+persons(oldN)+' på gruppelister fra før':'')+(data.open?'':' · stengt');
   var out=[];
   gs.forEach(function(g){
@@ -166,6 +169,10 @@ function render(){
       (g.last?'<span>Sist påmeldt '+when(g.last)+'</span>':'<span>Ingen påmeldt ennå</span>')+
       (g.link?'<button class="pl-copy" type="button" data-link="'+esc(g.link.link)+'">Kopier lenke</button>':'')+'</span></summary><ol class="pl-ppl">'+ppl+'</ol></details>');
   });
+  // deregistered on the page: one block, the newest first
+  var offHit=offs.filter(function(p){return !q||hit(p.name,q)||hit(p.group,q)||hit(p.phone,q)||hit(p.email,q)||hit(p.ticket,q)});
+  var offOut=offHit.length?'<details class="pl-g"'+((allOpen||q)?' open':'')+'><summary><span class="pl-name">Meldt av</span><span class="pl-n">'+offHit.length+'</span></summary><ol class="pl-ppl">'+
+    offHit.map(function(p){return '<li class="pl-p"><b>'+hl(p.name,q)+'</b><span>'+hl(p.group,q)+'</span><a href="tel:'+esc(p.phone.replace(/[^\d+]/g,''))+'">'+hl(p.phone,q)+'</a><a href="mailto:'+esc(p.email)+'">'+hl(p.email,q)+'</a><span class="pl-tk">'+hl(p.ticket,q)+'</span><span class="pl-off">Meldt av '+when(p.cancelled)+'</span><i>påmeldt '+when(p.created)+'</i></li>'}).join('')+'</ol></details>':'';
   var oldOut=[];
   old.forEach(function(g){
     var gHit=!q||hit(g.group,q)||hit(g.contact.name,q);
@@ -177,13 +184,15 @@ function render(){
       '<ol class="pl-names">'+ppl+'</ol></details>');
   });
   var html=out.length?out.join(''):'<p class="pl-empty">'+(data.people.length?'Ingen treff.':'Ingen påmeldte ennå.')+'</p>';
+  if(offOut)html+='<h2 class="pl-h2">Meldt av</h2><p>Billetten virker ikke lenger, og plassen er ledig igjen.</p>'+offOut;
   if(oldOut.length)html+='<h2 class="pl-h2">Gruppelister fra før</h2><p>Meldt på av én person for hele gruppen, før påmeldingen ble per person.</p>'+oldOut.join('');
   $('pl-list').innerHTML=html;
 }
 
 function csv(){
-  var rows=[['Gruppe','Navn','Telefon','Født','E-post','Påmeldt','Sist endret','Kilde','Billett','Sjekket inn']];
-  groups().forEach(function(g){g.people.forEach(function(p){rows.push([g.name,p.name,p.phone,p.born||'',p.email,p.created,p.updated,'Vipps',p.ticket||'',p.checked_in||''])})});
+  var rows=[['Gruppe','Navn','Telefon','Født','E-post','Påmeldt','Sist endret','Kilde','Billett','Sjekket inn','Meldt av']];
+  groups().forEach(function(g){g.people.forEach(function(p){rows.push([g.name,p.name,p.phone,p.born||'',p.email,p.created,p.updated,'Vipps',p.ticket||'',p.checked_in||'',''])})});
+  (data.off||[]).forEach(function(p){rows.push([p.group,p.name,p.phone,p.born||'',p.email,p.created,p.updated,'Vipps',p.ticket||'','',p.cancelled||''])});
   (data.old||[]).forEach(function(g){g.people.forEach(function(p){rows.push([g.group,p,'','',g.created,g.updated,'Gruppeliste fra '+g.contact.name,'',''])})});
   var text='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')}).join('\r\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));

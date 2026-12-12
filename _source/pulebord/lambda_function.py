@@ -35,6 +35,7 @@ Routes:
   POST /vipps/login   {code, state} from Vipps' redirect -> {pass, name, phone, me, groups, invite}
   POST /meg           {pass} -> {name, phone, me, groups}; me is this person's sign-up or null
   POST /pamelding     {pass, group, email, g?} -> saves this person's sign-up, new or changed
+  POST /avmelding     {pass} -> deregisters this person: the ticket stops working (since 2026-12-12)
   GET  /liste         everything; header Authorization: Bearer <ADMIN_KEY>
   POST /sjekk         {t} from a ticket's QR code -> checks the person in; same header as /liste
 
@@ -42,6 +43,12 @@ Since the evening of 2026-12-08 a sign-up is a free ticket that people need to g
 the e-mail carries a PDF ticket and its QR code, and the page shows the QR code too (ticket.py
 beside this file draws both). The code holds SITE/billett#<token>, token = the person id and a
 signature; at the door a phone camera opens that page, which checks the person in with /sjekk.
+
+Deregistering (Alexander, 2026-12-12): someone logged in with Vipps can give the ticket back on the page.
+The sign-up moves from p/<id>.json to OFF (off/<id>.json, with "cancelled": when), so the count of
+tickets, which lists p/, frees the place at once. The door then says "cancelled" for that ticket, the
+list shows the person under "Meldt av", and signing up again moves the file back (a ticket again, if
+there are places left). Someone already checked in at the door cannot deregister.
 
 Each group has its own link (Alexander, 2026-12-12): SITE/julefest?g=<random token>. The page then shows
 that group's logo (or its name, with no logo) and the group is set, not typed. The groups, their tokens
@@ -86,6 +93,7 @@ import ticket
 
 BUCKET = os.environ.get("BUCKET", "frostline-pulebord")
 PEOPLE = "p/"      # one file per person
+OFF = "off/"       # the same, for people who have deregistered ("meldt av"); not counted as tickets
 OLD = "reg/"       # the group sign-ups from before 2026-12-08 evening
 NAMES = "reg/names/"   # an empty object per group spelling: <slug>/<the spelling in base64url>
 INVITES = "inv/groups.json"   # the groups' own links (token -> group, logo); written by invites.py
@@ -219,6 +227,10 @@ def person_key(pid):
     return f"{PEOPLE}{pid}.json"
 
 
+def off_key(pid):
+    return f"{OFF}{pid}.json"
+
+
 def load(key):
     try:
         obj = s3.get_object(Bucket=BUCKET, Key=key)
@@ -229,8 +241,8 @@ def load(key):
     return json.loads(obj["Body"].read())
 
 
-def save_person(rec):
-    s3.put_object(Bucket=BUCKET, Key=person_key(rec["id"]), ContentType="application/json; charset=utf-8",
+def save_person(rec, key=None):
+    s3.put_object(Bucket=BUCKET, Key=key or person_key(rec["id"]), ContentType="application/json; charset=utf-8",
                   Body=json.dumps(rec, ensure_ascii=False, indent=1).encode())
 
 
@@ -362,7 +374,16 @@ def mine(rec):
         return None
     m = ticket.qr(ticket_code(rec["id"]))
     return dict({k: rec[k] for k in ("name", "phone", "email", "created", "updated")}, group=group_of(rec)[1],
-                ticket=ticket_no(rec["id"]), qr={"n": len(m), "d": ticket.svg_path(m)})
+                ticket=ticket_no(rec["id"]), qr={"n": len(m), "d": ticket.svg_path(m)},
+                inside=bool(rec.get("checked_in")))
+
+
+def gone(rec):
+    """What the page gets back of a person who has deregistered: enough to say so and to sign up again."""
+    if not rec:
+        return None
+    return {"name": rec["name"], "email": rec["email"], "group": group_of(rec)[1],
+            "ticket": ticket_no(rec["id"]), "cancelled": rec.get("cancelled", "")}
 
 
 # ---------- tickets ----------
@@ -420,7 +441,8 @@ def confirmation(rec, updated):
         f"{EVENT}\n{WHEN}\n{DRESS}\n\nHei {first},\n\n{lead}\n{need}\n"
         f"Billetten med QR-koden ligger vedlagt ({TICKET_FILE}).\n\n"
         + "".join(f"{k}: {v}\n" for k, v in rows + [("Billettnr.", number)])
-        + f"\nEndre billetten: logg inn med Vipps på {PAGE}\n\nFrostline\nfrostlinenorge.no\n"
+        + f"\nEndre billetten: logg inn med Vipps på {PAGE}\n"
+        + f"Kan du ikke komme? Logg inn og meld deg av.\n\nFrostline\nfrostlinenorge.no\n"
     )
     e = html.escape
     table = "".join(
@@ -447,7 +469,7 @@ def confirmation(rec, updated):
 </div>
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 22px 0;font-size:15px">{table}</table>
 <a href="{e(PAGE)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#09090b;color:#fff;font-weight:bold;text-decoration:none">Endre billetten</a>
-<p style="margin:12px 0 0 0;font-size:13px;color:#8e8e97">Logg inn med Vipps igjen for å endre.</p>
+<p style="margin:12px 0 0 0;font-size:13px;color:#8e8e97">Logg inn med Vipps igjen for å endre.<br>Kan du ikke komme? Logg inn og meld deg av.</p>
 </div>
 <p style="margin:18px 0 0 0;font-size:13px;color:#8e8e97">Frostline · <a href="{SITE}" style="color:#8e8e97">frostlinenorge.no</a></p>
 </div></body></html>"""
@@ -459,6 +481,44 @@ def confirmation(rec, updated):
                           dress=DRESS, label=TICKET_LABEL, need=NEED),
     }
     return subject, plain, rich, files
+
+
+def farewell(rec):
+    """The e-mail that says the person is deregistered and the ticket no longer works."""
+    first = rec["name"].split(" ")[0]
+    number = ticket_no(rec["id"])
+    subject = f"{EVENT}: du er meldt av"
+    lead = "Du er meldt av."
+    gone_ = "Billetten gjelder ikke lenger."
+    rows = [("Navn", rec["name"]), ("Gruppe", group_of(rec)[1]), ("Billettnr.", number)]
+    plain = (
+        f"{EVENT}\n{WHEN}\n\nHei {first},\n\n{lead}\n{gone_}\n\n"
+        + "".join(f"{k}: {v}\n" for k, v in rows)
+        + f"\nFå billett igjen: logg inn med Vipps på {PAGE}\n\nFrostline\nfrostlinenorge.no\n"
+    )
+    e = html.escape
+    table = "".join(
+        f'<tr><td style="padding:3px 14px 3px 0;color:#8e8e97;vertical-align:top">{e(k)}</td>'
+        f'<td style="padding:3px 0;font-weight:bold">{e(v)}</td></tr>'
+        for k, v in rows
+    )
+    rich = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
+<body style="margin:0;padding:0;background:#f4f4f5">
+<div style="max-width:560px;margin:0 auto;padding:28px 20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#09090b">
+<img src="{LOGO_URL}" alt="FROSTLINE" width="220" height="30" style="display:block;width:220px;height:30px;border:0;margin:0 0 28px 0">
+<div style="background:#fff;border-radius:14px;padding:26px 24px">
+<p style="margin:0 0 2px 0;font-size:22px;font-weight:bold">{e(EVENT)}</p>
+<p style="margin:0 0 20px 0;font-size:15px;font-weight:bold;color:#52525b">{e(WHEN)}</p>
+<p style="margin:0 0 14px 0">Hei {e(first)},</p>
+<p style="margin:0 0 4px 0;font-weight:bold">{e(lead)}</p>
+<p style="margin:0 0 18px 0">{e(gone_)}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 22px 0;font-size:15px">{table}</table>
+<a href="{e(PAGE)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#09090b;color:#fff;font-weight:bold;text-decoration:none">Få billett igjen</a>
+<p style="margin:12px 0 0 0;font-size:13px;color:#8e8e97">Logg inn med Vipps igjen.</p>
+</div>
+<p style="margin:18px 0 0 0;font-size:13px;color:#8e8e97">Frostline · <a href="{SITE}" style="color:#8e8e97">frostlinenorge.no</a></p>
+</div></body></html>"""
+    return subject, plain, rich
 
 
 def notice(rec, updated):
@@ -514,14 +574,18 @@ def smtp_send(msgs):
 BUSY_RE = re.compile(r"limit|exceed|too many|rate|block|try again", re.I)
 
 
-def send_mail(rec, updated):
-    """Sends the confirmation and says what became of it: "sent"; "refused", the server will not have
-    the address; or "later", the server is down or has had enough for now. Never raises: the sign-up
-    is saved either way."""
+def send_mail(rec, updated, bye=False):
+    """Sends the confirmation (with bye, the one for deregistering) and says what became of it: "sent";
+    "refused", the server will not have the address; or "later", the server is down or has had enough
+    for now. Never raises: the sign-up is saved either way."""
     try:
-        subject, plain, rich, files = confirmation(rec, updated)
+        if bye:
+            subject, plain, rich = farewell(rec)
+            files = None
+        else:
+            subject, plain, rich, files = confirmation(rec, updated)
         msgs = [message(rec["email"], subject, plain, rich, files=files)]
-        if NOTIFY_EACH:
+        if NOTIFY_EACH and not bye:
             nsub, nplain = notice(rec, updated)
             msgs += [message(a, nsub, nplain, reply_to=rec["email"]) for a in NOTIFY]
         smtp_send(msgs)
@@ -695,6 +759,7 @@ def vipps_login(event):
     born = str(info.get("birthdate") or "")
     born = born if DATE_RE.match(born) else ""
     me = load(person_key(person_id(info["sub"])))
+    off = None if me else load(off_key(person_id(info["sub"])))
     if me and born and not me.get("born"):
         me["born"] = born   # signed up before Vipps gave the date: the door sees it from now on
         save_person(me)
@@ -704,8 +769,8 @@ def vipps_login(event):
     p = sign({"k": "pass", "sub": info["sub"], "name": name, "phone": phone, "born": born,
               "exp": in_seconds(PASS_HOURS * 3600)})
     print(json.dumps({"vipps_login": "ok", "known": bool(me), "born": bool(born)}))
-    return reply(200, {"ok": True, "pass": p, "name": name, "phone": phone, "me": mine(me), "groups": group_list(),
-                       "full": not me and is_full(), "invite": public(invite(state.get("g")))})
+    return reply(200, {"ok": True, "pass": p, "name": name, "phone": phone, "me": mine(me), "off": gone(off),
+                       "groups": group_list(), "full": not me and is_full(), "invite": public(invite(state.get("g")))})
 
 
 # ---------- routes ----------
@@ -718,8 +783,10 @@ def meg(event):
     who = who_is(body_json(event))
     if not who:
         return reply(401, {"error": "vipps_required"})
-    me = load(person_key(person_id(who["sub"])))
-    return reply(200, {"ok": True, "name": who["name"], "phone": who["phone"], "me": mine(me),
+    pid = person_id(who["sub"])
+    me = load(person_key(pid))
+    off = None if me else load(off_key(pid))
+    return reply(200, {"ok": True, "name": who["name"], "phone": who["phone"], "me": mine(me), "off": gone(off),
                        "groups": group_list(), "open": is_open(), "full": not me and is_full()})
 
 
@@ -756,6 +823,7 @@ def sign_up(event):
             group = known                          # the spelling the group already has
     pid = person_id(who["sub"])
     old = load(person_key(pid))
+    off = None if old else load(off_key(pid))   # deregistered before: a ticket again, if there is room
     tickets, last_hour = ticket_count(fresh=True)
     if not old and tickets >= MAX_TICKETS:
         print(json.dumps({"full": tickets}))
@@ -768,7 +836,7 @@ def sign_up(event):
         "group_slug": slug,
         "name": who["name"],      # name and phone are the ones Vipps verified
         "phone": who["phone"],
-        "born": born or (old or {}).get("born", ""),   # from Vipps; "" when the plan did not give it
+        "born": born or (old or off or {}).get("born", ""),   # from Vipps; "" when the plan did not give it
         "email": email,
         "created": old["created"] if old else stamp,
         "updated": stamp,
@@ -778,7 +846,12 @@ def sign_up(event):
     }
     if old and old.get("checked_in"):
         rec["checked_in"] = old["checked_in"]   # changing the group or e-mail later keeps the check-in
+    if off:
+        rec["back"] = stamp   # signed up again after deregistering on off["cancelled"]
+        rec["cancelled_before"] = off.get("cancelled", "")
     save_person(rec)
+    if off:
+        s3.delete_object(Bucket=BUCKET, Key=off_key(pid))
     add_group(slug, group)
     if last_hour < MAIL_PER_HOUR:
         result = send_mail(rec, updated=bool(old) and old.get("mailed") != "")
@@ -787,9 +860,35 @@ def sign_up(event):
     if result != "later":
         mailed(rec, result)
         save_person(rec)
-    print(json.dumps({"saved": "changed" if old else "new", "group": slug, "link": bool(inv), "mail": result}))
+    print(json.dumps({"saved": "changed" if old else "back" if off else "new", "group": slug, "link": bool(inv), "mail": result}))
     return reply(200 if old else 201, {"ok": True, "created": not old, "email_sent": result == "sent",
                                        "email": result, "me": mine(rec)})
+
+
+def sign_off(event):
+    """Deregisters the person logged in: the sign-up moves to OFF and the ticket stops working. Asking
+    again after that answers the same, so the page may retry."""
+    who = who_is(body_json(event))
+    if not who:
+        return reply(401, {"error": "vipps_required"})
+    global _count
+    pid = person_id(who["sub"])
+    rec = load(person_key(pid))
+    if not rec:
+        off = load(off_key(pid))
+        if off:
+            return reply(200, {"ok": True, "off": gone(off), "email": "none"})
+        return reply(404, {"error": "none"})
+    if rec.get("checked_in"):
+        return reply(409, {"error": "checked_in"})
+    rec["cancelled"] = now()
+    save_person(rec, off_key(pid))        # first the copy, then the ticket goes: never neither
+    s3.delete_object(Bucket=BUCKET, Key=person_key(pid))
+    _count = (0.0, 0, 0)                  # the place is free now
+    last_hour = ticket_count(fresh=True)[1]
+    result = send_mail(rec, updated=False, bye=True) if last_hour < MAIL_PER_HOUR else "later"
+    print(json.dumps({"cancelled": 1, "group": group_of(rec)[0], "mail": result}))
+    return reply(200, {"ok": True, "off": gone(rec), "email": result})
 
 
 def is_admin(event):
@@ -805,20 +904,33 @@ def admin(event):
     for r in load_all(PEOPLE):
         slug, name = group_of(r)
         people.append(dict({k: v for k, v in r.items() if k != "id"}, ticket=ticket_no(r["id"]), group=name, group_slug=slug))
+    here = {p["ticket"] for p in people}
+    off = []
+    for r in load_all(OFF):
+        if ticket_no(r["id"]) in here:
+            continue   # signed up again; the old copy was not cleared away yet
+        slug, name = group_of(r)
+        off.append(dict({k: v for k, v in r.items() if k != "id"}, ticket=ticket_no(r["id"]), group=name, group_slug=slug))
     old = [{k: v for k, v in r.items() if k not in ("token_hash", "vipps")} for r in load_all(OLD)]
     links = [{"name": g["name"], "slug": g["slug"], "school": g.get("school", ""), "contact": g.get("contact", ""),
               "logo": bool(g.get("logo")), "link": f"{PAGE}?g={t}"} for t, g in invites(fresh=True)[0].items()]
-    return reply(200, {"ok": True, "open": is_open(), "people": people, "old": old,
+    return reply(200, {"ok": True, "open": is_open(), "people": people, "off": off, "old": old,
                        "links": sorted(links, key=lambda g: g["name"].lower())})
 
 
 def check_in(event):
     """A ticket scanned at the door: ok (checked in now), used (checked in before, with when),
-    or invalid (not a ticket of ours, or the sign-up is gone)."""
+    cancelled (the person deregistered, with when), or invalid (not a ticket of ours, or the sign-up is gone)."""
     if not is_admin(event):
         return reply(401, {"error": "unauthorised"})
     pid = ticket_pid(body_json(event).get("t"))
     rec = load(person_key(pid)) if pid else None
+    off = load(off_key(pid)) if pid and not rec else None
+    if off:
+        who = {k: off.get(k, "") for k in ("name", "phone", "born")}
+        print(json.dumps({"check_in": "cancelled"}))
+        return reply(200, dict(who, ok=True, status="cancelled", group=group_of(off)[1], ticket=ticket_no(pid),
+                               cancelled=off.get("cancelled", "")))
     if not rec:
         print(json.dumps({"check_in": "invalid"}))
         return reply(200, {"ok": True, "status": "invalid"})
@@ -856,6 +968,8 @@ def lambda_handler(event, context):
             return meg(event)
         if path == "/pamelding" and method == "POST":
             return sign_up(event)
+        if path == "/avmelding" and method == "POST":
+            return sign_off(event)
         if path == "/liste" and method == "GET":
             return admin(event)
         if path == "/sjekk" and method == "POST":

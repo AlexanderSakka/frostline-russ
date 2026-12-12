@@ -124,6 +124,25 @@ contact's.
   "Kopier lenke"; "Kopier alle lenker" copies "Name: link" lines for the lot.
 - A sign-up through a link has `"link": true` in its file.
 
+## Deregistering (2026-12-12)
+
+Alexander asked for a way to deregister, approved a mockup, and wanted it to work for everyone who
+already had a ticket. Under the ticket on /julefest (after the Vipps login, as for "Endre billetten")
+there is a quiet "Kan du ikke komme? Meld deg av"; it opens a card to confirm ("Ja, meld meg av" in
+red, "Nei, behold billetten"), then "Du er meldt av" with "Få billett igjen".
+
+- `POST /avmelding {pass}` moves `p/<id>.json` to `off/<id>.json` with `"cancelled": <time>` (the copy
+  first, then the delete, so the file is never in neither). The count of tickets lists `p/` only, so
+  the place is free at once. Asking again answers the same; someone checked in at the door gets 409.
+- The person gets an e-mail "du er meldt av" (no PDF). The ticket e-mail now says "Kan du ikke komme?
+  Logg inn og meld deg av."; the ones sent before have "Endre billetten", which leads to the same page.
+- Logging in again shows "Du er meldt av"; "Få billett igjen" opens the form with the e-mail filled in,
+  and signing up moves the file back to `p/` (same ticket number, the old QR works again; the file gets
+  `back` and `cancelled_before`). With all tickets taken they get "Du er meldt av, og alle billettene er tatt."
+- The door (`/sjekk`) answers `cancelled`: billett.html goes red, MELDT AV, with when.
+- /julebord-liste: "N meldt av" in the summary, a "Meldt av" block at the bottom, and a "Meldt av"
+  column in the CSV. An `off/` copy beside a live `p/` file (the move back half done) is not listed.
+
 ## Born in 2008 only
 
 Asked for on 2026-12-08: only people born in 2008 get a ticket (`BORN_YEAR` in lambda_function.py).
@@ -155,7 +174,7 @@ even a wrong year (that login is still refused), so the door page shows it, in b
   (id: a hash of their Vipps id; the Vipps id itself is not stored), and the old group sign-ups at
   `reg/<slug>.json`. A change overwrites the file, and the version before stays in the bucket.
 - IAM role **frostline-pulebord-role** (inline policy `pulebord-data`): read and write `p/*` and
-  `reg/*` in that bucket, list the bucket, read the two SSM parameters below, CloudWatch logs.
+  `reg/*` in that bucket, read, write and delete `off/*`, delete `p/*` (deregistering moves the file), list the bucket, read the two SSM parameters below, CloudWatch logs.
   Listing the whole bucket matters: without it S3 answers 403 instead of 404 for someone who has
   not signed up yet.
 - E-mail goes out from post@frostlinenorge.no ("Frostline") over the mailbox's own SMTP
@@ -239,5 +258,6 @@ The list page does not show the file names; find a person's file by their name:
     aws s3 sync s3://frostline-pulebord/p/ /tmp/julefest-p && grep -l "Ola Nordmann" /tmp/julefest-p/*.json
     aws s3 rm s3://frostline-pulebord/p/<id>.json
     aws s3 rm s3://frostline-pulebord/reg/<slug>.json      # an old group sign-up
+    aws s3 rm s3://frostline-pulebord/off/<id>.json        # someone who deregistered
 
 That leaves a delete marker; the old versions stay until deleted with `delete-object --version-id`.

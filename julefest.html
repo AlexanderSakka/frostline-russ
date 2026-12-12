@@ -34,7 +34,8 @@
      up for themselves: Vipps login (name and phone), then group and e-mail; logging in again opens
      their sign-up to change. The backend is the Lambda in _source/pulebord/ (README.md there); the
      list is at /julebord-liste. Since 2026-12-12 each group also has its own link, /julefest?g=<token>
-     (made with _source/pulebord/invites.py): it shows the group's logo and sets the group. -->
+     (made with _source/pulebord/invites.py): it shows the group's logo and sets the group. Since the same
+     day someone can deregister ("Meld deg av" under the ticket, then a card to confirm): POST /avmelding. -->
 <style>
 /* falling snow: a canvas behind the content, drawn by the script at the bottom */
 .pb-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
@@ -119,6 +120,24 @@
 .pb-inv-n{margin:0;font-family:var(--varsity);font-size:clamp(26px,7.4vw,38px);line-height:1.1;letter-spacing:.04em;text-transform:uppercase;color:#fff;-webkit-text-stroke:.08em currentColor;paint-order:stroke fill;overflow-wrap:anywhere;text-wrap:balance}  /* Graduate has one weight: the stroke makes it thicker */
 .pb-inv.has-logo .pb-inv-n{font-size:clamp(19px,5.4vw,24px);letter-spacing:.09em}
 .pb-from button{margin-left:4px;padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* deregistering ("Meld deg av", 2026-12-12): a quiet link under the ticket, a card to confirm, a card after */
+.pb-off{display:block;margin:14px auto 0;padding:6px 8px;border:0;background:none;color:var(--muted);font:600 14px/1.3 "DM Sans",system-ui,sans-serif;cursor:pointer}
+.pb-off[hidden]{display:none}
+.pb-off u{color:var(--soft);text-underline-offset:3px;text-decoration-color:rgba(207,207,214,.45)}
+.pb-off:hover u{color:#fff;text-decoration-color:#fff}
+.pb-bye{text-align:center;padding-top:36px;padding-bottom:30px}
+.pb-bye h2{margin:0 0 14px;font-family:var(--varsity);font-weight:400;font-size:clamp(24px,6.4vw,34px);line-height:1.1;text-transform:uppercase;overflow-wrap:anywhere}
+.pb-bye p{margin:0 0 6px;color:var(--soft)}
+.pb-bye .pb-grp{margin:0 0 4px;font-size:19px;font-weight:800;color:#fff;overflow-wrap:anywhere}
+.pb-bye .pb-no{margin:0 0 14px;font-size:13px;font-weight:800;letter-spacing:.16em;color:var(--soft)}
+.pb-bye .pb-void{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#ff8a8a}
+.pb-bye .pb-q{margin:14px auto 0;max-width:22em;line-height:1.5;text-wrap:balance}
+.pb-bye .pb-warn{color:#ffb4b4}
+.pb-stop{display:flex;align-items:center;justify-content:center;width:100%;max-width:340px;height:54px;margin:24px auto 0;border:0;border-radius:999px;background:#dc2626;color:#fff;font:800 17px/1 "DM Sans",system-ui,sans-serif;letter-spacing:.02em;cursor:pointer;transition:filter .2s,opacity .2s}
+.pb-stop:hover{filter:brightness(1.08)}
+.pb-stop[disabled]{opacity:.55;cursor:default}
+.pb-keep{display:flex;align-items:center;justify-content:center;width:100%;max-width:340px;height:50px;margin:10px auto 0;border:0;border-radius:999px;background:none;box-shadow:inset 0 0 0 1px #3a3a44;color:#fff;font:800 15px/1 "DM Sans",system-ui,sans-serif;cursor:pointer;transition:box-shadow .2s}
+.pb-keep:hover{box-shadow:inset 0 0 0 1px #fff}
 </style>
 </head>
 <body class="v-b pp-page">
@@ -192,6 +211,27 @@
 <p id="pb-done-mail"></p>
 <p class="pb-need">Du trenger billetten for å komme inn.</p>
 <button class="pb-again" id="pb-again" type="button">Endre billetten</button>
+<button class="pb-off" id="pb-off" type="button">Kan du ikke komme? <u>Meld deg av</u></button>
+</section>
+
+<section class="pb-card pb-bye" id="pb-bye" hidden tabindex="-1" aria-labelledby="pb-bye-title">
+<span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
+<h2 id="pb-bye-title">Meld deg av?</h2>
+<p class="pb-grp" id="pb-bye-who"></p>
+<p class="pb-no" id="pb-bye-no"></p>
+<p class="pb-q">Billetten slutter å virke, og plassen går til noen andre.</p>
+<button class="pb-stop" id="pb-stop" type="button">Ja, meld meg av</button>
+<button class="pb-keep" id="pb-keep" type="button">Nei, behold billetten</button>
+<p class="pb-status" id="pb-bye-status" role="alert"></p>
+</section>
+
+<section class="pb-card pb-bye" id="pb-gone" hidden tabindex="-1" aria-labelledby="pb-gone-title">
+<span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
+<h2 id="pb-gone-title">Du er meldt av</h2>
+<p class="pb-no"><span class="pb-void" id="pb-gone-no"></span></p>
+<p>Billetten gjelder ikke lenger.</p>
+<p id="pb-gone-mail"></p>
+<button class="pb-again" id="pb-back" type="button">Få billett igjen</button>
 </section>
 </main>
 <footer class="foot">
@@ -207,6 +247,8 @@ var gateEl=$('pb-gate'),gateMsg=$('pb-gate-status'),vbtn=$('pb-vipps');
 var vipps=null; // {pass, name, phone} once logged in with Vipps
 var full=false; // all tickets taken: only those who have one can log in
 var me=null;    // this person's sign-up, once there is one
+var off=null;   // this person's sign-up after deregistering ({name, email, group, ticket, cancelled})
+var bye=$('pb-bye'),goneEl=$('pb-gone');
 var inv=null;   // the group whose own link this is ({g, name, logo}), from ?g=
 var VKEY='pb-vipps',SKEY='pb-vipps-state',DKEY='pb-draft';
 var BORN='Julefesten er bare for de som er født i 2008, og Vipps viser et annet fødselsår.';
@@ -227,8 +269,9 @@ function showErrs(e){
   ['group','email'].forEach(function(k){if(e[k]){setErr(k,e[k]);first=first||f[k]}});
   if(first)first.focus();
 }
-function show(which){ // 'gate', 'form', 'done' or nothing
+function show(which){ // 'gate', 'form', 'done', 'bye' (asks before deregistering), 'gone' (deregistered) or nothing
   gateEl.hidden=which!=='gate';form.hidden=which!=='form';done.hidden=which!=='done';
+  bye.hidden=which!=='bye';goneEl.hidden=which!=='gone';
   var box=$('pb-inv'),card=which==='gate'?gateEl:which==='form'?form:null;
   if(card&&box.parentNode!==card)card.insertBefore(box,card.children[1]);   // a group's link: on top, under the snow
 }
@@ -239,7 +282,7 @@ function busy(on,label){
 }
 // Busy (429) means nothing happened, so it always tries again; a lost or failed call only where doing it
 // twice is safe. Three tries in all, a random second or two apart so that a crowd does not come back at once.
-var SAFE={'/status':1,'/vipps/start':1,'/meg':1};
+var SAFE={'/status':1,'/vipps/start':1,'/meg':1,'/avmelding':1};   // deregistering twice answers the same
 function call(method,path,body,tries){
   tries=tries||1;
   function again(){return new Promise(function(ok){setTimeout(ok,tries*700+Math.random()*900)}).then(function(){return call(method,path,body,tries+1)})}
@@ -258,7 +301,7 @@ function loadDraft(){
   try{var d=JSON.parse(stored(DKEY)||'null');if(d){f.group.value=f.group.value||d.group||'';f.email.value=f.email.value||d.email||''}}catch(e){}
   store(DKEY,null);
 }
-function logout(msg){store(VKEY,null);vipps=null;me=null;f.name.value='';f.phone.value='';f.group.value=inv?inv.name:'';f.email.value='';gate(msg)}
+function logout(msg){store(VKEY,null);vipps=null;me=null;off=null;f.name.value='';f.phone.value='';f.group.value=inv?inv.name:'';f.email.value='';gate(msg)}
 
 // A group's own link: its logo (or name) at the top, and the group set, not typed. The token stays in
 // the address so a reload keeps it; through the Vipps login it rides in the signed state.
@@ -288,9 +331,10 @@ function signedIn(j){
   if(j.pass){vipps={pass:j.pass,name:j.name,phone:j.phone};store(VKEY,JSON.stringify(vipps))}
   f.name.value=j.name||vipps.name;f.phone.value=j.phone||vipps.phone;
   $('pb-groups').innerHTML=(j.groups||[]).map(function(g){return '<option value="'+esc(g)+'">'}).join('');
-  me=j.me||null;
+  me=j.me||null;off=me?null:(j.off||null);
   if(me){showDone(null);return}
-  if(j.full){full=true;logout('Vi fant ingen billett på deg.');return}
+  if(j.full){full=true;logout(off?'Du er meldt av, og alle billettene er tatt.':'Vi fant ingen billett på deg.');return}
+  if(off){showGone(null);return}
   loadDraft();if(inv)f.group.value=inv.name;busy(false);show('form');
   if(!f.group.value)f.group.focus();else if(inv&&!f.email.value)f.email.focus();
 }
@@ -313,8 +357,40 @@ function showDone(sent){ // sent: 'sent', 'later' or 'refused' right after savin
   if(sent==='refused'){m.className='pb-warn';m.textContent='Vi fikk ikke sendt e-post til '+me.email+'. Sjekk adressen under Endre billetten.'}
   else if(sent==='later'){m.className='';m.textContent='Vi sender billetten til '+me.email+' litt senere. Ta gjerne et skjermbilde nå.'}
   else{m.className='';m.textContent=sent?'Bekreftelse sendt til '+me.email+'.':me.email}
+  $('pb-off').hidden=!!me.inside;   // checked in at the door already: nothing to give back
   show('done');
 }
+// Deregistering: asks first, then the backend moves the sign-up out and the ticket stops working.
+function showGone(sent){ // sent: what became of the e-mail right after deregistering, null when logging in again
+  $('pb-gone-no').textContent='Billettnr. '+off.ticket;
+  var m=$('pb-gone-mail');
+  m.className=sent==='refused'?'pb-warn':'';
+  m.textContent=sent==='sent'?'Bekreftelse sendt til '+off.email+'.':'';
+  show('gone');
+}
+$('pb-off').addEventListener('click',function(){
+  $('pb-bye-who').textContent=me.name;$('pb-bye-no').textContent='Billettnr. '+me.ticket;
+  $('pb-bye-status').textContent='';$('pb-stop').disabled=false;$('pb-stop').textContent='Ja, meld meg av';
+  show('bye');bye.focus();window.scrollTo({top:0,behavior:'smooth'});
+});
+$('pb-keep').addEventListener('click',function(){showDone(null);done.focus()});
+$('pb-stop').addEventListener('click',function(){
+  var b=$('pb-stop'),st=$('pb-bye-status');
+  if(!vipps){logout('Logg inn med Vipps på nytt.');return}
+  b.disabled=true;b.textContent='Melder av…';st.textContent='';
+  call('POST','/avmelding',{pass:vipps.pass}).then(function(j){
+    b.disabled=false;b.textContent='Ja, meld meg av';
+    if(j.ok&&j.off){me=null;off=j.off;showGone(j.email);goneEl.focus();return}
+    if(j.error==='vipps_required'){logout('Logg inn med Vipps på nytt.');return}
+    if(j.error==='checked_in'){st.textContent='Du er allerede sjekket inn.';return}
+    if(j.error==='none'){me=null;logout('Vi fant ingen billett på deg.');return}
+    st.textContent='Noe gikk galt. Prøv igjen om litt.';
+  }).catch(function(){b.disabled=false;b.textContent='Ja, meld meg av';st.textContent='Fikk ikke kontakt. Sjekk nettet og prøv igjen.'});
+});
+$('pb-back').addEventListener('click',function(){ // a ticket again: the form, with what they had
+  f.group.value=inv?inv.name:off.group;f.email.value=off.email;
+  busy(false);show('form');(inv||f.group.value?f.email:f.group).focus();
+});
 
 form.addEventListener('submit',function(ev){
   ev.preventDefault();clearErrs();
@@ -329,7 +405,7 @@ form.addEventListener('submit',function(ev){
   call('POST','/pamelding',d).then(function(j){
     busy(false);
     if(j.ok&&j.me){
-      var first=!me;me=j.me;busy(false);store(DKEY,null);
+      var first=!me;me=j.me;off=null;busy(false);store(DKEY,null);
       showDone(j.email);done.focus();window.scrollTo({top:0,behavior:'smooth'});
       if(first&&window.pbSnowBurst)window.pbSnowBurst();
       return;

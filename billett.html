@@ -16,7 +16,8 @@
      asks the Lambda (POST /sjekk, _source/pulebord/) whether the ticket is good and checks the person in.
      Only a phone that has the list key can check: it is the same key as /julebord-liste and sits in
      this browser's localStorage once the list has been opened there with it (or typed in below).
-     Anyone else who opens a ticket's code sees only what the ticket is. Hand-written, noindex. -->
+     Anyone else who opens a ticket's code sees only what the ticket is. Hand-written, noindex.
+     A ticket whose owner deregistered (2026-12-12) shows red: MELDT AV, with when. -->
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:#09090b;color:#fff;font-family:"DM Sans",system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
@@ -54,6 +55,7 @@ var token=location.hash.replace(/^#/,'');
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function view(cls,html){v.className='v'+(cls?' '+cls:'');v.innerHTML=html}
 function clock(iso){try{return new Date(iso).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+function day(iso){try{return new Date(iso).toLocaleDateString('nb-NO',{day:'numeric',month:'short'})}catch(e){return ''}}
 function ago(iso){
   var m=Math.round((Date.now()-Date.parse(iso))/60000);
   if(!(m>=0))return '';
@@ -102,6 +104,8 @@ function check(){
     if(j._s===401){localStorage.removeItem(KEY);guest('Feil nøkkel.');return}
     if(j.status==='ok'){view('ok','<p class="big">GYLDIG</p>'+person(j)+'<p class="when">Sjekket inn nå</p>'+NEXT);return}
     if(j.status==='used'){view('used','<p class="big">BRUKT</p>'+person(j)+'<p class="when">Sjekket inn kl. '+esc(clock(j.checked_in))+', '+esc(ago(j.checked_in))+'</p>'+NEXT);return}
+    // deregistered on the page (since 2026-12-12): the ticket no longer lets anyone in
+    if(j.status==='cancelled'){view('bad','<p class="big">MELDT AV</p>'+person(j)+(j.cancelled?'<p class="when">Meldt av '+esc(day(j.cancelled))+' kl. '+esc(clock(j.cancelled))+'</p>':'')+NEXT);return}
     if(j.status==='invalid'){view('bad','<p class="big">UGYLDIG</p><p class="grp">Ikke en billett til julefesten.</p>'+NEXT);return}
     retry('Noe gikk galt.');
   }).catch(function(){retry('Fikk ikke kontakt.')});
