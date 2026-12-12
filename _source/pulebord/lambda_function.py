@@ -29,11 +29,12 @@ Runs as the Lambda function "frostline-pulebord" (eu-north-1, python3.13, stdlib
 behind a Function URL. CORS is set on the URL config, not here. See README.md beside this file.
 
 Routes:
-  GET  /status        {open, vipps, full}
-  GET  /vipps/start   {url, state}: where to send the browser to log in with Vipps
-  POST /vipps/login   {code, state} from Vipps' redirect -> {pass, name, phone, me, groups}
+  GET  /status        {open, vipps, full}; with ?g=<group link> also {invite}
+  GET  /logo          ?g=<group link>: that group's logo, the picture itself
+  GET  /vipps/start   {url, state}: where to send the browser to log in with Vipps (?g= rides in the state)
+  POST /vipps/login   {code, state} from Vipps' redirect -> {pass, name, phone, me, groups, invite}
   POST /meg           {pass} -> {name, phone, me, groups}; me is this person's sign-up or null
-  POST /pamelding     {pass, group, email} -> saves this person's sign-up, new or changed
+  POST /pamelding     {pass, group, email, g?} -> saves this person's sign-up, new or changed
   GET  /liste         everything; header Authorization: Bearer <ADMIN_KEY>
   POST /sjekk         {t} from a ticket's QR code -> checks the person in; same header as /liste
 
@@ -41,6 +42,13 @@ Since the evening of 2026-12-08 a sign-up is a free ticket that people need to g
 the e-mail carries a PDF ticket and its QR code, and the page shows the QR code too (ticket.py
 beside this file draws both). The code holds SITE/billett#<token>, token = the person id and a
 signature; at the door a phone camera opens that page, which checks the person in with /sjekk.
+
+Each group has its own link (Alexander, 2026-12-12): SITE/julefest?g=<random token>. The page then shows
+that group's logo (or its name, with no logo) and the group is set, not typed. The groups, their tokens
+and logos are INVITES and inv/logo/ in the bucket, never in the repo (the repo is public, and a logo
+may not be revealed yet): /logo sends a logo only to someone with its link. invites.py beside this file
+adds groups, logos and new links, and lists the links. A group's slug (and any "aliases", other slugs
+people have typed for it) makes sign-ups typed on the plain page land in the same group, in its name.
 
 Vipps login: the keys are the SSM SecureString VIPPS_PARAM, JSON {client_id, client_secret,
 subscription_key, msn}, from the sales unit in portal.vippsmobilepay.com; Vipps redirects back to
@@ -80,6 +88,8 @@ BUCKET = os.environ.get("BUCKET", "frostline-pulebord")
 PEOPLE = "p/"      # one file per person
 OLD = "reg/"       # the group sign-ups from before 2026-12-08 evening
 NAMES = "reg/names/"   # an empty object per group spelling: <slug>/<the spelling in base64url>
+INVITES = "inv/groups.json"   # the groups' own links (token -> group, logo); written by invites.py
+INVITE_RE = re.compile(r"^[a-z0-9]{8,32}$")
 MAX_TICKETS = int(os.environ.get("MAX_TICKETS", "1000"))
 MAIL_PER_HOUR = int(os.environ.get("MAIL_PER_HOUR", "90"))
 ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
@@ -131,6 +141,8 @@ ssm = boto3.client("ssm")
 _secrets = {}           # SSM name -> (value, read at)
 _groups = (0.0, {})     # (read at, {slug: spelling})
 _count = (0.0, 0, 0)    # (read at, tickets, how many of them were saved in the last hour)
+_invites = (0.0, {}, {})   # (read at, {token: group}, {slug or alias: group})
+_logos = {}             # S3 key -> (version, bytes, content type)
 
 
 # ---------- helpers ----------
@@ -279,7 +291,65 @@ def add_group(slug, spelling):
 
 
 def group_list():
-    return sorted(set(group_names().values()), key=lambda g: g.lower())
+    return sorted({canonical(s, n)[1] for s, n in group_names().items()}, key=lambda g: g.lower())
+
+
+# ---------- the groups' own links ----------
+
+def invites(fresh=False):
+    """({token: group}, {slug or alias: group}) from INVITES, kept GROUPS_TTL seconds. A group is
+    {token, slug, name, school, contact, logo (S3 key or ""), logo_v, aliases}."""
+    global _invites
+    if fresh or time.time() - _invites[0] > GROUPS_TTL:
+        try:
+            groups = (load(INVITES) or {}).get("groups", [])
+        except Exception as e:  # noqa: BLE001  a bad file must not stop the sign-up: keep the last good one
+            print(json.dumps({"invites_failed": type(e).__name__, "detail": str(e)[:200]}))
+            _invites = (time.time(), _invites[1], _invites[2])
+            return _invites[1:]
+        by_token = {g["token"]: g for g in groups}
+        by_slug = {s: g for g in groups for s in [g["slug"]] + g.get("aliases", [])}
+        _invites = (time.time(), by_token, by_slug)
+    return _invites[1:]
+
+
+def invite(token):
+    """The group whose link holds this token, or None."""
+    token = str(token or "").strip().lower()
+    return invites()[0].get(token) if INVITE_RE.match(token) else None
+
+
+def public(inv):
+    """What a page with the group's link may know of it."""
+    return {"g": inv["token"], "name": inv["name"], "logo": inv.get("logo_v", "") if inv.get("logo") else ""} if inv else None
+
+
+def canonical(slug, name):
+    """(slug, name) of a group: an invited group's own, so "Cape town" typed on the plain page is Cape Town."""
+    inv = invites()[1].get(slug)
+    return (inv["slug"], inv["name"]) if inv else (slug, name)
+
+
+def group_of(rec):
+    return canonical(rec.get("group_slug") or slugify(rec["group"]), rec["group"])
+
+
+def query(event):
+    return event.get("queryStringParameters") or {}
+
+
+def logo(event):
+    inv = invite(query(event).get("g"))
+    if not inv or not inv.get("logo"):
+        return reply(404, {"error": "no_logo"})
+    key, v = inv["logo"], inv.get("logo_v", "")
+    if _logos.get(key, ("",))[0] != v:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        _logos[key] = (v, obj["Body"].read(), obj.get("ContentType") or "image/png")
+    _, raw, kind = _logos[key]
+    # the page asks for it with ?v=<logo_v>, so a new logo is a new address and this one can be kept long
+    return {"statusCode": 200, "isBase64Encoded": True, "body": base64.b64encode(raw).decode(),
+            "headers": {"content-type": kind, "cache-control": "public, max-age=604800, immutable"}}
 
 
 def mine(rec):
@@ -287,7 +357,7 @@ def mine(rec):
     if not rec:
         return None
     m = ticket.qr(ticket_code(rec["id"]))
-    return dict({k: rec[k] for k in ("group", "name", "phone", "email", "created", "updated")},
+    return dict({k: rec[k] for k in ("name", "phone", "email", "created", "updated")}, group=group_of(rec)[1],
                 ticket=ticket_no(rec["id"]), qr={"n": len(m), "d": ticket.svg_path(m)})
 
 
@@ -580,7 +650,9 @@ def vipps_start(event):
     if not vipps_on():
         return reply(404, {"error": "vipps_off"})
     c = vipps_conf()
-    state = sign({"k": "state", "n": secrets.token_urlsafe(9), "exp": in_seconds(900)})
+    inv = invite(query(event).get("g"))   # a group's link: the page gets it back after the login
+    state = sign(dict({"k": "state", "n": secrets.token_urlsafe(9), "exp": in_seconds(900)},
+                      **({"g": inv["token"]} if inv else {})))
     q = urllib.parse.urlencode({"client_id": c["client_id"], "response_type": "code", "scope": VIPPS_SCOPE,
                                 "state": state, "redirect_uri": VIPPS_REDIRECT})
     print(json.dumps({"vipps_start": 1}))
@@ -593,7 +665,8 @@ def vipps_login(event):
         return reply(404, {"error": "vipps_off"})
     data = body_json(event)
     code = clean(data.get("code"), 2000)
-    if not code or not unsign(data.get("state"), "state"):
+    state = unsign(data.get("state"), "state")
+    if not code or not state:
         print(json.dumps({"vipps_state_failed": 1}))
         return reply(400, {"error": "vipps_state"})
     c = vipps_conf()
@@ -628,7 +701,7 @@ def vipps_login(event):
               "exp": in_seconds(PASS_HOURS * 3600)})
     print(json.dumps({"vipps_login": "ok", "known": bool(me), "born": bool(born)}))
     return reply(200, {"ok": True, "pass": p, "name": name, "phone": phone, "me": mine(me), "groups": group_list(),
-                       "full": not me and is_full()})
+                       "full": not me and is_full(), "invite": public(invite(state.get("g")))})
 
 
 # ---------- routes ----------
@@ -658,7 +731,8 @@ def sign_up(event):
     born = who.get("born") or ""
     if born and not born.startswith(BORN_YEAR + "-"):
         return reply(403, {"error": "born", "year": BORN_YEAR})
-    group = clean(data.get("group"), 60)
+    inv = invite(data.get("g"))   # came by the group's own link: the group is that one, whatever was typed
+    group = inv["name"] if inv else clean(data.get("group"), 60)
     email = clean(data.get("email"), 120).lower()
     errors = {}
     if len(group) < 2 or not slugify(group):
@@ -667,12 +741,15 @@ def sign_up(event):
         errors["email"] = "invalid"
     if errors:
         return reply(400, {"error": "invalid", "fields": errors})
-    slug = slugify(group)
-    if group.islower():
-        group = group[0].upper() + group[1:]   # "bomba" -> "Bomba"
-    known = group_names().get(slug)
-    if known and not (known.islower() and not group.islower()):
-        group = known                          # the spelling the group already has
+    slug = inv["slug"] if inv else slugify(group)
+    if not inv and invites()[1].get(slug):
+        slug, group = canonical(slug, group)   # typed the name of a group that has a link
+    elif not inv:
+        if group.islower():
+            group = group[0].upper() + group[1:]   # "bomba" -> "Bomba"
+        known = group_names().get(slug)
+        if known and not (known.islower() and not group.islower()):
+            group = known                          # the spelling the group already has
     pid = person_id(who["sub"])
     old = load(person_key(pid))
     tickets, last_hour = ticket_count(fresh=True)
@@ -693,6 +770,7 @@ def sign_up(event):
         "updated": stamp,
         "edits": old.get("edits", 0) + 1 if old else 0,
         "mailed": "",
+        "link": bool(inv),        # signed up through the group's own link
     }
     if old and old.get("checked_in"):
         rec["checked_in"] = old["checked_in"]   # changing the group or e-mail later keeps the check-in
@@ -705,7 +783,7 @@ def sign_up(event):
     if result != "later":
         mailed(rec, result)
         save_person(rec)
-    print(json.dumps({"saved": "changed" if old else "new", "group": slug, "mail": result}))
+    print(json.dumps({"saved": "changed" if old else "new", "group": slug, "link": bool(inv), "mail": result}))
     return reply(200 if old else 201, {"ok": True, "created": not old, "email_sent": result == "sent",
                                        "email": result, "me": mine(rec)})
 
@@ -719,9 +797,15 @@ def is_admin(event):
 def admin(event):
     if not is_admin(event):
         return reply(401, {"error": "unauthorised"})
-    people = [dict({k: v for k, v in r.items() if k != "id"}, ticket=ticket_no(r["id"])) for r in load_all(PEOPLE)]
+    people = []
+    for r in load_all(PEOPLE):
+        slug, name = group_of(r)
+        people.append(dict({k: v for k, v in r.items() if k != "id"}, ticket=ticket_no(r["id"]), group=name, group_slug=slug))
     old = [{k: v for k, v in r.items() if k not in ("token_hash", "vipps")} for r in load_all(OLD)]
-    return reply(200, {"ok": True, "open": is_open(), "people": people, "old": old})
+    links = [{"name": g["name"], "slug": g["slug"], "school": g.get("school", ""), "contact": g.get("contact", ""),
+              "logo": bool(g.get("logo")), "link": f"{PAGE}?g={t}"} for t, g in invites(fresh=True)[0].items()]
+    return reply(200, {"ok": True, "open": is_open(), "people": people, "old": old,
+                       "links": sorted(links, key=lambda g: g["name"].lower())})
 
 
 def check_in(event):
@@ -734,7 +818,8 @@ def check_in(event):
     if not rec:
         print(json.dumps({"check_in": "invalid"}))
         return reply(200, {"ok": True, "status": "invalid"})
-    who = {k: rec.get(k, "") for k in ("name", "phone", "group", "born")}
+    who = {k: rec.get(k, "") for k in ("name", "phone", "born")}
+    who["group"] = group_of(rec)[1]
     who["ticket"] = ticket_no(pid)
     if rec.get("checked_in"):
         print(json.dumps({"check_in": "used"}))
@@ -753,7 +838,12 @@ def lambda_handler(event, context):
     path = (event.get("rawPath") or "/").rstrip("/") or "/"
     try:
         if path == "/status" and method == "GET":
-            return reply(200, {"open": is_open(), "vipps": vipps_on(), "full": is_full()})
+            out = {"open": is_open(), "vipps": vipps_on(), "full": is_full()}
+            if "g" in query(event):
+                out["invite"] = public(invite(query(event)["g"]))
+            return reply(200, out)
+        if path == "/logo" and method == "GET":
+            return logo(event)
         if path == "/vipps/start" and method == "GET":
             return vipps_start(event)
         if path == "/vipps/login" and method == "POST":

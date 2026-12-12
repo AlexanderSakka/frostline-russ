@@ -33,7 +33,8 @@
      sitemap.xml, and noindex: the link goes out in DMs. Since the evening of 2026-12-08 everyone signs
      up for themselves: Vipps login (name and phone), then group and e-mail; logging in again opens
      their sign-up to change. The backend is the Lambda in _source/pulebord/ (README.md there); the
-     list is at /julebord-liste. -->
+     list is at /julebord-liste. Since 2026-12-12 each group also has its own link, /julefest?g=<token>
+     (made with _source/pulebord/invites.py): it shows the group's logo and sets the group. -->
 <style>
 /* falling snow: a canvas behind the content, drawn by the script at the bottom */
 .pb-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
@@ -107,6 +108,14 @@
 .pb-vipps:hover{filter:brightness(1.06)}
 .pb-vipps:disabled{opacity:.55;cursor:default}
 .pb-from{margin:-8px 0 20px;font-size:14px;color:var(--muted)}
+/* a group's own link (?g=): its logo, or its name when it has none, at the top of the sign-up */
+.pb-inv{margin:0 0 26px;padding:0 0 24px;border-bottom:1px solid rgba(255,255,255,.07);text-align:center}
+.pb-inv[hidden]{display:none}
+.pb-inv-k{margin:0 0 14px;font-family:var(--varsity);font-size:12px;line-height:1.2;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.pb-inv-logo{display:block;width:auto;height:auto;max-width:min(240px,70%);max-height:160px;margin:0 auto 14px}
+.pb-inv-logo[hidden]{display:none}
+.pb-inv-n{margin:0;font-family:var(--varsity);font-size:clamp(26px,7.4vw,38px);line-height:1.05;text-transform:uppercase;color:#fff;overflow-wrap:anywhere;text-wrap:balance}
+.pb-inv.has-logo .pb-inv-n{font-size:15px;letter-spacing:.16em;color:var(--soft)}
 .pb-from button{margin-left:4px;padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 </style>
 </head>
@@ -140,6 +149,11 @@
 
 <section class="pb-card pb-gate" id="pb-gate" hidden aria-labelledby="pb-gate-t">
 <span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
+<div class="pb-inv" id="pb-inv" hidden>
+<p class="pb-inv-k">Denne lenken er for</p>
+<img class="pb-inv-logo" id="pb-inv-logo" alt="" hidden>
+<p class="pb-inv-n" id="pb-inv-n"></p>
+</div>
 <p class="pb-gate-t" id="pb-gate-t">Få din billett</p>
 <p class="pb-few" id="pb-gate-few">Selv om billettene er gratis, er antall plasser veldig begrenset. Vennligst ikke meld deg på om du ikke 100&nbsp;% vet at du kommer.</p>
 <p class="pb-few" id="pb-full" hidden>Har du allerede billett? Logg inn for å se den.</p>
@@ -192,6 +206,7 @@ var gateEl=$('pb-gate'),gateMsg=$('pb-gate-status'),vbtn=$('pb-vipps');
 var vipps=null; // {pass, name, phone} once logged in with Vipps
 var full=false; // all tickets taken: only those who have one can log in
 var me=null;    // this person's sign-up, once there is one
+var inv=null;   // the group whose own link this is ({g, name, logo}), from ?g=
 var VKEY='pb-vipps',SKEY='pb-vipps-state',DKEY='pb-draft';
 var BORN='Julefesten er bare for de som er født i 2008, og Vipps viser et annet fødselsår.';
 function store(k,v){try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}}
@@ -213,6 +228,8 @@ function showErrs(e){
 }
 function show(which){ // 'gate', 'form', 'done' or nothing
   gateEl.hidden=which!=='gate';form.hidden=which!=='form';done.hidden=which!=='done';
+  var box=$('pb-inv'),card=which==='gate'?gateEl:which==='form'?form:null;
+  if(card&&box.parentNode!==card)card.insertBefore(box,card.children[1]);   // a group's link: on top, under the snow
 }
 function busy(on,label){
   go.disabled=on;form.classList.toggle('pb-busy',on);
@@ -226,9 +243,9 @@ function call(method,path,body,tries){
   tries=tries||1;
   function again(){return new Promise(function(ok){setTimeout(ok,tries*700+Math.random()*900)}).then(function(){return call(method,path,body,tries+1)})}
   return fetch(API+path,{method:method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined}).then(function(r){
-    if(tries<3&&(r.status===429||(SAFE[path]&&r.status>=500)))return again();
+    if(tries<3&&(r.status===429||(SAFE[path.split('?')[0]]&&r.status>=500)))return again();
     return r.json().catch(function(){return{}}).then(function(j){j._status=r.status;return j});
-  },function(e){if(tries<3&&SAFE[path])return again();throw e});
+  },function(e){if(tries<3&&SAFE[path.split('?')[0]])return again();throw e});
 }
 function gate(msg){
   show('gate');gateMsg.textContent=msg||'';vbtn.disabled=false;
@@ -240,7 +257,29 @@ function loadDraft(){
   try{var d=JSON.parse(stored(DKEY)||'null');if(d){f.group.value=f.group.value||d.group||'';f.email.value=f.email.value||d.email||''}}catch(e){}
   store(DKEY,null);
 }
-function logout(msg){store(VKEY,null);vipps=null;me=null;f.name.value='';f.phone.value='';f.group.value='';f.email.value='';gate(msg)}
+function logout(msg){store(VKEY,null);vipps=null;me=null;f.name.value='';f.phone.value='';f.group.value=inv?inv.name:'';f.email.value='';gate(msg)}
+
+// A group's own link: its logo (or name) at the top, and the group set, not typed. The token stays in
+// the address so a reload keeps it; through the Vipps login it rides in the signed state.
+function setInvite(i){
+  inv=i&&i.g?i:null;
+  var box=$('pb-inv'),img=$('pb-inv-logo');box.hidden=!inv;
+  f.group.readOnly=!!inv;if(inv)f.group.tabIndex=-1;else f.group.removeAttribute('tabindex');
+  f.group.closest('.pb-f').hidden=!!inv;   // the block on top already says which group
+  if(!inv)return;
+  $('pb-inv-n').textContent=inv.name;f.group.value=inv.name;
+  box.classList.toggle('has-logo',!!inv.logo);img.hidden=!inv.logo;
+  if(inv.logo){
+    img.onerror=function(){img.hidden=true;box.classList.remove('has-logo')};
+    img.alt=inv.name;img.src=API+'/logo?g='+encodeURIComponent(inv.g)+'&v='+encodeURIComponent(inv.logo);
+  }
+  history.replaceState(null,'',location.pathname+'?g='+encodeURIComponent(inv.g));
+}
+function inviteFrom(g){ // after a Vipps login that went wrong, the group's page again
+  if(!g||inv)return;
+  call('GET','/status?g='+encodeURIComponent(g)).then(function(j){if(j.invite)setInvite(j.invite)}).catch(function(){});
+}
+function stateG(st){try{return JSON.parse(atob(st.split('.')[0].replace(/-/g,'+').replace(/_/g,'/'))).g||''}catch(e){return ''}}
 
 // Logged in: j is the backend's answer from /vipps/login or /meg ({pass?, name, phone, me, groups}).
 // Someone already signed up sees their sign-up; anyone else gets the form.
@@ -251,8 +290,8 @@ function signedIn(j){
   me=j.me||null;
   if(me){showDone(null);return}
   if(j.full){full=true;logout('Vi fant ingen billett på deg.');return}
-  loadDraft();busy(false);show('form');
-  if(!f.group.value)f.group.focus();
+  loadDraft();if(inv)f.group.value=inv.name;busy(false);show('form');
+  if(!f.group.value)f.group.focus();else if(inv&&!f.email.value)f.email.focus();
 }
 // The ticket's QR code, from the backend as path data (one unit per module); the white square around it
 // and two units of margin give the light border scanners need.
@@ -265,7 +304,7 @@ function drawQr(q){
   box.replaceChildren(svg);
 }
 function showDone(sent){ // sent: 'sent', 'later' or 'refused' right after saving, null when showing an earlier sign-up
-  f.group.value=me.group;f.email.value=me.email;
+  f.group.value=inv?inv.name:me.group;f.email.value=me.email;
   drawQr(me.qr);$('pb-no').textContent=me.ticket?'Billettnr. '+me.ticket:'';
   $('pb-done-group').textContent=me.group;
   $('pb-done-who').textContent=me.name+' · '+me.phone;
@@ -279,7 +318,8 @@ function showDone(sent){ // sent: 'sent', 'later' or 'refused' right after savin
 form.addEventListener('submit',function(ev){
   ev.preventDefault();clearErrs();
   if(!vipps){saveDraft();gate();return}
-  var d={pass:vipps.pass,group:f.group.value.replace(/\s+/g,' ').trim(),email:f.email.value.trim().toLowerCase(),website:$('pb-website').value};
+  var d={pass:vipps.pass,group:inv?inv.name:f.group.value.replace(/\s+/g,' ').trim(),email:f.email.value.trim().toLowerCase(),website:$('pb-website').value};
+  if(inv)d.g=inv.g;
   var e={};
   if(d.group.length<2)e.group='required';
   if(!/^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$/.test(d.email))e.email='invalid';
@@ -302,7 +342,7 @@ form.addEventListener('submit',function(ev){
   }).catch(function(){busy(false);status.textContent='Fikk ikke kontakt. Sjekk nettet og prøv igjen.'});
 });
 $('pb-again').addEventListener('click',function(){
-  busy(false);show('form');f.group.focus();
+  busy(false);show('form');(inv?f.email:f.group).focus();
 });
 $('pb-out').addEventListener('click',function(){logout()});
 
@@ -316,7 +356,7 @@ function passOk(v){
 }
 vbtn.addEventListener('click',function(){
   vbtn.disabled=true;gateMsg.textContent='';
-  call('GET','/vipps/start').then(function(j){
+  call('GET','/vipps/start'+(inv?'?g='+encodeURIComponent(inv.g):'')).then(function(j){
     if(!j.ok||!j.url){vbtn.disabled=false;gateMsg.textContent='Vipps-innloggingen virker ikke akkurat nå. Prøv igjen om litt.';return}
     store(SKEY,j.state);location.href=j.url;
   }).catch(function(){vbtn.disabled=false;gateMsg.textContent='Fikk ikke kontakt. Sjekk nettet og prøv igjen.'});
@@ -324,22 +364,26 @@ vbtn.addEventListener('click',function(){
 function back(q){ // Vipps sent the browser back here with ?code&state, or ?error
   history.replaceState(null,'',location.pathname);
   var want=stored(SKEY),st=q.get('state')||'';store(SKEY,null);
-  if(q.get('error')){gate(q.get('error')==='access_denied'?'Innloggingen ble avbrutt. Prøv igjen.':'Fikk ikke logget inn med Vipps. Prøv igjen.');return}
+  if(q.get('error')){inviteFrom(stateG(st));gate(q.get('error')==='access_denied'?'Innloggingen ble avbrutt. Prøv igjen.':'Fikk ikke logget inn med Vipps. Prøv igjen.');return}
   // No copy of the state in this tab means the phone came back from the Vipps app in another
   // browser than the one that left (Safari instead of Instagram's, say): the backend checks the
   // state's signature and age itself, so go on. A copy that does not match is refused.
-  if(!q.get('code')||(want&&st!==want)){gate('Fikk ikke logget inn med Vipps. Prøv igjen.');return}
+  if(!q.get('code')||(want&&st!==want)){inviteFrom(stateG(st));gate('Fikk ikke logget inn med Vipps. Prøv igjen.');return}
   gate('');vbtn.disabled=true;gateMsg.textContent='Henter navn og nummer fra Vipps…';
   call('POST','/vipps/login',{code:q.get('code'),state:st}).then(function(j){
-    if(!j.ok){gate(j.error==='born'?BORN:'Fikk ikke logget inn med Vipps. Prøv igjen.');return}
+    if(!j.ok){inviteFrom(stateG(st));gate(j.error==='born'?BORN:'Fikk ikke logget inn med Vipps. Prøv igjen.');return}
+    if(j.invite)setInvite(j.invite);
     signedIn(j);
-  }).catch(function(){gate('Fikk ikke kontakt. Sjekk nettet og prøv igjen.')});
+  }).catch(function(){inviteFrom(stateG(st));gate('Fikk ikke kontakt. Sjekk nettet og prøv igjen.')});
 }
 function init(){ // is it open, and is this tab already logged in?
   var answered=false;
   setTimeout(function(){if(!answered)gate()},4000);
-  call('GET','/status').then(function(j){
+  var g=(new URLSearchParams(location.search).get('g')||'').trim();
+  call('GET','/status'+(g?'?g='+encodeURIComponent(g):'')).then(function(j){
     answered=true;
+    if(j.invite)setInvite(j.invite);
+    else if(g)history.replaceState(null,'',location.pathname);   // an old or wrong link: the plain page
     if(j.open===false){closed();return}
     full=j.full===true;
     var v=null;try{v=JSON.parse(stored(VKEY)||'null')}catch(e){}

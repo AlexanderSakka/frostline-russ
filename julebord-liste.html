@@ -20,7 +20,10 @@
      "frostline-pulebord-admin" holds; the browser keeps it in localStorage after that.
      The data comes from the Lambda in _source/pulebord/ and never sits in this file.
      Since 2026-12-08 evening each sign-up is a ticket: its number shows here, and "Inne" once the
-     door has scanned it (billett.html, which uses the same key from this browser). -->
+     door has scanned it (billett.html, which uses the same key from this browser).
+     Since 2026-12-12 every group with its own link (_source/pulebord/invites.py) is listed, signed up
+     or not, with its school, contact and a button that copies the link; "Kopier alle lenker" copies
+     the lot as one list to paste. -->
 <style>
 .pl{max-width:1000px;margin:0 auto;padding:calc(var(--bar) + 36px) 16px 72px}
 .pl h1{margin:0 0 6px;font-family:var(--varsity);font-weight:400;font-size:clamp(34px,8vw,56px);line-height:1;text-transform:uppercase}
@@ -58,6 +61,9 @@
 .pl-empty,.pl-msg{padding:28px 16px;text-align:center;color:var(--muted);font-weight:700}
 .pl-key{max-width:420px;margin:12px auto 0;display:flex;gap:10px}
 .pl-key[hidden],.pl-main[hidden]{display:none}
+.pl-copy{margin-left:auto;padding:4px 12px;border:0;border-radius:999px;background:none;box-shadow:inset 0 0 0 1px #3a3a44;color:#fff;font:800 13px "DM Sans",system-ui,sans-serif;cursor:pointer}
+.pl-copy:hover{box-shadow:inset 0 0 0 1px #fff}
+.pl-copy.ok{background:#fff;color:#09090b;box-shadow:none}
 .pl-err{color:#ff8a8a;text-align:center;font-weight:700;margin:12px 0 0}
 .pl-err:empty{display:none}
 </style>
@@ -81,6 +87,7 @@
 <input class="pl-in" id="pl-q" type="search" placeholder="Søk etter gruppe, navn, telefon, e-post eller billettnr." autocomplete="off">
 <button class="pl-b" id="pl-open" type="button">Vis alle navn</button>
 <button class="pl-b" id="pl-reload" type="button">Oppdater</button>
+<button class="pl-b" id="pl-links" type="button" hidden>Kopier alle lenker</button>
 <button class="pl-b w" id="pl-csv" type="button">Last ned CSV</button>
 </div>
 <div class="pl-list" id="pl-list"></div>
@@ -124,8 +131,14 @@ function groups(){ // the people by group (the backend saves each group in one s
     g.spell[p.group]=(g.spell[p.group]||0)+1;
     g.people.push(p);if(p.created>g.last)g.last=p.created;
   });
+  (data.links||[]).forEach(function(l){ // groups with their own link show even before anyone signs up
+    var g=by[l.slug];
+    if(!g){g=by[l.slug]={name:l.name,spell:{},people:[],last:''};list.push(g)}
+    g.link=l;
+  });
   list.forEach(function(g){
     g.people.sort(function(a,b){return a.name.localeCompare(b.name,'nb')});
+    if(g.link){g.name=g.link.name;return}
     var low=function(s){return s===s.toLowerCase()?0:1};  // capitals first, then the most used
     g.name=Object.keys(g.spell).sort(function(a,b){return (low(b)-low(a))||(g.spell[b]-g.spell[a])})[0];
   });
@@ -135,11 +148,13 @@ function render(){
   var q=$('pl-q').value.trim().toLowerCase(),gs=groups(),old=(data.old||[]).slice().reverse();
   var oldN=old.reduce(function(n,g){return n+g.people.length},0);
   var inn=data.people.filter(function(p){return p.checked_in}).length;
-  $('pl-sum').textContent=gs.length+(gs.length===1?' gruppe':' grupper')+' · '+persons(data.people.length)+(inn?' · '+inn+' sjekket inn':'')+
+  $('pl-links').hidden=!(data.links||[]).length;
+  var withPeople=gs.filter(function(g){return g.people.length}).length;
+  $('pl-sum').textContent=withPeople+(withPeople===1?' gruppe':' grupper')+' · '+persons(data.people.length)+(inn?' · '+inn+' sjekket inn':'')+
     (oldN?' · '+persons(oldN)+' på gruppelister fra før':'')+(data.open?'':' · stengt');
   var out=[];
   gs.forEach(function(g){
-    var gHit=!q||hit(g.name,q);
+    var gHit=!q||hit(g.name,q)||(g.link&&(hit(g.link.contact,q)||hit(g.link.school,q)));
     var pHit=q?g.people.filter(function(p){return hit(p.name,q)||hit(p.phone,q)||hit(p.email,q)||hit(p.ticket,q)||hit(p.phone.replace(/\D/g,''),q.replace(/\D/g,'')||'§')}):[];
     if(!gHit&&!pHit.length)return;
     var open=allOpen||(q&&pHit.length);
@@ -147,7 +162,9 @@ function render(){
       return '<li class="pl-p"><b>'+hl(p.name,q)+'</b><a href="tel:'+esc(p.phone.replace(/[^\d+]/g,''))+'">'+hl(p.phone,q)+'</a><a href="mailto:'+esc(p.email)+'">'+hl(p.email,q)+'</a>'+(p.ticket?'<span class="pl-tk">'+hl(p.ticket,q)+'</span>':'')+(p.born?'<span class="pl-tk">f. '+esc(p.born.split('-').reverse().join('.'))+'</span>':'')+(p.checked_in?'<span class="pl-inn">Inne '+when(p.checked_in)+'</span>':'')+'<i>'+when(p.created)+(p.edits?' · endret '+when(p.updated):'')+'</i></li>';
     }).join('');
     out.push('<details class="pl-g"'+(open?' open':'')+'><summary><span class="pl-name">'+hl(g.name,q)+'</span><span class="pl-n">'+g.people.length+'</span>'+
-      '<span class="pl-meta"><span>Sist påmeldt '+when(g.last)+'</span></span></summary><ol class="pl-ppl">'+ppl+'</ol></details>');
+      '<span class="pl-meta">'+(g.link?'<span>'+esc([g.link.school,g.link.contact].filter(Boolean).join(' · ')||'Egen lenke')+'</span>':'')+
+      (g.last?'<span>Sist påmeldt '+when(g.last)+'</span>':'<span>Ingen påmeldt ennå</span>')+
+      (g.link?'<button class="pl-copy" type="button" data-link="'+esc(g.link.link)+'">Kopier lenke</button>':'')+'</span></summary><ol class="pl-ppl">'+ppl+'</ol></details>');
   });
   var oldOut=[];
   old.forEach(function(g){
@@ -177,6 +194,17 @@ $('pl-key').addEventListener('submit',function(e){e.preventDefault();var v=$('pl
 $('pl-q').addEventListener('input',render);
 $('pl-reload').addEventListener('click',load);
 $('pl-csv').addEventListener('click',csv);
+function copied(b,text){
+  var done=function(){var t=b.textContent;b.textContent='Kopiert';b.classList.add('ok');setTimeout(function(){b.textContent=t;b.classList.remove('ok')},1600)};
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(done,function(){prompt('Kopier:',text)});else prompt('Kopier:',text);
+}
+$('pl-list').addEventListener('click',function(e){
+  var b=e.target.closest('.pl-copy');if(!b)return;
+  e.preventDefault();e.stopPropagation();copied(b,b.getAttribute('data-link'));
+});
+$('pl-links').addEventListener('click',function(){
+  copied(this,(data.links||[]).map(function(l){return l.name+': '+l.link}).join('\n'));
+});
 $('pl-open').addEventListener('click',function(){allOpen=!allOpen;this.textContent=allOpen?'Skjul navn':'Vis alle navn';render()});
 load();
 })();
