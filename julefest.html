@@ -111,11 +111,10 @@
 /* a group's own link (?g=): its logo, or its name when it has none, at the top of the sign-up */
 .pb-inv{margin:0 0 26px;padding:0 0 24px;border-bottom:1px solid rgba(255,255,255,.07);text-align:center}
 .pb-inv[hidden]{display:none}
-.pb-inv-k{margin:0 0 14px;font-family:var(--varsity);font-size:12px;line-height:1.2;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
 .pb-inv-logo{display:block;width:auto;height:auto;max-width:min(260px,74%);max-height:170px;margin:0 auto 14px;filter:drop-shadow(0 0 18px rgba(190,210,255,.18))}  /* the glow lifts dark ink off the dark card */
 .pb-inv-logo[hidden]{display:none}
-.pb-inv-n{margin:0;font-family:var(--varsity);font-size:clamp(26px,7.4vw,38px);line-height:1.05;text-transform:uppercase;color:#fff;overflow-wrap:anywhere;text-wrap:balance}
-.pb-inv.has-logo .pb-inv-n{font-size:15px;letter-spacing:.16em;color:var(--soft)}
+.pb-inv-n{margin:0;font-family:var(--varsity);font-size:clamp(26px,7.4vw,38px);line-height:1.1;letter-spacing:.03em;text-transform:uppercase;color:#fff;-webkit-text-stroke:.045em currentColor;paint-order:stroke fill;overflow-wrap:anywhere;text-wrap:balance}  /* Graduate has one weight: the stroke makes it thicker */
+.pb-inv.has-logo .pb-inv-n{font-size:clamp(19px,5.4vw,24px);letter-spacing:.08em}
 .pb-from button{margin-left:4px;padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 </style>
 </head>
@@ -150,7 +149,6 @@
 <section class="pb-card pb-gate" id="pb-gate" hidden aria-labelledby="pb-gate-t">
 <span class="pb-ledge" aria-hidden="true"><svg viewBox="0 0 400 16" preserveAspectRatio="none"><path fill="#f2f6fb" d="M0 11C4 6 10 5 18 6 30 2 44 3 56 5 70 1 86 2 98 5 112 3 126 4 138 6 152 2 170 2 184 5 198 3 214 3 228 6 244 2 262 2 276 5 290 3 306 4 318 6 332 2 350 3 364 5 378 4 392 5 400 11V12C392 13 384 12 376 13 366 16 360 15 356 12 340 13 300 12 280 13 270 14 266 13 262 12 230 13 200 12 170 13 160 15.5 154 15 150 12 120 13 90 12 60 13 50 14 46 13 42 12 30 13 15 13 0 12Z"/></svg></span>
 <div class="pb-inv" id="pb-inv" hidden>
-<p class="pb-inv-k">Denne lenken er for</p>
 <img class="pb-inv-logo" id="pb-inv-logo" alt="" hidden>
 <p class="pb-inv-n" id="pb-inv-n"></p>
 </div>
