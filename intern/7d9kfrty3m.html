@@ -134,7 +134,7 @@ body.ansatt .kun-admin { display: none !important; }
 
 <section id="kode" class="midt" hidden>
   <h1>Tilgangskode</h1>
-  <p class="hint">Skriv personalets tilgangskode.</p>
+  <p class="hint">Skriv tilgangskoden. Ansatte skriver ansattkoden.</p>
   <form id="kode-skjema" class="rad" novalidate>
     <div class="felt"><input type="password" id="kode-felt" autocomplete="off" aria-label="Tilgangskode"></div>
     <button class="knapp hoved" type="submit">Fortsett</button>
@@ -154,6 +154,17 @@ body.ansatt .kun-admin { display: none !important; }
     <button class="knapp hoved" type="submit">Send lenke</button>
   </form>
   <p class="status" id="logg-inn-status"></p>
+</section>
+
+<section id="logg-inn-ansatt" class="midt" hidden>
+  <h1>Logg inn</h1>
+  <p class="hint">Skriv e-posten og passordet du har fått, innen 30 minutter.</p>
+  <form id="ansatt-skjema" class="rad" novalidate>
+    <div class="felt"><input type="email" id="ansatt-epost" autocomplete="username" placeholder="E-post" aria-label="E-post"></div>
+    <div class="felt"><input type="password" id="ansatt-passord" autocomplete="current-password" placeholder="Passord" aria-label="Passord"></div>
+    <button class="knapp hoved" type="submit">Logg inn</button>
+  </form>
+  <p class="status" id="ansatt-status"></p>
 </section>
 
 <section id="ingen-tilgang" class="midt" hidden>
@@ -250,12 +261,18 @@ body.ansatt .kun-admin { display: none !important; }
       <tbody id="pers-rader"></tbody>
     </table></div>
     <form id="pers-skjema" class="rad" novalidate>
-      <div class="felt"><label for="pers-epost">E-post</label><input type="email" id="pers-epost" placeholder="navn@frostlinenorge.no" autocomplete="off"></div>
+      <div class="felt"><label for="pers-epost">E-post</label><input type="email" id="pers-epost" placeholder="navn@eksempel.no" autocomplete="off"></div>
       <div class="felt"><label for="pers-navn">Navn</label><input type="text" id="pers-navn" autocomplete="off"></div>
       <div class="felt smal"><label for="pers-rolle">Rolle</label><select id="pers-rolle"><option value="ansatt">Ansatt</option><option value="admin">Admin</option></select></div>
+      <div class="felt" id="pers-passord-felt"><label for="pers-passord">Passord</label><input type="password" id="pers-passord" autocomplete="new-password" placeholder="minst 10 tegn"></div>
       <button class="knapp hoved" type="submit">Legg til</button>
     </form>
-    <p class="hint">Ny person: legg til e-posten her, inviter den samme e-posten i Supabase (Authentication, Users, Invite user) og gi personen tilgangskoden og adressen til denne siden. Innloggingen er en lenke på e-post. Fjerner du noen, er tilgangen borte med en gang. Det må alltid være minst én admin.</p>
+    <p class="hint"><strong>Ny ansatt:</strong> skriv e-post, navn og et passord, og gi personen ansattkoden, e-posten, passordet og adressen til denne siden. Ansatte logger inn med de tre; ingen e-post sendes, og de trenger ikke noe i Supabase. <strong>Ny admin:</strong> inviter e-posten i Supabase (Authentication, Users, Invite user); admin logger inn med personalkoden og en lenke på e-post. Fjerner du noen, er tilgangen borte med en gang. Det må alltid være minst én admin.</p>
+    <form id="pers-kode-skjema" class="rad" novalidate>
+      <div class="felt"><label for="pers-kode">Ansattkode</label><input type="password" id="pers-kode" autocomplete="new-password" placeholder="minst 8 tegn, ikke din kode"></div>
+      <button class="knapp" type="submit">Lagre ansattkode</button>
+    </form>
+    <p class="hint" id="pers-kode-info"></p>
     <p class="status" id="pers-status"></p>
   </details>
 </main>
@@ -1571,7 +1588,7 @@ const navnelisteRekke_ = (function () {
   const S = { grupper: [], valgt: null, sideUrl: '', lasting: 0 };
 
   function vis(id) {
-    ['laster', 'kode', 'logg-inn', 'ingen-tilgang', 'oversikt', 'gruppe'].forEach(x => { $(x).hidden = x !== id; });
+    ['laster', 'kode', 'logg-inn', 'logg-inn-ansatt', 'ingen-tilgang', 'oversikt', 'gruppe'].forEach(x => { $(x).hidden = x !== id; });
     window.scrollTo(0, 0);
   }
   function el(tag, attrs, ...barn) {
@@ -1603,12 +1620,14 @@ const navnelisteRekke_ = (function () {
   }
 
   /* ---------------- Innlogging ---------------- */
-  // Tilgang i to steg (2026-11-29): først personalets tilgangskode, så e-postlenken.
-  // Databasen sjekker koden (apne_med_kode gir en engangsbillett i 30 minutter) og knytter
-  // den til innloggingen (bekreft_tilgang); uten begge gir er_personale() nei og ingen data.
+  // Tilgang i to steg (2026-11-29): først en kode, så innloggingen. Databasen sjekker koden
+  // (apne_tilgang gir en engangsbillett i 30 minutter) og knytter den til innloggingen; uten
+  // begge gir er_personale() nei og ingen data. To koder (2026-12-14): personalkoden, så
+  // e-postlenke (bekreft_tilgang); ansattkoden, så e-post og passord (bekreft_ansatt_tilgang),
+  // og en økt fra ansattkoden er alltid ansatt.
   const BILLETT = 'frostline-billett';
-  const lesBillett = () => { try { const b = JSON.parse(localStorage.getItem(BILLETT) || 'null'); return b && b.utloper > Date.now() ? b.verdi : null; } catch (e) { return null; } };
-  const lagreBillett = v => { try { localStorage.setItem(BILLETT, JSON.stringify({ verdi: v, utloper: Date.now() + 29 * 60000 })); } catch (e) { /* privat vindu */ } };
+  const lesBillett = () => { try { const b = JSON.parse(localStorage.getItem(BILLETT) || 'null'); return b && b.utloper > Date.now() && b.verdi ? { verdi: b.verdi, kode: b.kode === 'ansatt' ? 'ansatt' : 'personal' } : null; } catch (e) { return null; } };
+  const lagreBillett = b => { try { localStorage.setItem(BILLETT, JSON.stringify({ verdi: b.verdi, kode: b.kode, utloper: Date.now() + 29 * 60000 })); } catch (e) { /* privat vindu */ } };
   const glemBillett = () => { try { localStorage.removeItem(BILLETT); } catch (e) { /* ingenting */ } };
   let billettIMinne = null;
 
@@ -1622,7 +1641,10 @@ const navnelisteRekke_ = (function () {
   async function start() {
     const { data } = await sb.auth.getSession();
     if (!data.session) {
-      if (billettIMinne || lesBillett()) vis('logg-inn'); else { vis('kode'); $('kode-felt').focus(); }
+      const b = billettIMinne || lesBillett();
+      if (!b) { vis('kode'); $('kode-felt').focus(); }
+      else if (b.kode === 'ansatt') { vis('logg-inn-ansatt'); $('ansatt-epost').focus(); }
+      else vis('logg-inn');
       return;
     }
     $('meg-epost').textContent = data.session.user.email || '';
@@ -1631,7 +1653,7 @@ const navnelisteRekke_ = (function () {
     let tilgang = sjekk(await sb.rpc('er_personale'));
     const billett = billettIMinne || lesBillett();
     if (!tilgang && billett) {
-      tilgang = sjekk(await sb.rpc('bekreft_tilgang', { billett }));
+      tilgang = sjekk(await sb.rpc(billett.kode === 'ansatt' ? 'bekreft_ansatt_tilgang' : 'bekreft_tilgang', { billett: billett.verdi }));
       billettIMinne = null; glemBillett();
     }
     if (!tilgang) { vis('kode'); $('kode-felt').focus(); return; }
@@ -1653,11 +1675,22 @@ const navnelisteRekke_ = (function () {
     const kode = $('kode-felt').value;
     if (!kode.trim()) return;
     status('kode-status', 'Sjekker …');
-    const { data, error } = await sb.rpc('apne_med_kode', { kode });
+    const { data, error } = await sb.rpc('apne_tilgang', { kode });
     if (error) { status('kode-status', error.message, 'feil'); return; }
-    if (!data) { status('kode-status', 'Feil kode.', 'feil'); $('kode-felt').select(); return; }
+    if (!data || !data.billett) { status('kode-status', 'Feil kode.', 'feil'); $('kode-felt').select(); return; }
     $('kode-felt').value = ''; status('kode-status', '');
-    billettIMinne = data; lagreBillett(data);
+    billettIMinne = { verdi: data.billett, kode: data.kode === 'ansatt' ? 'ansatt' : 'personal' }; lagreBillett(billettIMinne);
+    await start();
+  });
+  // Ansatte: e-post og passord (satt av admin på Personale). Ingen e-post sendes.
+  $('ansatt-skjema').addEventListener('submit', async e => {
+    e.preventDefault();
+    const epost = $('ansatt-epost').value.trim().toLowerCase(), passord = $('ansatt-passord').value;
+    if (!/^\S+@\S+\.\S+$/.test(epost) || !passord) { status('ansatt-status', 'Skriv e-post og passord.', 'feil'); return; }
+    status('ansatt-status', 'Logger inn …');
+    const { error } = await sb.auth.signInWithPassword({ email: epost, password: passord });
+    if (error) { status('ansatt-status', /invalid login|credentials/i.test(error.message) ? 'Feil e-post eller passord.' : 'Fikk ikke logget inn: ' + error.message, 'feil'); return; }
+    $('ansatt-passord').value = ''; status('ansatt-status', '');
     await start();
   });
   // Google-kontoen i Frostlines Workspace. hd ber Google vise bare frostlinenorge.no-kontoer;
@@ -2593,11 +2626,28 @@ const navnelisteRekke_ = (function () {
 
   /* ---------------- Personale (2026-12-14) ---------------- */
   // Hvem som kan logge inn her, og som hva. Bare admin ser og endrer listen (databasen: admin_alt
-  // på personale; minst én admin står igjen). Den nye må også inviteres i Supabase Auth (nye
-  // registreringer er slått av, innloggingen er e-postlenke) og trenger tilgangskoden; fjernet
-  // fra listen er tilgangen borte med en gang. Egen rolle og
-  // egen rad endres av en annen admin, så ingen låser seg ute ved et feilklikk.
+  // på personale; minst én admin står igjen). En ansatt får passord her og logger inn med
+  // ansattkoden, e-post og passord; en admin inviteres i Supabase Auth og logger inn med
+  // personalkoden og e-postlenken. Fjernet fra listen er tilgangen borte med en gang. Egen rolle
+  // og egen rad endres av en annen admin, så ingen låser seg ute ved et feilklikk.
+  // Passordet settes av serverfunksjonen ansatt-passord (supabase/functions), som spør
+  // databasen om du er admin og personen er ansatt; nøkkelen den bruker står ikke i siden.
+  async function settPassord(epost, passord) {
+    const { data, error } = await sb.functions.invoke('ansatt-passord', { body: { epost, passord } });
+    if (error) throw new Error('Passordet ble ikke lagret: ' + error.message);
+    if (!data || !data.ok) throw new Error((data && data.feil) || 'Passordet ble ikke lagret.');
+    return data;
+  }
+  async function visAnsattkode() {
+    try {
+      const endret = sjekk(await sb.rpc('ansattkode_endret'));
+      $('pers-kode-info').textContent = endret
+        ? 'Ansattkoden ble satt ' + new Date(endret).toLocaleString('nb-NO', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '. En ny kode logger ut ansatte som er inne.'
+        : 'Ingen ansattkode ennå: ansatte kan ikke logge inn før du har satt den.';
+    } catch (e) { $('pers-kode-info').textContent = e.message; }
+  }
   async function visPersonale() {
+    visAnsattkode();
     let liste;
     try { liste = sjekk(await sb.from('personale').select('epost, navn, rolle').order('opprettet')); }
     catch (e) { status('pers-status', 'Fikk ikke hentet personallisten: ' + e.message, 'feil'); return; }
@@ -2610,14 +2660,22 @@ const navnelisteRekke_ = (function () {
       valg.addEventListener('change', async () => {
         try {
           sjekk(await sb.from('personale').update({ rolle: valg.value }).eq('epost', p.epost));
-          p.rolle = valg.value; status('pers-status', p.epost + ' er nå ' + p.rolle + '.', 'ok');
+          p.rolle = valg.value;
+          await visPersonale();
+          status('pers-status', p.epost + ' er nå ' + p.rolle + '.' + (p.rolle === 'ansatt' ? ' Gi et passord med «Nytt passord».' : ' Admin logger inn med personalkoden og en lenke på e-post.'), 'ok');
         } catch (e) { valg.value = p.rolle; status('pers-status', e.message, 'feil'); }
       });
       rot.append(el('tr', { 'data-epost': p.epost },
         el('td', {}, p.epost, erMeg ? el('span', { class: 'hint', text: ' (deg)' }) : null),
         el('td', { text: p.navn || '' }),
         el('td', {}, valg),
-        el('td', {}, erMeg ? null : el('button', { type: 'button', class: 'lenkeknapp fare', onclick: async () => {
+        el('td', {}, p.rolle === 'ansatt' ? el('button', { type: 'button', class: 'lenkeknapp', onclick: async () => {
+          const nytt = prompt('Nytt passord for ' + p.epost + ' (minst 10 tegn):');
+          if (nytt === null || nytt === undefined) return;
+          try { await settPassord(p.epost, nytt); status('pers-status', 'Nytt passord lagret for ' + p.epost + '. Gi det til personen.', 'ok'); }
+          catch (e) { status('pers-status', e.message, 'feil'); }
+        } }, 'Nytt passord') : null,
+        erMeg ? null : el('button', { type: 'button', class: 'lenkeknapp fare', onclick: async () => {
           if (!confirm('Fjerne ' + p.epost + ' fra personallisten? Tilgangen til denne siden forsvinner med en gang.')) return;
           try { sjekk(await sb.from('personale').delete().eq('epost', p.epost)); status('pers-status', p.epost + ' er fjernet.', 'ok'); await visPersonale(); }
           catch (e) { status('pers-status', e.message, 'feil'); }
@@ -2628,13 +2686,25 @@ const navnelisteRekke_ = (function () {
   $('pers-skjema').addEventListener('submit', async e => {
     e.preventDefault();
     const epost = $('pers-epost').value.trim().toLowerCase(), navn = $('pers-navn').value.trim();
+    const rolle = $('pers-rolle').value, passord = $('pers-passord').value;
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(epost)) { status('pers-status', 'Skriv en gyldig e-post.', 'feil'); $('pers-epost').focus(); return; }
-    try {
-      sjekk(await sb.from('personale').insert({ epost, navn, rolle: $('pers-rolle').value }));
-      $('pers-skjema').reset();
-      status('pers-status', epost + ' er lagt til. Inviter e-posten i Supabase (Authentication, Users, Invite user), og gi personen tilgangskoden og adressen til denne siden.', 'ok');
-      await visPersonale();
-    } catch (err) { status('pers-status', /duplicate|unique/i.test(err.message) ? epost + ' står allerede på listen.' : err.message, 'feil'); }
+    if (rolle === 'ansatt' && passord.length < 10) { status('pers-status', 'Gi den ansatte et passord på minst 10 tegn.', 'feil'); $('pers-passord').focus(); return; }
+    try { sjekk(await sb.from('personale').insert({ epost, navn, rolle })); }
+    catch (err) { status('pers-status', /duplicate|unique/i.test(err.message) ? epost + ' står allerede på listen.' : err.message, 'feil'); return; }
+    $('pers-skjema').reset(); visPassordFelt();
+    await visPersonale();
+    if (rolle !== 'ansatt') { status('pers-status', epost + ' er lagt til som admin. Inviter e-posten i Supabase (Authentication, Users, Invite user); admin logger inn med personalkoden og en lenke på e-post.', 'ok'); return; }
+    try { await settPassord(epost, passord); status('pers-status', epost + ' er lagt til. Gi personen ansattkoden, e-posten, passordet og adressen til denne siden.', 'ok'); }
+    catch (err) { status('pers-status', epost + ' står på listen, men ' + err.message.charAt(0).toLowerCase() + err.message.slice(1) + ' Prøv «Nytt passord» på raden.', 'feil'); }
+  });
+  const visPassordFelt = () => { $('pers-passord-felt').hidden = $('pers-rolle').value !== 'ansatt'; };
+  $('pers-rolle').addEventListener('change', visPassordFelt);
+  $('pers-kode-skjema').addEventListener('submit', async e => {
+    e.preventDefault();
+    const ny = $('pers-kode').value;
+    if (ny.trim().length < 8) { status('pers-status', 'Ansattkoden må ha minst 8 tegn.', 'feil'); $('pers-kode').focus(); return; }
+    try { status('pers-status', sjekk(await sb.rpc('sett_ansattkode', { ny })), 'ok'); $('pers-kode').value = ''; await visAnsattkode(); }
+    catch (err) { status('pers-status', err.message, 'feil'); }
   });
 
   /* ---------------- Canva-importer ---------------- */
