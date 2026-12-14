@@ -309,7 +309,7 @@ section.fane { display: grid; gap: 12px; }
       <div id="g-trykk"></div>
       <div id="g-navnsjekk"></div>
       <div class="rad"><button class="knapp hoved" id="g-skjema-last">Last ned bestillingsskjema</button><button class="knapp hoved" id="g-prod-last">Last ned til produksjon</button></div>
-      <p class="hint"><strong>Bestillingsskjema:</strong> Excel i Macan-formatet (totaloversikt, navneblokker, navnelisten i klesansvarligs rekkefølge). <strong>Til produksjon:</strong> ett plagg per rad med trykk, størrelse og egennavn i variantskjemaets oppsett, uten navn og mobil; last den opp der variantskjemaet går. Begge lages av de aktive bestillingene nå.</p>
+      <p class="hint"><strong>Bestillingsskjema:</strong> Excel i Macan-formatet (totaloversikt, navneblokker, navnelisten slik den står over). <strong>Til produksjon:</strong> ett plagg per rad med trykk, størrelse og egennavn i variantskjemaets oppsett, uten navn og mobil; last den opp der variantskjemaet går. Begge lages av de aktive bestillingene nå.</p>
       <p class="status" id="g-skjema-status"></p>
       <p class="status" id="g-prod-status"></p>
       <div class="rad" id="g-prod-klar"></div>
@@ -520,6 +520,194 @@ function navnelisteSjekk_(fulltNavn, linjer) {
 }
 /* navnelisteSjekk_ SLUTT */
 
+/* navnelisteRekke_ START (lik tekst i Index.html og skjema/bestillingsskjema.js; test.mjs sjekker) */
+/**
+ * Rekkefølgen på navnelisten (Mathilde, 2026-12-14). Klesansvarlig bestemmer rekkefølgen og ser
+ * over listen før bestillingen stenges; personalet legger til navn som mangler fra personalsiden.
+ * Vanligvis står navnene lengst til kortest, og alfabetisk der lengden er lik. Et navn som legges
+ * til får plassen som passer best med rekkefølgen listen har fra før: regelen den lengste delen av
+ * listen følger (lengst til kortest, kortest til lengst eller alfabetisk), og plassen i den delen.
+ * Navn som er flyttet for seg (kapteinen øverst) blir stående der de står. Samme navn kan stå flere
+ * ganger (tvillinger), og havner da rett under det som står der. Listen lagres som klesansvarligs
+ * navnerekkefølge, ett navn per linje.
+ *   liste(lagret, fraBestillinger)  listen slik den blir: den lagrede, med manglende navn satt inn
+ *   plass(liste, navn)              forslag til plass (0 til liste.length) for et nytt navn
+ *   dekning(liste, personer)        hvem med egennavn som står på listen, og forslag for resten
+ *   redigering(el, valg)            listen med piler, fjern og «Legg til», felles for begge sidene
+ */
+const navnelisteRekke_ = (function () {
+  const sammenlign = new Intl.Collator('nb').compare;
+  const ren = s => String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 60);
+  const nokkel = s => ren(s).replace(/[\s-]+/g, '');
+  const lengde = s => Array.from(ren(s)).length;
+  const REGLER = {
+    lengst: (a, b) => lengde(b) - lengde(a) || sammenlign(ren(a), ren(b)),
+    kortest: (a, b) => lengde(a) - lengde(b) || sammenlign(ren(a), ren(b)),
+    alfabetisk: (a, b) => sammenlign(ren(a), ren(b))
+  };
+  const linjer = t => (Array.isArray(t) ? t : String(t == null ? '' : t).split(/\r?\n/)).map(ren).filter(Boolean).slice(0, 300);
+
+  // Ryggraden: plassene (stigende) i den lengste delen av listen som står i rekkefølgen cmp gir.
+  // Navnene utenfor den er flyttet for hånd. Tålmodighetssortering, n log n.
+  function ryggrad(liste, cmp) {
+    const hale = [], forrige = liste.map(() => -1), ut = [];
+    liste.forEach((x, i) => {
+      let lo = 0, hi = hale.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (cmp(liste[hale[m]], x) <= 0) lo = m + 1; else hi = m; }
+      if (lo > 0) forrige[i] = hale[lo - 1];
+      hale[lo] = i;
+    });
+    for (let i = hale.length ? hale[hale.length - 1] : -1; i >= 0; i = forrige[i]) ut.unshift(i);
+    return ut;
+  }
+
+  // Regelen listen følger: den med lengst ryggrad. Likt, eller under tre navn: lengst til kortest.
+  function regel(liste) {
+    if (liste.length < 3) return 'lengst';
+    let best = 'lengst', flest = -1;
+    Object.keys(REGLER).forEach(k => { const n = ryggrad(liste, REGLER[k]).length; if (n > flest) { best = k; flest = n; } });
+    return best;
+  }
+
+  // Plassen der navnet passer: rett over det første navnet i ryggraden som skal stå under det (etter
+  // regelen), eller rett under det siste. Står navnet på listen fra før, havner det rett under det.
+  function plass(liste, navn, r) {
+    const finnes = liste.map(nokkel).lastIndexOf(nokkel(navn));
+    if (finnes >= 0) return finnes + 1;
+    const cmp = REGLER[r || regel(liste)], rygg = ryggrad(liste, cmp);
+    const k = rygg.findIndex(i => cmp(liste[i], navn) > 0);
+    return k >= 0 ? rygg[k] : rygg.length ? rygg[rygg.length - 1] + 1 : 0;
+  }
+
+  // Listen slik den blir: den lagrede rekkefølgen, og hvert navn fra bestillingene som ikke står der,
+  // satt inn der det passer. Uten lagret rekkefølge: alle lengst til kortest.
+  function liste(lagret, fraBestillinger) {
+    const ut = linjer(lagret), igjen = {};
+    ut.forEach(n => { const k = nokkel(n); igjen[k] = (igjen[k] || 0) + 1; });
+    const mangler = linjer(fraBestillinger).filter(n => { const k = nokkel(n); if (igjen[k]) { igjen[k]--; return false; } return true; });
+    if (!ut.length) return mangler.sort(REGLER.lengst);
+    const r = regel(ut);
+    mangler.sort(REGLER[r]).forEach(n => ut.splice(plass(ut, n, r), 0, n));
+    return ut;
+  }
+
+  // Etternavnene i et fullt navn: alle ord etter det første, og delene av et navn med bindestrek.
+  function etternavn(fulltNavn) {
+    const ord = ren(fulltNavn).split(' ').slice(1).filter(Boolean), ut = ord.slice();
+    ord.forEach(o => { if (o.includes('-')) o.split('-').forEach(d => { if (d) ut.push(d); }); });
+    if (ord.length > 1) ut.push(ord.join(' '));
+    return ut;
+  }
+
+  // personer: [{ navn, sjekk }] der sjekk er navnelisteSjekk_ for personen. En person med egennavn
+  // står oppført når listen har navnet fra bestillingen, eller et av etternavnene (lagt til for
+  // hånd). Hvert navn på listen teller for én person. ekstra: navn ingen person står bak.
+  function dekning(liste, personer) {
+    const igjen = {};
+    liste.forEach(n => { const k = nokkel(n); igjen[k] = (igjen[k] || 0) + 1; });
+    const ta = navn => { const k = nokkel(navn); if (k && igjen[k] > 0) { igjen[k]--; return true; } return false; };
+    const med = personer.filter(p => p.sjekk && p.sjekk.status !== 'ingen');
+    const oppfort = new Set();
+    med.forEach(p => { if (p.sjekk.navn && ta(p.sjekk.navn)) oppfort.add(p); });
+    med.forEach(p => {
+      if (oppfort.has(p)) return;
+      const s = p.sjekk;
+      if ((s.navn ? [s.navn] : []).concat((s.skrivefeil || []).map(f => f.etternavn), etternavn(p.navn)).some(n => ta(n))) oppfort.add(p);
+    });
+    const mangler = med.filter(p => !oppfort.has(p)).map(p => {
+      const s = p.sjekk, ord = ren(p.navn).split(' '), feil = s.skrivefeil || [];
+      return {
+        navn: p.navn,
+        forslag: s.navn || (feil[0] && feil[0].etternavn) || (ord.length > 1 ? ord[ord.length - 1] : ''),
+        grunn: feil.length ? feil.map(f => '«' + f.egennavn + '» ligner etternavnet ' + f.etternavn).join(', ')
+          : s.status === 'uten-etternavn' ? 'oppga ikke etternavn'
+          : s.status === 'utenfor' ? 'egennavnet ' + (s.utenfor || []).map(n => '«' + n + '»').join(', ') + ' er ikke etternavnet'
+          : 'står ikke på listen'
+      };
+    });
+    const ekstra = {};
+    Object.keys(igjen).forEach(k => { if (igjen[k] > 0) ekstra[k] = igjen[k]; });
+    return { oppfort: oppfort.size, totalt: med.length, mangler, ekstra };
+  }
+
+  const STIL = '.nl{display:grid;gap:10px}.nl-status{margin:0;font-weight:700}.nl-status.nl-obs{color:var(--fare,#b3261e)}' +
+    '.nl-mangler{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}.nl-hint{margin:0;color:var(--dempet,#6b6b6b);font-size:13px}' +
+    '.nl-legg-til{display:flex;gap:8px;align-items:center}.nl-legg-til input{flex:1;min-width:0;text-align:left;text-transform:uppercase}' +
+    '.nl-info{margin:0;font-size:13px}.nl-info:empty{display:none}.nl-liste{margin:0;padding:0;list-style:none}' +
+    '.nl-liste.nl-kolonner{columns:2 300px;column-gap:24px}.nl-liste li{display:flex;align-items:center;gap:8px;padding:2px 4px;border-radius:4px;break-inside:avoid}' +
+    '.nl-liste li.nl-ny{background:var(--flate,#f6f6f6);outline:1px solid var(--dempet,#6b6b6b)}.nl-nr{min-width:2.2em;text-align:right;color:var(--dempet,#6b6b6b);font-size:13px}' +
+    '.nl-navn{font-weight:600;letter-spacing:.02em}.nl-liste small{color:var(--dempet,#6b6b6b);font-size:12px}.nl-knapper{margin-left:auto;display:flex;gap:4px}' +
+    '.nl button.nl-knapp{border:1px solid var(--linje,#e3e3e3);background:#fff;color:inherit;border-radius:5px;padding:3px 8px;min-width:30px;min-height:28px;cursor:pointer;font-weight:600;font-size:13px;line-height:1}' +
+    '.nl button.nl-knapp[disabled]{opacity:.35;cursor:default}.nl-mangler .nl-knapp{margin-left:6px}.nl-tom{color:var(--dempet,#6b6b6b)}';
+
+  // Redigeringen, felles for klesansvarlig (før stenging) og personalsiden. el er sidens el().
+  // valg: { liste, personer, endret(navn), kolonner }. Gir { rot, hent(), dekning() }.
+  function redigering(el, valg) {
+    if (typeof document !== 'undefined' && !document.getElementById('nl-stil')) document.head.append(el('style', { id: 'nl-stil' }, STIL));
+    const navn = linjer(valg.liste), personer = valg.personer || [];
+    let markert = -1, melding = '';
+    const status = el('p', { class: 'nl-status', role: 'status' });
+    const mangler = el('ul', { class: 'nl-mangler' });
+    const felt = el('input', { type: 'text', maxlength: '60', placeholder: 'ETTERNAVN', autocomplete: 'off', 'aria-label': 'Navn som skal legges til' });
+    const info = el('p', { class: 'nl-info', role: 'status' });
+    const ol = el('ol', { class: 'nl-liste' + (valg.kolonner ? ' nl-kolonner' : '') });
+    const endret = () => { if (valg.endret) valg.endret(navn.slice()); };
+    function leggTil(n) {
+      n = ren(n);
+      if (!n) return;
+      const i = plass(navn, n);
+      navn.splice(i, 0, n); markert = i;
+      melding = n + ' er satt inn som nr. ' + (i + 1) + (i > 0 ? ', under ' + navn[i - 1] : ', øverst') +
+        (i < navn.length - 1 ? ' og over ' + navn[i + 1] : '') + '. Flytt med pilene hvis det skal stå et annet sted.';
+      tegn(); endret();
+      const li = ol.children[i];
+      if (li && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
+    }
+    function flytt(i, d) {
+      const j = i + d;
+      if (j < 0 || j >= navn.length) return;
+      const t = navn[i]; navn[i] = navn[j]; navn[j] = t; markert = j; melding = '';
+      tegn(); endret();
+      const b = ol.children[j] && ol.children[j].querySelector(d < 0 ? '.nl-opp' : '.nl-ned');
+      if (b && !b.disabled) b.focus();
+    }
+    function fjern(i) { melding = navn.splice(i, 1)[0] + ' er fjernet fra listen.'; markert = -1; tegn(); endret(); }
+    function tegn() {
+      const d = dekning(navn, personer), obs = d.oppfort < d.totalt;
+      status.textContent = d.totalt ? (obs ? 'OBS! ' : '') + d.oppfort + '/' + d.totalt + ' egennavn står oppført' : '';
+      status.className = 'nl-status' + (obs ? ' nl-obs' : '');
+      status.hidden = !d.totalt;
+      mangler.textContent = '';
+      d.mangler.forEach(m => mangler.append(el('li', null, el('b', { text: m.navn }), ': ' + m.grunn + '.',
+        m.forslag ? el('button', { type: 'button', class: 'nl-knapp', onclick: () => leggTil(m.forslag) }, 'Legg til ' + m.forslag) : null)));
+      mangler.hidden = !d.mangler.length;
+      // «lagt til» på navn ingen bestilling står bak (de nederste av like navn).
+      const ekstra = Object.assign({}, d.ekstra), lagtTil = navn.map(() => false);
+      for (let i = navn.length - 1; i >= 0; i--) { const k = nokkel(navn[i]); if (ekstra[k] > 0) { ekstra[k]--; lagtTil[i] = true; } }
+      ol.textContent = '';
+      navn.forEach((n, i) => ol.append(el('li', { class: i === markert ? 'nl-ny' : null },
+        el('span', { class: 'nl-nr', text: (i + 1) + '.' }), el('span', { class: 'nl-navn', text: n }),
+        lagtTil[i] ? el('small', { text: 'lagt til' }) : null,
+        el('span', { class: 'nl-knapper' },
+          el('button', { type: 'button', class: 'nl-knapp nl-opp', 'aria-label': 'Flytt ' + n + ' opp', disabled: i === 0, onclick: () => flytt(i, -1) }, '↑'),
+          el('button', { type: 'button', class: 'nl-knapp nl-ned', 'aria-label': 'Flytt ' + n + ' ned', disabled: i === navn.length - 1, onclick: () => flytt(i, 1) }, '↓'),
+          el('button', { type: 'button', class: 'nl-knapp nl-fjern', 'aria-label': 'Fjern ' + n, onclick: () => fjern(i) }, '×')))));
+      if (!navn.length) ol.append(el('li', { class: 'nl-tom', text: 'Ingen navn på listen ennå.' }));
+      info.textContent = melding;
+    }
+    const leggTilKnapp = el('button', { type: 'button', class: 'knapp', onclick: () => { leggTil(felt.value); felt.value = ''; felt.focus(); } }, 'Legg til');
+    felt.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); leggTilKnapp.click(); } });
+    const rot = el('div', { class: 'nl' }, status, mangler,
+      el('p', { class: 'nl-hint', text: 'Vanlig rekkefølge er lengst til kortest, og alfabetisk der lengden er lik. Et navn som legges til, settes inn der det passer best med rekkefølgen listen har. Flytt med pilene.' }),
+      el('div', { class: 'nl-legg-til' }, felt, leggTilKnapp), info, ol);
+    tegn();
+    return { rot, hent: () => navn.slice(), dekning: () => dekning(navn, personer) };
+  }
+
+  return { ren, liste, plass, regel, ryggrad, dekning, etternavn, redigering };
+})();
+/* navnelisteRekke_ SLUTT */
+
   function kolBokstav(c) {
     let s = '';
     for (; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + ((c - 1) % 26)) + s;
@@ -670,21 +858,17 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     for (let i = 10; i < totalRad; i++) totalSum += Number((formler[i + ',12'] || {}).v || 0);
     formel(totalRad, 12, '=SUM(L10:L' + (totalRad - 1) + ')', totalSum);
 
-    // 2 - NAVNELISTE: klesansvarligs rekkefølge, så resten (ett navn per person) alfabetisk.
-    // Per person bare egennavnet som er likt etternavnet (navnelisteSjekk_).
+    // 2 - NAVNELISTE: klesansvarligs rekkefølge (der personalet også legger til navn), og navnet
+    // fra hver bestilling som ikke står der satt inn der det passer (navnelisteRekke_; uten
+    // lagret rekkefølge lengst til kortest). Per person bare egennavnet som er likt etternavnet
+    // (navnelisteSjekk_). Google-arket (Code.gs) har fortsatt rekkefølgen, så resten alfabetisk.
     sett(totalRad + 1, 2, '2 - NAVNELISTE'); sammenslatt.push('B' + (totalRad + 1) + ':C' + (totalRad + 1));
     sett(totalRad + 2, 2, 'Navneliste i ønsket rekkeføge'); sammenslatt.push('B' + (totalRad + 2) + ':C' + (totalRad + 2));
     const perOrdre = {};
     linjer.forEach(l => { (perOrdre[l.ordre] = perOrdre[l.ordre] || { person: l.person, linjer: [] }).linjer.push(l); });
     const perPerson = {};
     Object.keys(perOrdre).forEach(k => { const n = navnelisteSjekk_(perOrdre[k].person, perOrdre[k].linjer).navn; if (n) perPerson[k] = n; });
-    const onsket = String(cr.navnerekkefolge || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-    const brukt = {};
-    onsket.forEach(n => { brukt[n.toLowerCase()] = true; });
-    const resten = Object.keys(perPerson).map(k => perPerson[k])
-      .filter(n => { const k = n.toLowerCase(); if (brukt[k]) return false; brukt[k] = true; return true; })
-      .sort((a, b) => a.localeCompare(b, 'nb'));
-    onsket.concat(resten).forEach((n, i) => {
+    navnelisteRekke_.liste(cr.navnerekkefolge, Object.keys(perPerson).map(k => perPerson[k])).forEach((n, i) => {
       const rr = totalRad + 3 + i;
       sett(rr, 2, n); sammenslatt.push('B' + rr + ':C' + rr);
     });
@@ -713,7 +897,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
   /** Filnavn som Google-arket gir ved nedlasting: «Bestillingsskjema, <gruppe>.xlsx». */
   const filnavn = gruppenavn => ('Bestillingsskjema, ' + gruppenavn).slice(0, 99).replace(/[\\/:*?"<>|]/g, '-') + '.xlsx';
 
-  rot.FrostlineSkjema = { lagRutenett, tilExcel, filnavn, navnelisteSjekk: navnelisteSjekk_ };
+  rot.FrostlineSkjema = { lagRutenett, tilExcel, filnavn, navnelisteSjekk: navnelisteSjekk_, navnelisteRekke: navnelisteRekke_ };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>/* Standardmeldinger til gruppene (Messenger), 2026-12-01.
@@ -1932,7 +2116,7 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     const rot = $('g-trykk'); rot.textContent = '';
     const cr = sjekk(await sb.rpc('hent_cr_data', { lenke: g.lenkekode, kode: g.cr_kode }));
     if (S.valgt !== g) return;
-    visNavnsjekk(cr);
+    visNavnsjekk(g, cr);
     visKlar(g, cr);
     visTrykkvalg(g, cr);
     await visMeldinger(g, cr);
@@ -2049,28 +2233,43 @@ function navnelisteSjekk_(fulltNavn, linjer) {
     };
   }
 
-  // Navnelisten: bare egennavn likt etternavnet kommer med (FrostlineSkjema.navnelisteSjekk).
-  // Viser hvem som får hvilket navn, og flagger mulige skrivefeil og personer uten etternavn.
-  function visNavnsjekk(cr) {
+  // Navnelisten (2026-12-14): listen slik den blir, med klesansvarligs rekkefølge og navnet fra hver
+  // bestilling som mangler i den satt inn der det passer (FrostlineSkjema.navnelisteRekke). Personalet
+  // legger til navn som mangler (forslag til plass ut fra rekkefølgen listen har), flytter og fjerner,
+  // og lagrer den som klesansvarligs navnerekkefølge (sett_navnerekkefolge med gruppens CR-kode).
+  // Under: hvem som har egennavn som ikke er etternavnet (FrostlineSkjema.navnelisteSjekk).
+  function visNavnsjekk(g, cr) {
     const rot = $('g-navnsjekk'); rot.textContent = '';
-    const sjekkNavn = window.FrostlineSkjema.navnelisteSjekk;
-    const rader = (cr.bestillinger || []).map(b => ({ b, s: sjekkNavn(b.navn, b.linjer) })).filter(x => x.s.status !== 'ingen');
-    if (!rader.length) return;
-    const flagg = rader.filter(x => x.s.skrivefeil.length || x.s.status === 'uten-etternavn');
-    const paa = rader.filter(x => x.s.navn).length;
-    rot.append(el('p', { class: flagg.length ? 'status feil' : 'hint',
-      text: paa + ' av ' + rader.length + ' med egennavn står på navnelisten (bare egennavn likt etternavnet).' + (flagg.length ? ' ' + flagg.length + ' bør sjekkes.' : '') }));
-    const vis = rader.filter(x => x.s.status !== 'ok' || x.s.skrivefeil.length || x.s.utenfor.length);
+    const { navnelisteSjekk: sjekkNavn, navnelisteRekke: rekke } = window.FrostlineSkjema;
+    const personer = (cr.bestillinger || []).map(b => ({ navn: b.navn, sjekk: sjekkNavn(b.navn, b.linjer) }));
+    const start = rekke.liste(cr.navnerekkefolge, personer.map(p => p.sjekk.navn).filter(Boolean));
+    if (cr.anonymisert || (!start.length && !personer.some(p => p.sjekk.status !== 'ingen'))) return;
+    const lagre = el('button', { type: 'button', class: 'knapp hoved', id: 'g-nl-lagre', disabled: true }, 'Lagre navnelisten');
+    const lagreStatus = el('p', { class: 'status', id: 'g-nl-status' });
+    const tittel = el('h3', { text: 'Navnelisten (' + start.length + ' navn)' });
+    const red = rekke.redigering(el, { liste: start, personer, kolonner: true,
+      endret: navn => { tittel.textContent = 'Navnelisten (' + navn.length + ' navn)'; lagre.disabled = false; lagreStatus.textContent = 'Ikke lagret ennå.'; lagreStatus.className = 'status feil'; } });
+    lagre.onclick = async () => {
+      lagre.disabled = true; lagreStatus.textContent = 'Lagrer …'; lagreStatus.className = 'status';
+      try {
+        const svar = sjekk(await sb.rpc('sett_navnerekkefolge', { lenke: g.lenkekode, kode: g.cr_kode, tekst: red.hent().join('\n') }));
+        cr.navnerekkefolge = svar.navnerekkefolge;
+        lagreStatus.textContent = 'Lagret. Bestillingsskjemaet og klesansvarlig-siden bruker listen nå.'; lagreStatus.className = 'status ok';
+      } catch (e) { lagre.disabled = false; lagreStatus.textContent = 'Kunne ikke lagre: ' + e.message; lagreStatus.className = 'status feil'; }
+    };
+    rot.append(tittel, red.rot, el('div', { class: 'rad' }, lagre), lagreStatus);
+    const vis = personer.filter(p => p.sjekk.status !== 'ingen' && (p.sjekk.status !== 'ok' || p.sjekk.skrivefeil.length || p.sjekk.utenfor.length));
     if (!vis.length) return;
     const merknad = s => s.skrivefeil.length ? 'Sjekk stavingen: ' + s.skrivefeil.map(f => f.egennavn + ' / ' + f.etternavn).join(', ')
-      : s.status === 'uten-etternavn' ? 'Oppga ikke etternavn' : s.status === 'utenfor' ? 'Ikke på navnelisten' : 'Ekstra navn, ikke på listen';
-    rot.append(el('div', { class: 'tabell' }, el('table', {},
-      el('thead', {}, el('tr', {}, el('th', { text: 'Bestilt av' }), el('th', { text: 'På navnelisten' }), el('th', { text: 'Andre egennavn' }), el('th', { text: '' }))),
-      el('tbody', {}, vis.map(x => el('tr', {},
-        el('td', { text: x.b.navn }), el('td', { text: x.s.navn || '–' }),
-        el('td', { text: x.s.utenfor.concat(x.s.skrivefeil.map(f => f.egennavn)).join(', ') || '–' }),
-        el('td', { class: x.s.skrivefeil.length || x.s.status === 'uten-etternavn' ? 'status feil' : 'hint', text: merknad(x.s) })
-      ))))));
+      : s.status === 'uten-etternavn' ? 'Oppga ikke etternavn' : s.status === 'utenfor' ? 'Ikke etternavnet' : 'Ekstra navn';
+    rot.append(el('details', { class: 'nl-egennavn' }, el('summary', { text: 'Egennavn som ikke er etternavnet (' + vis.length + ')' }),
+      el('div', { class: 'tabell' }, el('table', {},
+        el('thead', {}, el('tr', {}, el('th', { text: 'Bestilt av' }), el('th', { text: 'Etternavn fra bestillingen' }), el('th', { text: 'Andre egennavn' }), el('th', { text: '' }))),
+        el('tbody', {}, vis.map(p => el('tr', {},
+          el('td', { text: p.navn }), el('td', { text: p.sjekk.navn || '–' }),
+          el('td', { text: p.sjekk.utenfor.concat(p.sjekk.skrivefeil.map(f => f.egennavn)).join(', ') || '–' }),
+          el('td', { class: p.sjekk.skrivefeil.length || p.sjekk.status === 'uten-etternavn' ? 'status feil' : 'hint', text: merknad(p.sjekk) })
+        )))))));
   }
   $('til-oversikt').addEventListener('click', visOversikt);
 
