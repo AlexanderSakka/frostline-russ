@@ -62,6 +62,45 @@
   #navnDel p { margin: 0 0 8px; }
   #status { padding: 8px 16px; border-top: 1px solid var(--line); min-height: 36px; }
   .feil { color: #b00020; }
+  .merke.borte { background: #fde2e2; color: #8a1c1c; }
+  #canvaKobling { padding: 8px 16px; margin: 0; border-bottom: 1px solid var(--line); background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  #koblSteg { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; width: 100%; }
+  #koblSteg ol { margin: 0; padding-left: 20px; flex-basis: 100%; }
+  #koblAdresse { flex: 1; min-width: 280px; }
+  /* Før og etter: én endring om gangen. */
+  #gjennom { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #gjennom .ramme { background: #fff; border-radius: 10px; width: min(1100px, 100%); max-height: 100%; overflow: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+  #gjTopp { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  #gjTopp h2 { margin: 0; font-size: 17px; flex: 1; }
+  #gjPrikker { display: flex; flex-wrap: wrap; gap: 4px; }
+  .prikk { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  .prikk.ja { background: #dff3e4; border-color: #8cc99e; color: #1e6b36; }
+  .prikk.nei { background: var(--soft); color: var(--mute); text-decoration: line-through; }
+  .prikk.folger { background: #fdf0d5; border-color: #e8c98a; color: #8a5a00; }
+  .prikk.na { outline: 3px solid var(--ink); outline-offset: 1px; }
+  #gjPar { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  #gjPar figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  #gjPar figcaption { font-size: 13px; color: var(--mute); }
+  #gjPar figcaption strong { color: var(--ink); font-size: 15px; margin-right: 6px; }
+  #gjPar .bilde { height: min(46vh, 440px); display: flex; align-items: center; justify-content: center; background: var(--soft); border-radius: 6px; overflow: hidden; }
+  #gjPar .bilde img { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; }
+  #gjPar .tom { color: var(--mute); padding: 12px; text-align: center; }
+  #gjPar .navn { font-size: 14px; }
+  #gjHva { margin: 0; font-size: 15px; }
+  #gjAvgjort { margin: 0; color: var(--mute); }
+  #gjValg { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  #gjValg span { display: flex; gap: 8px; flex-wrap: wrap; }
+  #gjValg button { padding: 9px 16px; }
+  #gjValg button.valgt { box-shadow: 0 0 0 3px #8cc99e; }
+  #gjNei.valgt { box-shadow: 0 0 0 3px var(--line); }
+  #gjListe { margin: 0; padding-left: 0; list-style: none; }
+  #gjListe li { padding: 5px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  #gjListe li.ja::before { content: '✓ '; color: #1e6b36; }
+  #gjListe li.nei::before { content: '✗ '; color: var(--mute); }
+  #gjListe li.apen::before { content: '• '; color: #b00020; }
+  #gjListe li.folger::before { content: '→ '; color: #8a5a00; }
+  #gjSlutt .knapper { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  @media (max-width: 700px) { #gjPar { grid-template-columns: 1fr; } #gjPar .bilde { height: 32vh; } }
 </style>
 </head>
 <body>
@@ -69,14 +108,29 @@
   <a id="tilbake" class="knapp" hidden>Tilbake til gruppen</a>
   <h1>Canva-bilder</h1>
   <label class="felt">Gruppe <select id="gruppe"><option value="">Velg gruppe …</option></select></label>
-  <label class="felt">Canva-PDF <input type="file" id="pdf" accept="application/pdf"></label>
+  <button id="hentCanva" class="hoved" hidden title="Henter gruppens design rett fra Canva-lenken">Hent fra Canva</button>
+  <label class="felt"><span id="pdfTekst">Canva-PDF</span> <input type="file" id="pdf" accept="application/pdf"></label>
   <button id="tegn" disabled>Tegn ny boks</button>
+  <button id="seIgjen" hidden>Før og etter</button>
   <button id="lagre" class="hoved" disabled>Lagre bilder</button>
   <a id="neste" class="knapp hoved" hidden>Neste: gå til gruppen</a>
 </header>
 <div id="ferdig" role="status" hidden><strong id="ferdigTekst"></strong><a id="ferdigNeste" class="knapp hoved">Neste: gå til gruppen</a></div>
 <p id="canvaInfo" hidden style="padding:8px 16px;margin:0;border-bottom:1px solid var(--line)"></p>
-<p id="hjelp">I Canva: Del → Last ned → PDF. Velg gruppen og PDF-en. Hvert plagg blir ett bilde. Gi logoene og trykkene navn til høyre. Klikk en boks for å rette plagg eller farge. «Tegn ny boks» for et plagg som mangler. Er designet endret, last opp PDF-en på nytt: da ser du hva som er nytt, og godkjenner det før det kommer i bestillingsskjemaet.</p>
+<div id="canvaKobling" hidden>
+  <span id="koblingTekst"></span>
+  <button id="koblCanva" type="button" hidden>Koble til Canva</button>
+  <div id="koblSteg" hidden>
+    <ol>
+      <li><a id="koblLenke" target="_blank" rel="noopener noreferrer">Åpne Canva</a>, logg inn med Canva-kontoen designene ligger i, og trykk Tillat.</li>
+      <li>Fanen ender på en side som ikke laster (adressen begynner med http://127.0.0.1). Det er riktig. Kopier hele adressen fra adressefeltet der.</li>
+      <li>Lim den inn her og trykk Fullfør.</li>
+    </ol>
+    <input type="text" id="koblAdresse" placeholder="http://127.0.0.1:8976/callback?code=…" autocomplete="off" spellcheck="false" aria-label="Adressen fra fanen som ikke lastet">
+    <button id="koblFullfor" type="button" class="hoved">Fullfør</button>
+  </div>
+</div>
+<p id="hjelp">I Canva: Del → Last ned → PDF. Velg gruppen og PDF-en. Hvert plagg blir ett bilde. Gi logoene og trykkene navn til høyre. Klikk en boks for å rette plagg eller farge. «Tegn ny boks» for et plagg som mangler. Er designet endret, last opp PDF-en på nytt: da går du gjennom endringene én og én, før og etter, og sier ja eller nei til hver. Ingenting er godkjent på forhånd, og det som er bestilt, blir stående.</p>
 <main>
   <section id="arkfelt"><div id="arkinnhold"><canvas id="ark"></canvas></div></section>
   <aside>
@@ -106,6 +160,28 @@
   </aside>
 </main>
 <div id="status"></div>
+<div id="gjennom" role="dialog" aria-modal="true" aria-labelledby="gjTittel" hidden>
+  <div class="ramme">
+    <div id="gjTopp"><h2 id="gjTittel"></h2><span id="gjMerke" class="merke"></span><button id="gjLukk" type="button">Tilbake til arket</button></div>
+    <div id="gjPrikker" aria-label="Alle endringene"></div>
+    <div id="gjPar">
+      <figure id="gjFor"><figcaption><strong>Før</strong>i bestillingsskjemaet nå</figcaption><div class="bilde"></div><div class="navn"></div></figure>
+      <figure id="gjEtter"><figcaption><strong>Etter</strong>i det nye designet</figcaption><div class="bilde"></div><div class="navn"></div></figure>
+    </div>
+    <p id="gjHva"></p>
+    <p id="gjAvgjort"></p>
+    <div id="gjValg">
+      <button id="gjForrige" type="button">← Forrige</button>
+      <span><button id="gjNei" type="button">Nei, ikke ta med</button><button id="gjJa" type="button" class="hoved">Godkjenn</button></span>
+      <button id="gjNeste" type="button">Neste →</button>
+    </div>
+    <div id="gjSlutt" hidden>
+      <p id="gjOppsum"></p>
+      <ul id="gjListe"></ul>
+      <div class="knapper"><button id="gjForrigeSlutt" type="button">← Forrige</button><button id="gjForsteApne" type="button" class="hoved">Gå til den første som ikke er bestemt</button><button id="gjLagre" type="button" class="hoved"></button></div>
+    </div>
+  </div>
+</div>
 
 <script id="kjerne">
 /* Kjernen: ren logikk uten DOM, så test.mjs kan kjøre den i node. */
@@ -178,6 +254,48 @@ function inni(a, b) { // hvor stor del av a som ligger i b
 function union(a, b) {
   var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
   return { x: x, y: y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+}
+
+// ftmerch-leseren (Canva-lenken, 2026-12-15): ftmerch sine plagg og farger med navnene her.
+// Første navn er det ftmerch mener; dame eller herre er sidens eget valg der tegningen er den samme.
+var FTMERCH_PLAGG = { hoodie: ['Hoodie'], zip_hoodie: ['Zip-hoodie'], crewneck: ['Crewneck'], longsleeve: ['Longsleeve', 'Longsleeve dame'],
+  tshirt: ['T-skjorte'], singlet: ['Singlet'], tanktop: ['Singlet'], pique: ['Piqué'], unisex_sweatpants: ['Bukse herre', 'Bukse dame'],
+  womens_sweatpants: ['Bukse dame'], unisex_shorts: ['Shorts herre', 'Shorts dame'], womens_shorts: ['Shorts dame'], boxer: ['Bokser'],
+  womens_briefs: ['Truse'], headband: ['Pannebånd'] };
+var FTMERCH_FARGE = { 'Grå': 'Grey', 'Navy': 'Navy', 'Hvit': 'Hvit' };
+// Plaggene som bare finnes i hvitt (ftmerch white-only.js): ftmerch sin fargeleser kan ta feil på dem,
+// og ftmerch selv stoler ikke på den der, så sidens farge står.
+var FTMERCH_HVITE = ['longsleeve', 'tshirt', 'singlet', 'tanktop', 'pique'];
+function snittAreal(a, b) {
+  return Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+}
+// enheter: ftmerch sine plagg (analyseSheet) i arkets piksler, { x, y, w, h, garment, color }.
+// Hvert plagg til boksen det dekker mest: plagget og fargen derfra (svart blir stående der siden så
+// svart og ftmerch sier mørkt). Et plagg uten boks blir en ny boks. Gir det som ble rettet og nye.
+function ftmerchPaBokser(bokser, enheter) {
+  var rettet = [], nye = [], brukt = [];
+  enheter.forEach(function (u) {
+    var fam = FTMERCH_PLAGG[u.garment];
+    if (!fam || !(u.w > 0 && u.h > 0)) return;
+    var hvit = FTMERCH_HVITE.indexOf(u.garment) >= 0, farge = hvit ? '' : FTMERCH_FARGE[u.color] || '';
+    var best = null, bestD = 0;
+    bokser.concat(nye).forEach(function (b) {
+      var d = snittAreal(u, b) / Math.max(1, Math.min(areal(u), areal(b)));
+      if (d > bestD) { bestD = d; best = b; }
+    });
+    if (!best || bestD < 0.3) {
+      nye.push(svartTillatt({ x: u.x, y: u.y, w: u.w, h: u.h, produkt: fam[0], farge: hvit ? 'Hvit' : farge || 'Grey', logo: '', backprint: '', ftmerch: u.garment }));
+      return;
+    }
+    if (brukt.indexOf(best) >= 0) return;
+    brukt.push(best);
+    var produkt = fam.indexOf(best.produkt) >= 0 ? best.produkt : fam[0];
+    var nyFarge = !farge ? best.farge : farge === 'Navy' && best.farge === 'Svart' ? 'Svart' : farge;
+    nyFarge = svartTillatt({ produkt: produkt, farge: nyFarge }).farge;
+    if (produkt !== best.produkt || nyFarge !== best.farge) rettet.push({ fra: best.produkt + ' ' + best.farge, til: produkt + ' ' + nyFarge });
+    best.produkt = produkt; best.farge = nyFarge; best.ftmerch = u.garment;
+  });
+  return { rettet: rettet, nye: nye };
 }
 
 // Forslag: flater, småbiter som ligger inni et plagg slått sammen med det,
@@ -909,6 +1027,19 @@ function tilstand(b, alle) {
   if (!b.rad.aktiv) return 'tilbake';
   return b.nyttBilde || nyttNavn(b, alle) ? 'endret' : 'uendret';
 }
+// Endringene som gjennomgås før og etter, i arkets rekkefølge, så det som er borte fra designet.
+// 'navn' er et plagg der bare navnet endres: det følger av et annet valg (et nytt trykk på samme
+// plagg som er godkjent, eller et navn gitt på siden) og velges ikke for seg.
+function endringsliste(bokser, borte) {
+  var ut = [];
+  bokser.forEach(function (b, i) {
+    var t = tilstand(b, bokser);
+    if (t !== 'uendret') ut.push({ o: b, i: i, t: t === 'endret' && !b.nyttBilde ? 'navn' : t });
+  });
+  (borte || []).forEach(function (g) { ut.push({ o: g, t: 'borte' }); });
+  return ut;
+}
+function uavgjort(e) { return e.t !== 'navn' && !e.o.avgjort; }
 
 // Plaggraden(e) en ny boks blir til. Plagg er unisex som standard (2026-12-02, Mathilde). Bukse
 // og shorts bestilles som dame eller herre i alle grupper, så den andre utgaven lages med
@@ -978,6 +1109,11 @@ function filnavn(bokser) {
 }
 </script>
 
+<script id="ftmerch-leser">// Laget av russeklaer/canva-bilder/lag-leser.mjs fra ftmerch src/lib/canva-extract.js. Ikke rediger:
+// kjør node russeklaer/canva-bilder/lag-leser.mjs når ftmerch-leseren endres.
+var FtmerchLeser=(()=>{var __defProp=Object.defineProperty;var __getOwnPropDesc=Object.getOwnPropertyDescriptor;var __getOwnPropNames=Object.getOwnPropertyNames;var __hasOwnProp=Object.prototype.hasOwnProperty;var __export=(target,all)=>{for(var name in all)__defProp(target,name,{get:all[name],enumerable:true})};var __copyProps=(to,from,except,desc)=>{if(from&&typeof from==="object"||typeof from==="function"){for(let key of __getOwnPropNames(from))if(!__hasOwnProp.call(to,key)&&key!==except)__defProp(to,key,{get:()=>from[key],enumerable:!(desc=__getOwnPropDesc(from,key))||desc.enumerable})}return to};var __toCommonJS=mod=>__copyProps(__defProp({},"__esModule",{value:true}),mod);var canva_extract_exports={};__export(canva_extract_exports,{HOOD_REL_W_MAX:()=>HOOD_REL_W_MAX,HOOD_REL_Y_MAX:()=>HOOD_REL_Y_MAX,HOOD_SIDE_OFFSET_MIN:()=>HOOD_SIDE_OFFSET_MIN,PAGE_GAP_FRAC:()=>PAGE_GAP_FRAC,PAIR_TOP_OFFSET_MAX:()=>PAIR_TOP_OFFSET_MAX,PAIR_X_OVERLAP_MIN:()=>PAIR_X_OVERLAP_MIN,PAIR_Y_OVERLAP_MIN:()=>PAIR_Y_OVERLAP_MIN,SINGLE_VIEW_BACK_MIN:()=>SINGLE_VIEW_BACK_MIN,SINGLE_VIEW_FRONT_MAX:()=>SINGLE_VIEW_FRONT_MAX,VIEW_GAP_MIN:()=>VIEW_GAP_MIN,VIEW_PAIR_GAP_MAX:()=>VIEW_PAIR_GAP_MAX,analyseSheet:()=>analyseSheet,assignMockupUnits:()=>assignMockupUnits,assignRoles:()=>assignRoles,buildHoodTexts:()=>buildHoodTexts,buildPlacements:()=>buildPlacements,classifyFills:()=>classifyFills,clusterViews:()=>clusterViews,elementBox:()=>elementBox,fitResize:()=>fitResize,garmentByMockupAsset:()=>garmentByMockupAsset,garmentCandidatesByMockupAsset:()=>garmentCandidatesByMockupAsset,garmentCorrectionsFor:()=>garmentCorrectionsFor,garmentLabelsFromTexts:()=>garmentLabelsFromTexts,garmentVotesByMockupAsset:()=>garmentVotesByMockupAsset,hoodSidesByGarment:()=>hoodSidesByGarment,hoodTextsByGarment:()=>hoodTextsByGarment,hoodedGarmentFix:()=>hoodedGarmentFix,hostFor:()=>hostFor,isHoodOccurrence:()=>isHoodOccurrence,isHoodTextCandidate:()=>isHoodTextCandidate,labelledTexts:()=>labelledTexts,looksLikeHoodBadge:()=>looksLikeHoodBadge,mockupGarment:()=>mockupGarment,mockupGarmentScored:()=>mockupGarmentScored,mockupPairScore:()=>mockupPairScore,pageOfElement:()=>pageOfElement,parseCanvaLink:()=>parseCanvaLink,primaryHoodText:()=>primaryHoodText,productForLabel:()=>productForLabel,registryCorrectionsFor:()=>registryCorrectionsFor,resolveMockups:()=>resolveMockups,sideBySideScore:()=>sideBySideScore,slotHintFor:()=>slotHintFor,slugFromTitle:()=>slugFromTitle,splitUnstockedPlacements:()=>splitUnstockedPlacements,stackPages:()=>stackPages,viewPairScore:()=>viewPairScore});var MOCKUP_GARMENTS={"MAGzybl8en4":"zip_hoodie","MAGzyfIQkf8":"zip_hoodie","MAGzyafKLGo":"hoodie","MAGzycH4ZNg":"hoodie","MAGzyYJyAU8":"crewneck","MAHH2tjHODg":"crewneck","MAGzydh0WMM":"crewneck","MAGzyeuBW1c":"longsleeve","MAHH2lmQLRg":"tshirt","MAHH2zOhJAI":"tshirt","MAGzyUO7CjY":"singlet","MAHR41h-miY":"singlet","MAGH7ov-co0":"headband","MAHHy4-E34A":"unisex_sweatpants","MAHHy5I-K20":"unisex_sweatpants","MAG0XcvfcfU":"unisex_sweatpants","MAG0XVkAKLw":"unisex_sweatpants","MAHHy5xGR8I":"unisex_shorts","MAHHy40lHT4":"unisex_shorts"};function registryGarment(assetId){return assetId&&Object.prototype.hasOwnProperty.call(MOCKUP_GARMENTS,assetId)?MOCKUP_GARMENTS[assetId]:null}var MOCKUP_VIEWS={"MAGzydh0WMM":"front","MAHH2tjHODg":"back","MAHH2zOhJAI":"front","MAHH2lmQLRg":"back","MAHHy4-E34A":"front","MAHHy5I-K20":"front","MAG0XVkAKLw":"back","MAG0XcvfcfU":"back"};function registryView(assetId){return assetId&&Object.prototype.hasOwnProperty.call(MOCKUP_VIEWS,assetId)?MOCKUP_VIEWS[assetId]:null}var CONFIG={"hoodie":{"Grå":"","Navy":""},"zip_hoodie":{"Grå":"","Navy":""},"crewneck":{"Grå":"","Navy":""},"longsleeve":{"Hvit":""},"tshirt":{"Hvit":""},"singlet":{"Hvit":""},"tanktop":{"Hvit":""},"pique":{"Hvit":""},"unisex_sweatpants":{"Grå":"","Navy":""},"womens_sweatpants":{"Grå":"","Navy":""},"unisex_shorts":{"Grå":"","Navy":""},"womens_shorts":{"Grå":"","Navy":""},"headband":{"_":""},"boxer":{"_":""},"womens_briefs":{"_":""}};delete CONFIG._schema;function isStockedColor(productId,manifestColor){const byColor=productId?CONFIG[productId]:null;if(!byColor)return true;if(Object.prototype.hasOwnProperty.call(byColor,"_"))return true;return Object.prototype.hasOwnProperty.call(byColor,manifestColor)}var WHITE_ONLY_PRODUCTS=new Set(["longsleeve","tshirt","singlet","tanktop","ss_longsleeve","ss_womens_longsleeve","ss_tshirt","ss_womens_tshirt","ss_singlet","ss_womens_singlet","bc_singlet"]);function parseCanvaLink(raw){const s=String(raw||"").trim();if(!s)return null;const idMatch=/^D[a-zA-Z0-9_-]{10}$/.exec(s);if(idMatch)return{designId:s};let url;try{url=new URL(s.startsWith("http")?s:`https://${s}`)}catch{return null}const host=url.hostname.toLowerCase();if(host==="canva.link"||host.endsWith(".canva.link")){const id=url.pathname.replace(/^\/+|\/+$/g,"");return id?{shortlinkId:id}:null}if(host==="www.canva.com"||host==="canva.com"){const m=/\/design\/(D[a-zA-Z0-9_-]{10})(?:\/|$)/.exec(url.pathname);if(m)return{designId:m[1]}}return null}function slugFromTitle(title){const quoted=(String(title||"").match(/"([^"]+)"/)||[])[1];const base=quoted||String(title||"").replace(/KOLLEKSJON/i,"").trim();const slug=base.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[øØ]/g,"o").replace(/[åÅ]/g,"a").replace(/[æÆ]/g,"ae").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");return slug||null}var PAGE_GAP_FRAC=.25;function pageOfElement(el,pages=[]){if(el&&Number.isInteger(el.page_index)&&el.page_index>=1)return el.page_index;const pid=String(el&&el.element_id||"").split("-")[0];const hit=(pages||[]).findIndex(p=>p&&p.page_id===pid);return hit>=0?hit+1:1}function stackPages(pages,fills,richtexts){const dims=(pages||[]).map(p=>p&&p.dimension||null).filter(Boolean);const first=dims[0]||{width:1,height:1};if(dims.length<=1){return{fills:fills||[],richtexts:richtexts||[],page:first,canvas:first,offsets:[0],multiPage:false}}const gap=Math.max(...dims.map(d=>d.height))*PAGE_GAP_FRAC;const offsets=[];let top=0;for(const d of dims){offsets.push(top);top+=d.height+gap}const canvas={width:Math.max(...dims.map(d=>d.width)),height:top-gap};const shift=el=>{const n=pageOfElement(el,pages);const off=offsets[n-1]||0;const c=el.containerElement||{};const p=c.position||{};return{...el,page_index:n,containerElement:{...c,position:{...p,top:(p.top||0)+off}}}};return{fills:(fills||[]).map(shift),richtexts:(richtexts||[]).map(shift),page:first,canvas,offsets,multiPage:true}}var box=el=>{var _a,_b;const p=((_a=el.containerElement)==null?void 0:_a.position)||{};const d=((_b=el.containerElement)==null?void 0:_b.dimension)||{};return{left:p.left||0,top:p.top||0,width:d.width||0,height:d.height||0}};function elementBox(el){const b=box(el||{});return b.width>0&&b.height>0?b:null}function containedFraction(inner,outer){const ix=Math.max(0,Math.min(inner.left+inner.width,outer.left+outer.width)-Math.max(inner.left,outer.left));const iy=Math.max(0,Math.min(inner.top+inner.height,outer.top+outer.height)-Math.max(inner.top,outer.top));const innerArea=inner.width*inner.height;return innerArea>0?ix*iy/innerArea:0}var CONTAIN_MIN=.8;function classifyFills(fills){const imgs=(fills||[]).filter(f=>f.type==="image"&&f.element_id).map(f=>({assetId:f.asset_id,elementId:f.element_id,box:box(f)}));const artworks=new Map;const mockups=[];for(const f of imgs){const area=f.box.width*f.box.height;const container=imgs.find(o=>o!==f&&o.box.width*o.box.height>area*1.5&&containedFraction(f.box,o.box)>=CONTAIN_MIN);if(container){if(!artworks.has(f.assetId))artworks.set(f.assetId,[]);artworks.get(f.assetId).push({elementId:f.elementId,box:f.box})}else{mockups.push(f)}}return{artworks,mockups}}var LABEL_KEYWORDS=["PANNEBÅND","HODEBÅND","HEADBAND","ZIP","HOOD","HETTEGENSER","CREW","LONGSLEEVE","SKJORTE","SHIRT","SINGLET","TANKTOP","SHORTS","BUKSE","PIQUE","PIQUÉ","POLO"];function garmentLabelsFromTexts(richtexts){const labels=[];for(const rt of richtexts||[]){const text=(rt.regions||[]).map(r=>r.text||"").join("").trim();if(!text||text.length>30)continue;const upper=text.toUpperCase();if(LABEL_KEYWORDS.some(k=>upper.includes(k))){const clean=text.trim();if(!labels.some(l=>l.toUpperCase()===upper))labels.push(clean)}}return labels}function assignRoles(artworks){const stats=[...artworks.entries()].map(([assetId,occ])=>{const avgW=occ.reduce((n2,o)=>n2+o.box.width,0)/occ.length;const avgH=occ.reduce((n2,o)=>n2+o.box.height,0)/occ.length;const rep=occ.reduce((a,b)=>b.box.width*b.box.height>a.box.width*a.box.height?b:a);return{assetId,occurrences:occ.length,avgW,avgH,area:avgW*avgH,portrait:avgH>=avgW*.95,rep}});const byArea=[...stats].sort((a,b)=>b.area-a.area);const back=byArea.find(s=>s.portrait)||byArea[0]||null;const rest=stats.filter(s=>s!==back);const chestPool=rest.filter(s=>!s.portrait);const byUse=arr=>[...arr].sort((a,b)=>b.occurrences-a.occurrences||b.area-a.area);const chest=byUse(chestPool)[0]||byUse(rest)[0]||null;const roles=[];if(back)roles.push({...back,role:"back_print"});if(chest)roles.push({...chest,role:"chest_logo"});let n=0;for(const s of byUse(rest.filter(s2=>s2!==chest))){n+=1;roles.push({...s,role:`extra-${n}`})}return roles}function fitResize(artBox,page){const scaleW=page.width/artBox.width;const scaleH=page.height/artBox.height;return scaleH<=scaleW?{preserve_aspect_ratio:true,height:page.height}:{preserve_aspect_ratio:true,width:page.width}}function productForLabel(raw){const label=String(raw).toUpperCase();const womens=label.includes("DAME")||label.includes("JENTE");if(label.includes("PANNEBÅND")||label.includes("HODEBÅND")||label.includes("HEADBAND"))return"headband";if(label.includes("ZIP"))return"zip_hoodie";if(label.includes("HOOD")||label.includes("HETTEGENSER"))return"hoodie";if(label.includes("PIQUE")||label.includes("PIQUÉ")||label.includes("POLO"))return"pique";if(label.includes("CREW"))return"crewneck";if(label.includes("LONGSLEEVE"))return"longsleeve";if(label.includes("SKJORTE")||label.includes("SHIRT"))return"tshirt";if(label.includes("SINGLET")||label.includes("TANKTOP"))return"singlet";if(label.includes("SHORTS"))return womens?"womens_shorts":"unisex_shorts";if(label.includes("BUKSE"))return womens?"womens_sweatpants":"unisex_sweatpants";if(label.includes("BOKSER")||label.includes("BOXER"))return"boxer";if(label.includes("TRUSE")||label.includes("BRIEFS"))return"womens_briefs";return null}function labelledTexts(richtexts){const out=[];for(const rt of richtexts||[]){const text=(rt.regions||[]).map(r=>r.text||"").join("").trim();if(!text||text.length>30)continue;const pid=productForLabel(text);if(pid)out.push({text,productId:pid,box:box(rt)})}return out}function mockupGarmentScored(mockupBox,labels){let best=null;let bestScore=Infinity;for(const l of labels){const lcx=l.box.left+l.box.width/2;const dy=mockupBox.top-l.box.top;const dx=Math.max(0,Math.max(mockupBox.left-lcx,lcx-(mockupBox.left+mockupBox.width)));if(dx===0?dy<-5:dy<3)continue;const score=dx+Math.max(0,dy)*1.2;if(score<bestScore){bestScore=score;best=l}}return{productId:best?best.productId:null,score:best?bestScore:Infinity}}function mockupGarment(mockupBox,labels){return mockupGarmentScored(mockupBox,labels).productId}function garmentVotesByMockupAsset(mockups,labels){const votes=new Map;for(const m of mockups||[]){if(!m.assetId)continue;const{productId,score}=mockupGarmentScored(m.box,labels);if(!productId)continue;if(!votes.has(m.assetId))votes.set(m.assetId,new Map);const tally=votes.get(m.assetId);tally.set(productId,(tally.get(productId)||0)+1/(1+score))}return votes}function garmentCandidatesByMockupAsset(mockups,labels){const out=new Map;for(const m of mockups||[]){if(!m.assetId)continue;if(!out.has(m.assetId))out.set(m.assetId,new Map);const tally=out.get(m.assetId);for(const l of labels||[]){const{productId,score}=mockupGarmentScored(m.box,[l]);if(!productId)continue;tally.set(productId,(tally.get(productId)||0)+1/(1+score))}}return out}function garmentByMockupAsset(mockups,labels){const out=new Map;for(const[assetId,tally]of garmentVotesByMockupAsset(mockups,labels)){let bestId=null;let bestW=-1;for(const[pid,w]of tally)if(w>bestW){bestW=w;bestId=pid}if(bestId)out.set(assetId,bestId)}for(const m of mockups||[]){const known=registryGarment(m.assetId);if(known)out.set(m.assetId,known)}return out}function registryCorrectionsFor(mockups,labels){const voted=new Map;for(const[assetId,tally]of garmentVotesByMockupAsset(mockups,labels)){let bestId=null;let bestW=-1;for(const[pid,w]of tally)if(w>bestW){bestW=w;bestId=pid}if(bestId)voted.set(assetId,bestId)}const out=[];const seen=new Set;for(const m of mockups||[]){const known=registryGarment(m.assetId);if(!known||seen.has(m.assetId))continue;const from=voted.get(m.assetId);if(from&&from!==known){seen.add(m.assetId);out.push({assetId:m.assetId,from,garment:known,source:"mockup-registry"})}}return out}function slotHintFor(occBox,page){const areaFrac=occBox.width*occBox.height/(page.width*page.height);const aspect=occBox.width/occBox.height;if(areaFrac<8e-4&&aspect>.6&&aspect<1.7)return"hood";if(occBox.height>occBox.width*1.05)return"back";return"front"}var VIEW_GAP_MIN=.18;var SINGLE_VIEW_FRONT_MAX=.4;var SINGLE_VIEW_BACK_MIN=.6;var VIEW_SLOTS=["front","back"];var relCentre=(box2,host)=>({x:host.width>0?(box2.left+box2.width/2-host.left)/host.width:.5,y:host.height>0?(box2.top+box2.height/2-host.top)/host.height:.5});function clusterViews(relXs,gapMin=VIEW_GAP_MIN){const order=relXs.map((x,i)=>({x,i})).sort((a,b)=>a.x-b.x);const out=new Array(relXs.length).fill(0);let cluster=0;for(let k=0;k<order.length;k++){if(k>0&&order[k].x-order[k-1].x>gapMin)cluster+=1;out[order[k].i]=cluster}return{clusters:out,count:cluster+1}}var HOOD_REL_Y_MAX=.32;var HOOD_REL_W_MAX=.22;function looksLikeHoodBadge(occBox,hostBox){const{y}=relCentre(occBox,hostBox);if(!(y<=HOOD_REL_Y_MAX))return false;return hostBox.width>0&&occBox.width<=hostBox.width*HOOD_REL_W_MAX}function isHoodOccurrence(garment,occBox,hostBox){if(!HOODED_GARMENTS.has(garment))return false;return looksLikeHoodBadge(occBox,hostBox)}function hostFor(occBox,mockups){let best=null;let bestFrac=0;let bestArea=Infinity;for(const m of mockups||[]){const frac=containedFraction(occBox,m.box);if(frac<CONTAIN_MIN)continue;const area=m.box.width*m.box.height;if(frac>bestFrac+1e-9||Math.abs(frac-bestFrac)<=1e-9&&area<bestArea){best=m;bestFrac=frac;bestArea=area}}return best}var PAIR_X_OVERLAP_MIN=.1;var PAIR_Y_OVERLAP_MIN=.6;var PAIR_TOP_OFFSET_MAX=.25;function sideBySideScore(a,b){const w=Math.min(a.width,b.width);const h=Math.min(a.height,b.height);if(!(w>0)||!(h>0))return 0;const xo=Math.min(a.left+a.width,b.left+b.width)-Math.max(a.left,b.left);if(!(xo>w*PAIR_X_OVERLAP_MIN))return 0;const yo=Math.min(a.top+a.height,b.top+b.height)-Math.max(a.top,b.top);if(!(yo>h*PAIR_Y_OVERLAP_MIN))return 0;if(Math.abs(a.top-b.top)>h*PAIR_TOP_OFFSET_MAX)return 0;return xo/w}var VIEW_PAIR_GAP_MAX=.5;function viewPairScore(front,back){const w=Math.min(front.width,back.width);const h=Math.min(front.height,back.height);if(!(w>0)||!(h>0))return 0;if(!(front.left+front.width/2<back.left+back.width/2))return 0;const xo=Math.min(front.left+front.width,back.left+back.width)-Math.max(front.left,back.left);if(xo<-w*VIEW_PAIR_GAP_MAX)return 0;const yo=Math.min(front.top+front.height,back.top+back.height)-Math.max(front.top,back.top);if(!(yo>h*PAIR_Y_OVERLAP_MIN))return 0;if(Math.abs(front.top-back.top)>h*PAIR_TOP_OFFSET_MAX)return 0;return 2+xo/w}function mockupPairScore(a,b){const va=registryView(a.assetId);const vb=registryView(b.assetId);if(va&&vb){if(va===vb)return 0;const vouched=va==="front"?viewPairScore(a.box,b.box):viewPairScore(b.box,a.box);if(vouched>0)return vouched}return sideBySideScore(a.box,b.box)}function frontFirst(a,b){const va=registryView(a.assetId);const vb=registryView(b.assetId);if(va&&vb&&va!==vb)return va==="front"?-1:1;return a.box.left-b.box.left}function assignMockupUnits(mockups){const groups=new Map;for(const m of mockups){if(!m.garment||!m.color)continue;const k=`${m.garment}|${m.color}`;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(m)}for(const[key,list]of groups){const edges=[];for(let i=0;i<list.length;i++){for(let j=i+1;j<list.length;j++){const score=mockupPairScore(list[i],list[j]);if(score>0)edges.push({i,j,score})}}edges.sort((a,b)=>b.score-a.score||readingOrder(list[a.i].box,list[b.i].box)||readingOrder(list[a.j].box,list[b.j].box));const partner=new Array(list.length).fill(-1);for(const e of edges){if(partner[e.i]!==-1||partner[e.j]!==-1)continue;partner[e.i]=e.j;partner[e.j]=e.i}list.forEach((m,i)=>{const members=partner[i]===-1?[m]:[list[i],list[partner[i]]];members.sort(frontFirst);const root=partner[i]===-1?i:Math.min(i,partner[i]);m.unit=`${key}#${root}`;m.viewIndex=members.indexOf(m);m.unitSize=members.length})}return mockups}var HOODED_GARMENTS=new Set(["hoodie","zip_hoodie"]);var HOOD_BAND_MAX=.32;var HOOD_WIDTH_FRAC_MAX=.5;var HOOD_TEXT_MAX_CHARS=14;var HOOD_TEXT_MAX_WORDS=2;var ANNOTATION_WORDS=new Set(["navn","egennavn","etternavn","fornavn","kallenavn","mellomnavn","name","logo","tekst","text","print","trykk","design","mockup","foran","bak","front","back","hette","hood","arm","erme","bryst","rygg","størrelse","storrelse","size","farge","color"]);var WORD_SPLIT=/[^\p{L}\p{N}]+/u;function isHoodTextCandidate(raw){const text=String(raw||"").replace(/\s+/g," ").trim();if(!text||text.length>HOOD_TEXT_MAX_CHARS)return false;if(!/[\p{L}\p{N}]/u.test(text))return false;if(productForLabel(text))return false;const words=text.split(WORD_SPLIT).filter(Boolean);if(words.length===0||words.length>HOOD_TEXT_MAX_WORDS)return false;if(words.some(w=>ANNOTATION_WORDS.has(w.toLowerCase())))return false;return true}function buildHoodTexts(fills,richtexts){const labels=labelledTexts(richtexts);const{mockups}=classifyFills(fills);const rows=[];for(const rt of richtexts||[]){const raw=(rt.regions||[]).map(r=>r.text||"").join("");if(/[\r\n]/.test(raw))continue;const text=raw.replace(/\s+/g," ").trim();if(!isHoodTextCandidate(text))continue;const b=box(rt);if(!(b.width>0)||!(b.height>0))continue;const host=mockups.filter(m=>containedFraction(b,m.box)>=CONTAIN_MIN).sort((a,c)=>a.box.width*a.box.height-c.box.width*c.box.height)[0];if(!host)continue;const garment=mockupGarment(host.box,labels);if(!HOODED_GARMENTS.has(garment))continue;const relCY=(b.top+b.height/2-host.box.top)/host.box.height;if(!(relCY<=HOOD_BAND_MAX))continue;if(b.width>host.box.width*HOOD_WIDTH_FRAC_MAX)continue;const side=b.left+b.width/2>=host.box.left+host.box.width/2?"right":"left";rows.push({garment,side,text:text.toUpperCase(),box:b})}return rows}function hoodTextsByGarment(rows){const byGarment=new Map;for(const r of rows||[]){if(!byGarment.has(r.garment))byGarment.set(r.garment,[]);byGarment.get(r.garment).push(r)}const out={};for(const[garment,rs]of byGarment){const pick=side=>{const counts=new Map;for(const r of rs)if(r.side===side)counts.set(r.text,(counts.get(r.text)||0)+1);let best=null;let bestN=0;for(const[t,n]of counts)if(n>bestN){best=t;bestN=n}return best};const left=pick("left");const right=pick("right");if(!left&&!right)continue;out[garment]={left:left||right,right:right||left}}return out}function primaryHoodText(byGarment){const g=byGarment||{};for(const pid of["hoodie","zip_hoodie",...Object.keys(g)]){const t=g[pid];if(t&&(t.right||t.left))return t.right||t.left}return null}function resolveMockups(fills,richtexts,colorOf,garmentOverride=null){const labels=labelledTexts(richtexts);const{artworks,mockups}=classifyFills(fills);const votes=garmentVotesByMockupAsset(mockups,labels);const byAsset=garmentByMockupAsset(mockups,labels);const resolved=mockups.map(m=>({elementId:m.elementId,assetId:m.assetId,box:m.box,garment:garmentOverride&&garmentOverride.get(m.assetId)||byAsset.get(m.assetId)||null,color:colorOf?colorOf(m.box):null}));assignMockupUnits(resolved);return{artworks,mockups:resolved,labels,votes}}function occurrenceRows(artworks,mockups){const rows=[];for(const[assetId,occs]of artworks.entries()){for(const occ of occs){const host=hostFor(occ.box,mockups);if(!host||!host.garment||!host.color)continue;rows.push({assetId,garment:host.garment,color:host.color,occBox:occ.box,host,hood:isHoodOccurrence(host.garment,occ.box,host.box),rel:relCentre(occ.box,host.box)})}}return rows}function readingOrder(a,b){const tol=Math.min(a.height,b.height)*.5;if(Math.abs(a.top-b.top)>tol)return a.top-b.top;return a.left-b.left}function analysePass(fills,richtexts,page,colorOf,hasBackSlot,garmentOverride){const{artworks,mockups,votes,labels}=resolveMockups(fills,richtexts,colorOf,garmentOverride);const rows=occurrenceRows(artworks,mockups);const byHost=new Map;for(const r of rows){if(r.hood)continue;if(!byHost.has(r.host.elementId))byHost.set(r.host.elementId,[]);byHost.get(r.host.elementId).push(r)}for(const hostRows of byHost.values()){const{clusters,count}=clusterViews(hostRows.map(r=>r.rel.x));hostRows.forEach((r,i)=>{r.viewIndex=clusters[i];r.viewCount=count;r.hostArtCount=hostRows.length})}for(const r of rows){if(r.hood){r.slot="hood";continue}if(r.host.unitSize>=2){r.slot=VIEW_SLOTS[r.host.viewIndex]||null;r.slotSource="unit"}else if(r.viewCount>=2){r.slot=VIEW_SLOTS[r.viewIndex]||null;r.slotSource="view"}else if(r.hostArtCount<=1){r.slot="front";r.slotSource="single"}else if(r.rel.x<=SINGLE_VIEW_FRONT_MAX){r.slot="front";r.slotSource="view"}else if(r.rel.x>=SINGLE_VIEW_BACK_MIN){r.slot="back";r.slotSource="view"}else{r.slot=slotHintFor(r.occBox,page);r.slotSource="shape";if(r.slot==="hood")r.slot=HOODED_GARMENTS.has(r.garment)?"hood":"front"}}const live=rows.filter(r=>r.slot&&(r.slot!=="back"||hasBackSlot(r.garment)));live.sort((a,b)=>b.occBox.width*b.occBox.height-a.occBox.width*a.occBox.height);const byUnit=new Map;for(const r of live){if(!byUnit.has(r.host.unit))byUnit.set(r.host.unit,[]);byUnit.get(r.host.unit).push(r)}const units=[];for(const[unit,rowsFor]of byUnit){const bySlot={back:[],front:[],hood:[]};for(const r of rowsFor)bySlot[r.slot].push(r);const shapeOnly=bySlot.front.every(r=>r.slotSource==="shape");const frontAssets=[...new Set(bySlot.front.map(r=>r.assetId))];if(bySlot.back.length===0&&frontAssets.length>=2&&shapeOnly&&hasBackSlot(rowsFor[0].garment)){const promoted=bySlot.front.find(r=>r.assetId===frontAssets[0]);bySlot.back.push(promoted);bySlot.front=bySlot.front.filter(r=>r.assetId!==frontAssets[0])}const picked={};for(const slot of["back","front","hood"]){const candidates=bySlot[slot];let r=candidates[0];if(slot==="front"&&candidates.length>1&&bySlot.back.length>0&&candidates.every(c=>c.slotSource==="shape")){r=candidates[candidates.length-1]}if(!r)continue;const alternates=[...new Set(candidates.map(c=>c.assetId))].filter(a=>a!==r.assetId);picked[slot]={row:r,alternates}}if(!Object.keys(picked).length)continue;const boxes=rowsFor.map(r=>r.host.box);units.push({unit,garment:rowsFor[0].garment,color:rowsFor[0].color,picked,sig:["front","back","hood"].map(s=>`${s}:${picked[s]?picked[s].row.assetId:"-"}`).join("|"),box:{left:Math.min(...boxes.map(b=>b.left)),top:Math.min(...boxes.map(b=>b.top)),width:Math.max(...boxes.map(b=>b.left+b.width))-Math.min(...boxes.map(b=>b.left)),height:Math.max(...boxes.map(b=>b.top+b.height))-Math.min(...boxes.map(b=>b.top))}})}const byGarment=new Map;for(const u of units){if(!byGarment.has(u.garment))byGarment.set(u.garment,[]);byGarment.get(u.garment).push(u)}for(const list of byGarment.values()){const groups=new Map;for(const u of[...list].sort((a,b)=>readingOrder(a.box,b.box))){if(!groups.has(u.sig))groups.set(u.sig,[]);groups.get(u.sig).push(u)}const colorsAt=[];for(const[,members]of groups){const colors=new Set(members.map(m=>m.color));let v=0;while(colorsAt[v]&&[...colors].some(c=>colorsAt[v].has(c)))v+=1;if(!colorsAt[v])colorsAt[v]=new Set;for(const c of colors)colorsAt[v].add(c);for(const m of members)m.version=v}}return{units,rows,mockups,artworks,votes,labels}}var bodySig=u=>["front","back"].map(s=>`${s}:${u.picked[s]?u.picked[s].row.assetId:"-"}`).join("|");function hoodedGarmentFix(pass){const{units,rows,mockups,labels}=pass;const votes=garmentCandidatesByMockupAsset(mockups,labels||[]);const hoodAssets=new Set;for(const u of units){if(HOODED_GARMENTS.has(u.garment)&&u.picked.hood)hoodAssets.add(u.picked.hood.row.assetId)}if(!hoodAssets.size)return null;const hoodedByBody=new Map;for(const u of units)if(HOODED_GARMENTS.has(u.garment))hoodedByBody.set(bodySig(u),u.garment);const unitAssets=new Map;for(const m of mockups){if(!m.unit||!m.assetId)continue;if(!unitAssets.has(m.unit))unitAssets.set(m.unit,new Set);unitAssets.get(m.unit).add(m.assetId)}const knownUnhooded=assets=>assets.size>0&&[...assets].every(a=>{const g=registryGarment(a);return g&&!HOODED_GARMENTS.has(g)});const fix=new Map;for(const u of units){if(HOODED_GARMENTS.has(u.garment))continue;if(knownUnhooded(unitAssets.get(u.unit)||new Set))continue;const wearsAHood=rows.some(r=>r.host.unit===u.unit&&hoodAssets.has(r.assetId)&&looksLikeHoodBadge(r.occBox,r.host.box));if(!wearsAHood)continue;let target=hoodedByBody.get(bodySig(u))||null;if(!target){let bestW=0;for(const assetId of unitAssets.get(u.unit)||[]){for(const[pid,w]of votes.get(assetId)||[]){if(HOODED_GARMENTS.has(pid)&&w>bestW){bestW=w;target=pid}}}}if(!target||target===u.garment)continue;for(const assetId of unitAssets.get(u.unit)||[])fix.set(assetId,{from:u.garment,to:target})}return fix.size?fix:null}function analyseSheet(fills,richtexts,page,colorOf,hasBackSlot=g=>g!=="headband"){const first=analysePass(fills,richtexts,page,colorOf,hasBackSlot,null);const fromRegistry=registryCorrectionsFor(first.mockups,first.labels||[]);const fix=hoodedGarmentFix(first);if(!fix){if(fromRegistry.length)first.garmentCorrections=fromRegistry;return first}const second=analysePass(fills,richtexts,page,colorOf,hasBackSlot,new Map([...fix].map(([assetId,m])=>[assetId,m.to])));second.garmentCorrections=fromRegistry.concat([...fix].map(([assetId,m])=>({assetId,from:m.from,garment:m.to,source:"hood-print"})));return second}function garmentCorrectionsFor(fills,richtexts,page,colorOf,hasBackSlot=g=>g!=="headband"){return analyseSheet(fills,richtexts,page,colorOf,hasBackSlot).garmentCorrections||[]}var SWEATPANTS_BACK_DRAWN=new Set(["unisex_sweatpants","womens_sweatpants"]);function buildPlacements(fills,richtexts,page,colorOf,hasBackSlot=g=>g!=="headband"){const{units}=analyseSheet(fills,richtexts,page,colorOf,hasBackSlot);const placements=[];for(const u of units){for(const slot of["back","front","hood"]){const hit=u.picked[slot];if(!hit)continue;const p={assetId:hit.row.assetId,garment:u.garment,color:u.color,slot,version:u.version};if(hit.row.slotSource)p.slotSource=hit.row.slotSource;if(slot==="back"&&SWEATPANTS_BACK_DRAWN.has(u.garment)&&hit.row.rel){p.drawnAt={x:Math.round(hit.row.rel.x*1e3)/1e3,y:Math.round(hit.row.rel.y*1e3)/1e3}}if(hit.alternates.length){p.alternates=hit.alternates;p.ambiguous=true}placements.push(p)}}return placements}function splitUnstockedPlacements(placements){const kept=[];const dropped=[];for(const p of placements||[]){if(p&&p.garment&&p.color&&!WHITE_ONLY_PRODUCTS.has(p.garment)&&!isStockedColor(p.garment,p.color)){dropped.push({...p,reason:`${p.garment} is not made in ${p.color}`})}else{kept.push(p)}}return{kept,dropped}}var HOOD_SIDE_OFFSET_MIN=.25;function hoodSidesByGarment(fills,richtexts,colorOf,page={width:1,height:1}){const{units,rows}=analyseSheet(fills,richtexts,page,colorOf);const byUnit=new Map(units.map(u=>[u.unit,u]));const bodyCxByHost=new Map;for(const r of rows){if(r.hood)continue;if(!bodyCxByHost.has(r.host.elementId))bodyCxByHost.set(r.host.elementId,[]);bodyCxByHost.get(r.host.elementId).push(r.occBox.left+r.occBox.width/2)}const seamFor=(r,cx)=>{const cxs=bodyCxByHost.get(r.host.elementId)||[];if(!cxs.length)return null;return cxs.reduce((a,b)=>Math.abs(b-cx)<Math.abs(a-cx)?b:a)};const found=new Map;for(const r of rows){if(!r.hood)continue;const u=byUnit.get(r.host.unit);if(!u)continue;if(!found.has(u.unit))found.set(u.unit,{unit:u,list:[]});const cx=r.occBox.left+r.occBox.width/2;const seam=seamFor(r,cx);const off=seam===null?null:cx-seam;found.get(u.unit).list.push({assetId:r.assetId,cx,area:r.occBox.width*r.occBox.height,side:off===null||Math.abs(off)<=r.occBox.width*HOOD_SIDE_OFFSET_MIN?null:off<0?"left":"right"})}const out={};for(const{unit:u,list}of found.values()){const distinct=[...new Set(list.map(o=>o.assetId))];let sides;if(distinct.length<=1){const asset=distinct[0]||null;const decided=list.map(o=>o.side).filter(Boolean);const side=decided.length===list.length&&decided.every(s=>s===decided[0])?decided[0]:null;sides=side?{left:side==="left"?asset:null,right:side==="right"?asset:null}:{left:asset,right:asset}}else{const bySeam=["left","right"].every(s=>list.some(o=>o.side===s));const xs=list.map(o=>o.cx);const mid=(Math.min(...xs)+Math.max(...xs))/2;const pick=side=>{const half=list.filter(o=>bySeam?o.side===side:side==="left"?o.cx<mid:o.cx>=mid);const best=half.sort((a,b)=>b.area-a.area)[0];return best?best.assetId:null};const left=pick("left");const right=pick("right");sides={left:left||right,right:right||left}}out[`${u.garment}|${u.color}|v${u.version}`]=sides;if(u.version===0)out[`${u.garment}|${u.color}`]=sides}return out}return __toCommonJS(canva_extract_exports);})();
+</script>
+
 <script>
 // Arket vises og analyseres i denne bredden. Bildene som lagres tegnes rett fra
 // PDF-en for hvert plagg (klippUt), så skarpheten er den samme enten arket har 10 eller 60 plagg.
@@ -1039,20 +1175,37 @@ function lagSbApi(k) {
     },
     // Plaggene gruppen har i bestillingsskjemaet nå, med avtrykk og antall bestilt.
     grunnlag: function (gruppe) { return sb.rpc('hent_canva_grunnlag', { gruppe: gruppe }).then(sjekk); },
+    // Serverfunksjonen canva (supabase/functions/canva): status, kobl, fullfor og hent.
+    canva: function (gjor, data) {
+      return sb.functions.invoke('canva', { body: Object.assign({ gjor: gjor }, data || {}) }).then(function (r) {
+        if (r.error) throw new Error(r.error.message || 'Serverfunksjonen svarte ikke.');
+        if (!r.data || !r.data.ok) throw new Error((r.data && r.data.feil) || 'Ukjent feil.');
+        return r.data;
+      });
+    },
+    // PDF-en serverfunksjonen la i den lukkede bøtta, med personalets egen innlogging.
+    hentPdf: function (sti) {
+      return sb.storage.from('canva-pdf').download(sti).then(sjekk).then(function (b) { return b.arrayBuffer(); });
+    },
     bildeUrl: function (sti) { return /^https?:/i.test(sti || '') ? sti : sti ? k.url + '/storage/v1/object/public/produktbilder/' + sti.split('/').map(encodeURIComponent).join('/') : ''; },
     // PDF-en i den lukkede bøtta canva-pdf, så alt som er godkjent i én omgang i databasen.
-    godkjenn: function (gruppe, endringer, fil, tittel, antall) {
+    // hentet: stien til PDF-en serverfunksjonen canva allerede har lagret (Hent fra Canva).
+    godkjenn: function (gruppe, endringer, fil, tittel, antall, hentet) {
       var tid = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
-      var sti = gruppe + '/' + tid + '-' + String(Math.random()).slice(2, 8) + '.pdf';
-      var opp = fil ? sb.storage.from('canva-pdf').upload(sti, fil, { contentType: 'application/pdf', upsert: false }).then(sjekk) : Promise.resolve();
+      var sti = hentet || gruppe + '/' + tid + '-' + String(Math.random()).slice(2, 8) + '.pdf';
+      var opp = fil && !hentet ? sb.storage.from('canva-pdf').upload(sti, fil, { contentType: 'application/pdf', upsert: false }).then(sjekk) : Promise.resolve();
       return opp.then(function () {
-        endringer.import = { pdf_tittel: tittel || '', pdf_filnavn: fil ? fil.name : '', pdf_sti: fil ? sti : '', antall_bilder: antall };
+        endringer.import = { pdf_tittel: tittel || '', pdf_filnavn: hentet ? 'Hentet fra Canva' : fil ? fil.name : '', pdf_sti: hentet || fil ? sti : '', antall_bilder: antall };
         return sb.rpc('godkjenn_canva', { gruppe: gruppe, endringer: endringer }).then(sjekk);
       });
     }
   };
 }
 
+if (API === 'sb') {
+  $('hjelp').textContent = 'Velg gruppen og trykk «Hent fra Canva»: designet hentes rett fra gruppens Canva-lenke, i beste kvalitet, og plagg og farger leses med ftmerch-leseren. Hvert plagg blir ett bilde. Gi logoene og trykkene navn til høyre. Klikk en boks for å rette plagg eller farge. «Tegn ny boks» for et plagg som mangler. Er designet endret, trykk «Hent fra Canva» igjen: da går du gjennom endringene én og én, før og etter, og sier ja eller nei til hver. Ingenting er godkjent på forhånd, og det som er bestilt, blir stående. En PDF kan fortsatt lastes opp for hånd.';
+  $('pdfTekst').textContent = 'eller PDF';
+}
 function status(t, feil) { $('status').textContent = t || ''; $('status').className = feil ? 'feil' : ''; }
 
 // Nedtrekkslistene.
@@ -1060,7 +1213,7 @@ PRODUKTER.forEach(function (p) { var o = document.createElement('option'); o.val
 FARGER.forEach(function (p) { var o = document.createElement('option'); o.value = o.textContent = p; $('fFarge').appendChild(o); });
 kall('hentGrupper').then(function (gr) {
   gr.forEach(function (g) { var o = document.createElement('option'); o.value = g.id; o.textContent = g.navn ? g.navn + ' (' + g.id + ')' : g.id; $('gruppe').appendChild(o); });
-  setTimeout(function () { visVeien(); hentCanvaInfo(); if (S.bokser.length) hentGrunnlag(); }, 0);
+  setTimeout(function () { visVeien(); hentCanvaInfo(); hentKobling(); if (S.bokser.length) hentGrunnlag(); }, 0);
   var forvalgt = /[?&]gruppe=([^&]+)/.exec(location.search);
   if (forvalgt && gr.some(function (g) { return g.id === decodeURIComponent(forvalgt[1]); })) $('gruppe').value = decodeURIComponent(forvalgt[1]);
 }).catch(function (e) { status('Fant ikke gruppene: ' + e.message, true); });
@@ -1076,7 +1229,7 @@ pdfArbeider.catch(function () { pdfArbeider = null; });
 $('pdf').addEventListener('change', function () {
   var fil = this.files && this.files[0];
   if (!fil) return;
-  S.pdfFil = fil; S.pdfTittel = '';
+  S.pdfFil = fil; S.pdfTittel = ''; S.pdfSti = ''; S.canvaArk = null; S.kvalitet = '';
   fil.arrayBuffer().then(lesPdf).catch(function (e) { status('Kunne ikke lese PDF-en: ' + e.message, true); });
 });
 
@@ -1089,7 +1242,8 @@ function lesPdf(buf) {
     return pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
   }).then(function (doc) {
     // Canva setter designets navn som PDF-tittel: brukes til å sjekke at arket hører til gruppen.
-    doc.getMetadata().then(function (m) { S.pdfTittel = String((m && m.info && m.info.Title) || '').trim(); visCanvaInfo(); }).catch(function () {});
+    // Hentet fra Canva: tittelen Canva selv ga står.
+    if (!S.pdfSti) doc.getMetadata().then(function (m) { if (S.pdfSti) return; S.pdfTittel = String((m && m.info && m.info.Title) || '').trim(); visCanvaInfo(); }).catch(function () {});
     var sider = [], y = 0, kjede = Promise.resolve();
     for (var i = 1; i <= doc.numPages; i++) (function (n) {
       kjede = kjede.then(function () { return doc.getPage(n); }).then(function (side) {
@@ -1260,8 +1414,9 @@ function visArk(hoy, tekster, bilder) {
     S.bokser = lesArk(arkdata(), tekster);
     merknad = ' PDF-en har ikke bildene hver for seg, så forslaget er mer usikkert. Last den ned fra Canva uten «Flat ut PDF» for best resultat.';
   }
+  if (S.canvaArk) merknad += brukFtmerch();
   S.bokser.forEach(function (b) { b.forslag = { logo: b.logo, backprint: b.backprint }; });
-  S.valgt = [];
+  S.valgt = []; S.gjVist = false;
   var vis = $('ark'), maks = Math.max(600, $('arkfelt').clientWidth - 24);
   S.vis = Math.min(1, maks / hoy.width);
   vis.width = Math.round(hoy.width * S.vis); vis.height = Math.round(hoy.height * S.vis);
@@ -1295,15 +1450,147 @@ function tegnAlt() {
   });
   tegnListe();
   tegnRedigering();
-  var mot = motSkjema(), n = mot ? tellEndringer().godkjent : S.bokser.length;
-  $('lagre').textContent = !mot ? 'Lagre bilder' : n ? 'Godkjenn endringene (' + n + ')' : 'Ingen endringer';
-  $('lagre').disabled = !n || !$('gruppe').value || (API === 'sb' && !S.grunnlag) || !!S.lagrer;
-  // Er alt lagret, er veien videre den eneste hovedknappen.
-  var alt = API === 'sb' && mot && !n && !S.lagrer;
+  // Mot skjemaet: først gjennom endringene (før og etter), så lagres det som er godkjent.
+  var mot = motSkjema(), liste = gjListe(), igjen = liste.filter(uavgjort).length, n = mot ? tellEndringer().godkjent : S.bokser.length;
+  $('lagre').textContent = !mot ? 'Lagre bilder' : igjen ? 'Gå gjennom endringene (' + igjen + ')' : n ? 'Lagre det du godkjente (' + n + ')' : 'Ingen endringer';
+  $('lagre').disabled = !(igjen || n) || !$('gruppe').value || (API === 'sb' && !S.grunnlag) || !!S.lagrer;
+  // Er alt lagret eller sagt nei til, er veien videre den eneste hovedknappen.
+  var alt = API === 'sb' && mot && !igjen && !n && !S.lagrer;
   $('lagre').hidden = alt; $('neste').hidden = !alt;
+  $('seIgjen').hidden = !liste.length || !!igjen || !!S.lagrer;
   if (!alt && !S.lagrer) $('ferdig').hidden = true;
   $('antall').textContent = S.bokser.length;
+  if (!$('gjennom').hidden) tegnGjennomgang();
 }
+
+// Før og etter (2026-12-14, Mathilde: «jeg må kunne iterere gjennom alle endringene. jeg vil kun at
+// den skal sammenlikne før og etter»). Hver endring vises alene: bildet i skjemaet nå ved siden av
+// bildet i det nye designet, og hun sier ja eller nei, én om gangen. Ingenting er godkjent på
+// forhånd, og «Lagre» kommer først når alle er bestemt. Bestillinger blir alltid stående.
+var GJ_TYPE = { ny: 'Nytt plagg', tilbake: 'Tilbake i designet', endret: 'Endret', navn: 'Nytt navn', borte: 'Borte fra designet' };
+var GJ_JA = { ny: 'Legg til i skjemaet', tilbake: 'Vis i skjemaet igjen', endret: 'Bytt bilde', borte: 'Skjul i skjemaet' };
+function gjListe() { return motSkjema() ? endringsliste(S.bokser, S.borte) : []; }
+function gjNavn(e) { return (e.t === 'borte' ? e.o.rader[0].produkt : e.o.produkt) + ' · ' + e.o.farge; }
+function valgTekst(logo, bak) { return [logo ? 'Logo: ' + logo : '', bak ? 'Bak: ' + bak : ''].filter(Boolean).join(' · ') || 'Ingen logo- eller trykkvalg'; }
+function apneGjennomgang() {
+  var l = gjListe();
+  if (!l.length) return;
+  var forste = l.filter(uavgjort)[0] || l[0];
+  S.gj = { o: forste.o, pos: l.indexOf(forste) };
+  $('gjennom').hidden = false; document.body.style.overflow = 'hidden';
+  tegnGjennomgang();
+}
+function lukkGjennomgang() { $('gjennom').hidden = true; document.body.style.overflow = ''; S.gj = null; }
+// Til endringen d steg fra den som vises (listen kan ha endret seg: et nytt navn kommer og går).
+function gjFlytt(d) {
+  var l = gjListe(), pos = -1;
+  for (var k = 0; k < l.length; k++) if (S.gj.o && l[k].o === S.gj.o) pos = k;
+  if (pos < 0) pos = Math.min(S.gj.pos, l.length);
+  pos = Math.max(0, Math.min(l.length, pos + d));
+  S.gj = pos >= l.length ? { slutt: true, pos: l.length } : { o: l[pos].o, pos: pos };
+  tegnGjennomgang();
+}
+function gjVelg(ja) {
+  var e = gjListe().filter(function (x) { return x.o === S.gj.o; })[0];
+  if (!e || e.t === 'navn') return;
+  e.o.med = ja; e.o.avgjort = true;
+  tegnAlt(); gjFlytt(1);
+}
+function gjBilde(fig, src, tom, navn) {
+  var b = fig.querySelector('.bilde'); b.innerHTML = '';
+  var el = document.createElement(src ? 'img' : 'span');
+  if (src) { el.src = src; el.alt = fig.id === 'gjFor' ? 'Før' : 'Etter'; } else { el.className = 'tom'; el.textContent = tom; }
+  b.appendChild(el);
+  fig.querySelector('.navn').textContent = navn;
+  return el;
+}
+// Etter: straks fra arket, så skarpt fra PDF-en.
+function gjEtter(o, navn) {
+  var img = gjBilde($('gjEtter'), o.stor || o.mini || (o.mini = klippFraArket(o, 160).toDataURL('image/jpeg', 0.8)), '', navn);
+  if (!o.stor) klippUt(o, 900).then(function (c) { o.stor = c.toDataURL('image/jpeg', 0.88); if (img.isConnected) img.src = o.stor; }).catch(function () {});
+}
+function gjForklaring(e) {
+  var o = e.o, rad = e.t === 'borte' ? o : o.rad, n = rad ? Number(rad.bestilt) || 0 : 0, t;
+  if (e.t === 'ny') {
+    var tv = TVILLING[o.produkt] && !S.bokser.some(function (x) { return x.produkt === TVILLING[o.produkt]; });
+    t = 'Godkjenner du, kommer plagget i bestillingsskjemaet' + (tv ? ' (som dame og herre)' : '') + '. Sjekk prisen under «Plagg og priser» etterpå.';
+  } else if (e.t === 'tilbake') t = 'Plagget er skjult i skjemaet nå. Godkjenner du, vises det igjen med bildet fra designet.';
+  else if (e.t === 'borte') t = 'Plagget er ikke i designet lenger. Godkjenner du, skjules det i skjemaet, så ingen nye kan bestille det. Det slettes ikke.';
+  else if (e.t === 'navn') t = (o.last && (o.last.logo || o.last.backprint) ? 'Du har gitt trykket et nytt navn.' : 'Plagget har nå flere trykk å velge mellom, så dette trykket får et navn.') + ' Navnet følger med når du lagrer.';
+  else t = (o.nyttTrykk ? 'Trykket er endret.' : o.rad.avtrykk ? 'Bildet er endret.' : 'Plagget får bilde fra designet.') + ' Godkjenner du, byttes bildet i skjemaet.' + (nyttNavn(o, S.bokser) ? ' Navnet endres også.' : '');
+  return t + (n ? ' ' + n + ' plagg er bestilt med dette, og ' + (n === 1 ? 'bestillingen blir stående' : 'bestillingene blir stående') + (e.t === 'navn' ? ' og får det nye navnet.' : '.') : '');
+}
+function tegnGjennomgang() {
+  var l = gjListe();
+  if (!S.gj || !l.length) { lukkGjennomgang(); return; }
+  var pos = -1;
+  if (!S.gj.slutt) for (var k = 0; k < l.length; k++) if (l[k].o === S.gj.o) pos = k;
+  if (pos < 0) pos = S.gj.slutt ? l.length : Math.min(S.gj.pos, l.length);
+  S.gj = pos >= l.length ? { slutt: true, pos: l.length } : { o: l[pos].o, pos: pos };
+  var pr = $('gjPrikker'); pr.innerHTML = '';
+  l.concat([null]).forEach(function (e, k) {
+    var b = document.createElement('button'); b.type = 'button';
+    b.className = 'prikk ' + (!e ? 'slutt' : e.t === 'navn' ? 'folger' : !e.o.avgjort ? 'apen' : e.o.med ? 'ja' : 'nei') + (k === pos ? ' na' : '');
+    b.textContent = e ? k + 1 : '✓'; b.title = e ? gjNavn(e) + ': ' + GJ_TYPE[e.t] : 'Oppsummering';
+    b.addEventListener('click', function () { S.gj = e ? { o: e.o, pos: k } : { slutt: true, pos: l.length }; tegnGjennomgang(); });
+    pr.appendChild(b);
+  });
+  var slutt = !!S.gj.slutt, igjen = l.filter(uavgjort).length;
+  ['gjPar', 'gjHva', 'gjAvgjort', 'gjValg', 'gjMerke'].forEach(function (id) { $(id).hidden = slutt; });
+  $('gjSlutt').hidden = !slutt;
+  if (slutt) { tegnOppsummering(l, igjen); return; }
+  var e = l[pos], o = e.o, rad = e.t === 'borte' ? o : o.rad;
+  $('gjTittel').textContent = 'Endring ' + (pos + 1) + ' av ' + l.length + ': ' + gjNavn(e);
+  $('gjMerke').textContent = GJ_TYPE[e.t]; $('gjMerke').className = 'merke ' + (e.t === 'navn' ? 'endret' : e.t);
+  if (e.t === 'ny') gjBilde($('gjFor'), '', 'Finnes ikke i bestillingsskjemaet.', '');
+  else gjBilde($('gjFor'), rad.bilde ? SBAPI.bildeUrl(rad.bilde) : '', 'Ingen bilde i skjemaet.', valgTekst(rad.logo, rad.backprint) + (e.t === 'tilbake' ? '. Skjult nå.' : ''));
+  if (e.t === 'borte') gjBilde($('gjEtter'), '', 'Ikke i designet lenger.', '');
+  else gjEtter(o, e.t === 'ny' ? valgTekst(o.logo, o.backprint) : valgTekst(gjeldendeNavn(o, 'logo', S.bokser), gjeldendeNavn(o, 'backprint', S.bokser)));
+  $('gjHva').textContent = gjForklaring(e);
+  var navnBare = e.t === 'navn';
+  $('gjJa').hidden = $('gjNei').hidden = navnBare;
+  $('gjJa').textContent = GJ_JA[e.t] || 'Godkjenn';
+  $('gjNei').textContent = e.t === 'borte' ? 'Nei, la det stå' : 'Nei, ikke ta med';
+  $('gjJa').classList.toggle('valgt', !!o.avgjort && !!o.med);
+  $('gjNei').classList.toggle('valgt', !!o.avgjort && !o.med);
+  $('gjAvgjort').textContent = navnBare ? 'Følger med: her er det ingenting å velge.' : !o.avgjort ? 'Ikke bestemt ennå.' : o.med ? 'Du har godkjent denne.' : 'Du har sagt nei til denne.';
+  $('gjForrige').disabled = pos === 0;
+}
+function tegnOppsummering(l, igjen) {
+  var ja = 0, nei = 0, folger = 0, ul = $('gjListe');
+  $('gjTittel').textContent = 'Oppsummering';
+  ul.innerHTML = '';
+  l.forEach(function (e, k) {
+    var li = document.createElement('li'), s = e.t === 'navn' ? 'folger' : !e.o.avgjort ? 'apen' : e.o.med ? 'ja' : 'nei';
+    if (s === 'ja') ja++; else if (s === 'nei') nei++; else if (s === 'folger') folger++;
+    li.className = s;
+    li.textContent = (k + 1) + '. ' + gjNavn(e) + ', ' + GJ_TYPE[e.t].toLowerCase() + ': '
+      + { ja: (GJ_JA[e.t] || 'godkjent').toLowerCase(), nei: 'nei', apen: 'ikke bestemt', folger: 'følger med' }[s];
+    li.addEventListener('click', function () { S.gj = { o: e.o, pos: k }; tegnGjennomgang(); });
+    ul.appendChild(li);
+  });
+  var n = tellEndringer().godkjent;
+  $('gjOppsum').textContent = igjen
+    ? 'Du har ikke bestemt deg for ' + igjen + ' av ' + l.length + ' endringer ennå. Lagre kommer når alle er bestemt.'
+    : 'Du har gått gjennom alle ' + l.length + ': ' + ja + ' godkjent, ' + nei + ' nei' + (folger ? ', ' + folger + ' følger med' : '') + '. Det som er bestilt, blir stående uansett.';
+  $('gjForsteApne').hidden = !igjen;
+  $('gjLagre').hidden = !!igjen;
+  $('gjLagre').textContent = n ? 'Lagre det du godkjente (' + n + ')' : 'Ingenting å lagre';
+  $('gjLagre').disabled = !n || !!S.lagrer;
+}
+$('gjJa').addEventListener('click', function () { gjVelg(true); });
+$('gjNei').addEventListener('click', function () { gjVelg(false); });
+$('gjForrige').addEventListener('click', function () { gjFlytt(-1); });
+$('gjForrigeSlutt').addEventListener('click', function () { gjFlytt(-1); });
+$('gjNeste').addEventListener('click', function () { gjFlytt(1); });
+$('gjLukk').addEventListener('click', lukkGjennomgang);
+$('seIgjen').addEventListener('click', apneGjennomgang);
+$('gjForsteApne').addEventListener('click', function () { var e = gjListe().filter(uavgjort)[0]; if (e) { S.gj = { o: e.o, pos: 0 }; tegnGjennomgang(); } });
+$('gjLagre').addEventListener('click', function () { lukkGjennomgang(); $('lagre').click(); });
+document.addEventListener('keydown', function (e) {
+  if ($('gjennom').hidden || /INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
+  if (e.key === 'ArrowRight') gjFlytt(1); else if (e.key === 'ArrowLeft') gjFlytt(-1); else if (e.key === 'Escape') lukkGjennomgang();
+});
 // Personalsiden ligger ved siden av (<sti> og <sti>-canva) og åpner gruppen med ?gruppe=.
 function visVeien() {
   var g = $('gruppe').value, url = location.pathname.replace(/-canva(\.html)?$/, '$1') + '?gruppe=' + encodeURIComponent(g);
@@ -1464,7 +1751,7 @@ function forklar(d, b, t) {
 function kryss(o, tekst) {
   var l = document.createElement('label'), k = document.createElement('input');
   l.className = 'kryss'; k.type = 'checkbox'; k.checked = !!o.med;
-  k.addEventListener('change', function () { o.med = k.checked; tegnAlt(); });
+  k.addEventListener('change', function () { o.med = k.checked; o.avgjort = true; tegnAlt(); });
   l.appendChild(k); l.appendChild(document.createTextNode(' ' + tekst));
   return l;
 }
@@ -1535,6 +1822,8 @@ function hentGrunnlag() {
     if ($('gruppe').value !== g) return;
     S.grunnlag = { gruppe: g, rader: r.rader, utenLogo: r.utenLogo, apen: r.apen };
     vurder(); tegnAlt(); visSvar();
+    // Ny PDF med endringer: rett til før og etter, én gang per PDF.
+    if (!S.gjVist && gjListe().some(uavgjort)) { S.gjVist = true; apneGjennomgang(); }
   }).catch(function (e) { status('Fikk ikke hentet plaggene gruppen har: ' + e.message, true); });
 }
 // Kobler boksene til plaggene i skjemaet på nytt (ny PDF, ny gruppe, boks endret for hånd).
@@ -1549,11 +1838,12 @@ function vurder() {
   if (!motSkjema()) { S.borte = []; return; }
   var for_ = S.borte || [];
   S.borte = sammenlign(S.bokser, S.grunnlag.rader);
-  // Forslaget er å skjule det designeren har fjernet. Er det bestilt, eller aldri hentet fra
-  // et design, må noen krysse av selv.
+  // Mot skjemaet er ingenting godkjent på forhånd (2026-12-14): hver endring får ja eller nei for
+  // seg, før og etter. Det som er borte fra designet, skjules bare når noen har sagt ja.
+  S.bokser.forEach(function (b) { if (!b.avgjort) b.med = false; });
   S.borte.forEach(function (g) {
     var fra = for_.filter(function (x) { return x.n === g.n; })[0];
-    g.med = fra ? fra.med : !!g.avtrykk && !g.bestilt;
+    g.med = fra ? fra.med : false; g.avgjort = fra ? fra.avgjort : false;
   });
 }
 function utseende(b) {
@@ -1578,7 +1868,7 @@ function visSvar() {
   if (n.borte) deler.push(n.borte + ' borte fra designet');
   if (n.uendret) deler.push(n.uendret + (n.uendret === 1 ? ' uendret' : ' uendrede'));
   status((deler.length === 1 && n.uendret ? 'Designet er likt bestillingsskjemaet: ' : 'Mot bestillingsskjemaet: ') + deler.join(', ') + '.'
-    + (n.godkjent ? ' Ingenting endres før du trykker «Godkjenn endringene».' + (S.grunnlag.apen ? '' : ' Obs: gruppen er stengt for bestilling.') : '') + (S.merknad || ''));
+    + (n.ny + n.endret + n.tilbake + n.borte ? ' Gå gjennom dem én og én, før og etter. Ingenting endres før du lagrer.' + (S.grunnlag.apen ? '' : ' Obs: gruppen er stengt for bestilling.') : '') + (S.merknad || ''));
 }
 
 function velg(i, legg) {
@@ -1601,6 +1891,8 @@ function tegnRedigering() {
 function endre(felt, verdi) {
   S.valgt.forEach(function (i) {
     var b = S.bokser[i], gammel = b[felt], navn = felt === 'logo' || felt === 'backprint';
+    // Annet plagg eller annen farge: en ny sammenligning, så valget gjøres på nytt.
+    if (!navn) b.avgjort = false;
     // Nytt navn på et design gjelder alle bokser av plagget med det gamle navnet.
     (navn && gammel ? S.bokser.filter(function (o) { return o.produkt === b.produkt && o[felt] === gammel; }) : [b]).forEach(function (o) {
       o[felt] = verdi;
@@ -1650,11 +1942,153 @@ $('gruppe').addEventListener('change', function () { $('ferdig').hidden = true; 
 
 // Supabase: gruppens Canva-design og forrige PDF-tittel, vist under overskriften.
 S.canva = null;
+// ── Canva-lenken (2026-12-15) ─────────────────────────────────────────────────────────────
+// Mathilde: «I do want to connect the Canva to the Supabase so that there is an actual connection
+// there, that I don't have to download the PDF and then upload it. Also, that kills the quality».
+// Serverfunksjonen canva henter gruppens design fra lenken: PDF-en i Canvas beste kvalitet (lagret
+// i den lukkede bøtta) og elementene (Canvas egne bilde-ID-er) lest fra en kopi. Siden leser PDF-en
+// som før, og ftmerch-leseren (ftmerch-leser.js) avgjør plagg og farge ut fra elementene.
+function hentFraCanva() {
+  var g = $('gruppe').value;
+  if (API !== 'sb' || !g || S.lagrer || S.henter) return;
+  S.henter = true; visHentKnapp();
+  status('Henter designet fra Canva … Det tar gjerne et halvt minutt.');
+  var svar;
+  kall('canva', 'hent', { gruppe: g }).then(function (r) {
+    if ($('gruppe').value !== g) throw new Error('gruppen ble byttet underveis. Trykk «Hent fra Canva» igjen.');
+    svar = r;
+    status('Laster ned PDF-en fra Canva (' + (Math.round((r.storrelse || 0) / 104857.6) / 10) + ' MB) …');
+    return kall('hentPdf', r.sti);
+  }).then(function (buf) {
+    if ($('gruppe').value !== g) throw new Error('gruppen ble byttet underveis. Trykk «Hent fra Canva» igjen.');
+    S.pdfFil = null; S.pdfSti = svar.sti; S.pdfTittel = svar.tittel || ''; S.canvaArk = svar.ark || null; S.kvalitet = svar.kvalitet || '';
+    $('pdf').value = '';
+    visCanvaInfo();
+    return lesPdf(buf);
+  }).catch(function (e) {
+    status('Fikk ikke hentet fra Canva: ' + e.message, true);
+    if (/koblet til|trukket tilbake|gått ut/.test(e.message)) hentKobling();
+  }).then(function () { S.henter = false; visHentKnapp(); });
+}
+function visHentKnapp() {
+  var k = $('hentCanva');
+  if (!k) return;
+  k.hidden = API !== 'sb';
+  var koblet = !!(S.kobling && S.kobling.koblet), lenke = !!(S.canva && S.canva.lenke);
+  k.disabled = !!S.henter || !!S.lagrer || !$('gruppe').value || !koblet || !lenke;
+  k.title = !koblet ? 'Canva er ikke koblet til ennå (se over arket).' : !$('gruppe').value ? 'Velg gruppen først.' : !lenke ? 'Gruppen har ingen Canva-lenke. Legg den inn på personalsiden.' : 'Henter gruppens design rett fra Canva-lenken, i beste kvalitet.';
+  k.textContent = S.henter ? 'Henter …' : 'Hent fra Canva';
+}
+
+// Tilkoblingen: status for alle, «Koble til» for admin.
+function hentKobling() {
+  if (API !== 'sb') return;
+  kall('canva', 'status').then(function (s) { S.kobling = s; visKobling(); }).catch(function (e) { S.kobling = { feil: e.message }; visKobling(); });
+}
+function visKobling() {
+  var s = S.kobling, p = $('canvaKobling');
+  visHentKnapp();
+  if (API !== 'sb' || !s) { p.hidden = true; return; }
+  p.hidden = false;
+  if (s.feil) { $('koblingTekst').textContent = 'Canva-tilkoblingen: ' + s.feil; $('koblCanva').hidden = true; return; }
+  // Koblet og ingenting å gjøre: en linje i infoen holder.
+  var dato = s.siden ? new Date(s.siden).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  $('koblingTekst').textContent = s.koblet
+    ? 'Koblet til Canva' + (dato ? ' ' + dato : '') + (s.av ? ' av ' + s.av : '') + '.'
+    : 'Canva er ikke koblet til ennå.' + (s.admin ? ' Koble til én gang, så henter «Hent fra Canva» designet rett fra gruppens lenke.' : ' En admin kobler til her, én gang.');
+  $('koblCanva').hidden = !s.admin;
+  $('koblCanva').textContent = s.koblet ? 'Koble til på nytt' : 'Koble til Canva';
+}
+$('koblCanva').addEventListener('click', function () {
+  $('koblCanva').disabled = true;
+  kall('canva', 'kobl').then(function (r) {
+    $('koblLenke').href = r.adresse;
+    $('koblSteg').hidden = false; $('koblAdresse').value = '';
+    status('Åpne Canva fra punkt 1, og lim inn adressen etterpå.');
+  }).catch(function (e) { status('Fikk ikke startet tilkoblingen: ' + e.message, true); })
+    .then(function () { $('koblCanva').disabled = false; });
+});
+$('koblFullfor').addEventListener('click', function () {
+  var adresse = $('koblAdresse').value.trim();
+  if (!adresse) { $('koblAdresse').focus(); return; }
+  $('koblFullfor').disabled = true;
+  kall('canva', 'fullfor', { adresse: adresse }).then(function () {
+    $('koblSteg').hidden = true; $('koblAdresse').value = '';
+    status('Canva er koblet til. Nå kan du trykke «Hent fra Canva».');
+    hentKobling();
+  }).catch(function (e) { status(e.message, true); })
+    .then(function () { $('koblFullfor').disabled = false; });
+});
+$('hentCanva').addEventListener('click', hentFraCanva);
+
+// Fra Canvas enheter (designets egne mål, sidene stablet som ftmerch stackPages) til arkets
+// piksler: hver side er tegnet i BREDDE_ARK bredde, under hverandre (lesPdf, S.sider).
+function tilLerret(b, ark, sider) {
+  var dims = ark.pages.map(function (p) { return p.dimension || { width: 1, height: 1 }; });
+  var gap = Math.max.apply(null, dims.map(function (d) { return d.height; })) * 0.25, topp = 0, i = 0;
+  var midt = b.top + b.height / 2;
+  for (var n = 0; n < dims.length; n++) {
+    if (midt < topp + dims[n].height + gap / 2 || n === dims.length - 1) { i = n; break; }
+    topp += dims[n].height + gap;
+  }
+  var side = sider[Math.min(i, sider.length - 1)], skala = BREDDE_ARK / dims[i].width;
+  return { x: b.left * skala, y: (side ? side.y : 0) + (b.top - topp) * skala, w: b.width * skala, h: b.height * skala };
+}
+// Stoffets farge under et plagg, som ftmerch makeColorSampler (src/handlers/canva-ingest.js): den
+// midterste delen (15 til 85 prosent), trykkene maskert bort, samme tetthet av punkter som ftmerch
+// sitt 600 px høye ark, mørkt over 12 prosent er Navy, stoff under 30 prosent er Hvit, ellers Grå,
+// og under 40 punkter sies ingenting.
+function lagFargeleser(ark, sider, kunst) {
+  var d = arkdata(), W = d.width, H = d.height, px = d.data;
+  var L = function (x, y) { var i = (y * W + x) * 4; return 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; };
+  var dim = (ark.pages[0] && ark.pages[0].dimension) || { width: 1, height: 1 };
+  var steg = Math.max(1, Math.round(2 * (BREDDE_ARK / dim.width) / (600 / dim.height)));
+  var masker = kunst.map(function (b) { var r = tilLerret(b, ark, sider); return { x0: r.x - 2 * steg, x1: r.x + r.w + 2 * steg, y0: r.y - 2 * steg, y1: r.y + r.h + 2 * steg }; });
+  return function (b) {
+    var r = tilLerret(b, ark, sider);
+    var x0 = Math.max(0, Math.round(r.x + r.w * 0.15)), x1 = Math.min(W - 1, Math.round(r.x + r.w * 0.85));
+    var y0 = Math.max(0, Math.round(r.y + r.h * 0.15)), y1 = Math.min(H - 1, Math.round(r.y + r.h * 0.85));
+    var naer = masker.filter(function (m) { return m.x1 >= x0 && m.x0 <= x1 && m.y1 >= y0 && m.y0 <= y1; });
+    var n = 0, mork = 0, stoff = 0;
+    for (var y = y0; y < y1; y += steg) for (var x = x0; x < x1; x += steg) {
+      if (naer.some(function (m) { return x >= m.x0 && x <= m.x1 && y >= m.y0 && y <= m.y1; })) continue;
+      var l = L(x, y); n++;
+      if (l < 90) mork++;
+      if (l < 230) stoff++;
+    }
+    if (n < 40) return null;
+    if (mork / n > 0.12) return 'Navy';
+    if (stoff / n < 0.3) return 'Hvit';
+    return 'Grå';
+  };
+}
+// ftmerch sin lesing av elementene, lagt på boksene siden fant. Gir en setning til merknaden.
+function brukFtmerch() {
+  var Lr = window.FtmerchLeser, ark = S.canvaArk;
+  if (!Lr || !ark || !ark.pages || !ark.pages.length || !S.sider) return '';
+  try {
+    var stablet = Lr.stackPages(ark.pages, ark.fills, ark.richtexts), kunst = [];
+    Lr.classifyFills(stablet.fills).artworks.forEach(function (forekomster) { forekomster.forEach(function (o) { kunst.push(o.box); }); });
+    var farge = lagFargeleser(ark, S.sider, kunst);
+    var a = Lr.analyseSheet(stablet.fills, stablet.richtexts, stablet.page, farge);
+    var enheter = (a.units || []).map(function (u) { var r = tilLerret(u.box, ark, S.sider); return { x: r.x, y: r.y, w: r.w, h: r.h, garment: u.garment, color: u.color }; });
+    var res = ftmerchPaBokser(S.bokser, enheter);
+    res.nye.forEach(function (b) { S.bokser.push(b); });
+    S.bokser.sort(lesefolge);
+    var t = ' Plagg og farger er lest fra Canva med ftmerch-leseren (' + enheter.length + ' plagg).';
+    if (res.rettet.length) t += ' Rettet: ' + res.rettet.map(function (r) { return r.fra + ' til ' + r.til; }).join(', ') + '.';
+    if (res.nye.length) t += ' ' + res.nye.length + (res.nye.length === 1 ? ' plagg' : ' plagg') + ' som arket ellers ville hoppet over er lagt til: se over dem.';
+    return t;
+  } catch (e) {
+    return ' ftmerch-leseren kunne ikke lese elementene (' + e.message + '), så forslaget er sidens eget.';
+  }
+}
+
 function hentCanvaInfo() {
-  S.canva = null; visCanvaInfo();
+  S.canva = null; visCanvaInfo(); visHentKnapp();
   var g = $('gruppe').value;
   if (API !== 'sb' || !g) return;
-  kall('canvaInfo', g).then(function (info) { if ($('gruppe').value === g) { S.canva = info; visCanvaInfo(); } }).catch(function () {});
+  kall('canvaInfo', g).then(function (info) { if ($('gruppe').value === g) { S.canva = info; visCanvaInfo(); visHentKnapp(); } }).catch(function () {});
 }
 function visCanvaInfo() {
   var p = $('canvaInfo');
@@ -1667,7 +2101,8 @@ function visCanvaInfo() {
     p.appendChild(a);
   } else p.appendChild(document.createTextNode('Gruppen har ingen Canva-lenke ennå (legg den inn på personalsiden).'));
   if (S.canva.forrigeTittel) p.appendChild(document.createTextNode(' · Forrige PDF: «' + S.canva.forrigeTittel + '»'));
-  if (S.pdfTittel) p.appendChild(document.createTextNode(' · Denne PDF-en: «' + S.pdfTittel + '»'));
+  if (S.pdfTittel) p.appendChild(document.createTextNode(S.pdfSti ? ' · Hentet fra Canva: «' + S.pdfTittel + '»' + (S.kvalitet === 'vanlig' ? ' (vanlig PDF-kvalitet: Canva-kontoen ga ikke den beste)' : ', beste kvalitet')
+    : ' · Denne PDF-en: «' + S.pdfTittel + '»'));
 }
 
 // Tegn ny boks: dra over arket.
@@ -1707,11 +2142,13 @@ $('tegn').addEventListener('click', function () {
   });
 })();
 
-// Lagre: ett bilde om gangen, så radene. I Supabase bare det som er nytt eller krysset av, og
+// Lagre: ett bilde om gangen, så radene. I Supabase bare det som er godkjent i før og etter, og
 // alt på plass i skjemaet samtidig.
 $('lagre').addEventListener('click', function () {
   var gruppe = $('gruppe').value;
   if (!gruppe) { status('Velg gruppe først.', true); return; }
+  // Mot skjemaet lagres ingenting før hver endring har fått ja eller nei.
+  if (API === 'sb' && gjListe().some(uavgjort)) { apneGjennomgang(); return; }
   var to = API === 'sb' && dobbelt(S.bokser.filter(function (b) { return b.med || b.rad; }));
   if (to) { status('To plagg har samme navn: ' + [to.produkt, to.farge, to.logo, to.backprint].filter(Boolean).join(' · ') + '. Gi dem forskjellige navn, eller slett det ene.', true); return; }
   if (API === 'sb' && S.canva && S.canva.forrigeTittel && S.pdfTittel && S.canva.forrigeTittel.toLowerCase() !== S.pdfTittel.toLowerCase()
@@ -1719,7 +2156,7 @@ $('lagre').addEventListener('click', function () {
   var navn = filnavn(S.bokser), mot = motSkjema();
   var skal = S.bokser.map(function (b) { return API === 'sb' ? trengerBilde(b, S.bokser) : true; });
   var antall = skal.filter(Boolean).length, nr = 0;
-  S.lagrer = true; $('lagre').disabled = true; $('gruppe').disabled = true;
+  S.lagrer = true; $('lagre').disabled = true; $('gruppe').disabled = true; visHentKnapp();
   var kjede = Promise.resolve(), lagret = [];
   S.bokser.forEach(function (b, i) {
     if (!skal[i]) return;
@@ -1731,7 +2168,7 @@ $('lagre').addEventListener('click', function () {
     });
   });
   kjede.then(function () {
-    if (API === 'sb') { status('Legger det i bestillingsskjemaet …'); return kall('godkjenn', gruppe, lagEndringer(S.bokser, S.borte, lagret), S.pdfFil || null, S.pdfTittel, antall); }
+    if (API === 'sb') { status('Legger det i bestillingsskjemaet …'); return kall('godkjenn', gruppe, lagEndringer(S.bokser, S.borte, lagret), S.pdfFil || null, S.pdfTittel, antall, S.pdfSti || ''); }
     return kall('leggTilProdukter', gruppe, S.bokser.map(function (b, i) { return { produkt: b.produkt, farge: b.farge, logo: b.logo, backprint: b.backprint, bilde: lagret[i] }; }));
   }).then(function (r) {
     if (API !== 'sb') {
@@ -1750,7 +2187,7 @@ $('lagre').addEventListener('click', function () {
     });
   }).then(function () { window.__ferdig = true; }).catch(function (e) {
     status('Lagring stoppet: ' + e.message, true);
-  }).then(function () { var m = $('status').textContent, f = $('status').className; S.lagrer = false; $('gruppe').disabled = false; tegnAlt(); status(m, f === 'feil'); });
+  }).then(function () { var m = $('status').textContent, f = $('status').className; S.lagrer = false; $('gruppe').disabled = false; visHentKnapp(); tegnAlt(); status(m, f === 'feil'); });
 });
 
 // For testen: ?demo laster en PDF-adresse direkte.
