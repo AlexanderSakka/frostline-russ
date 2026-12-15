@@ -192,7 +192,7 @@ body.ansatt .kun-admin { display: none !important; }
   </div>
   <div class="kort" id="prod-kort">
     <h2 id="prod-tittel">Klar til produksjon</h2>
-    <p class="hint">Grupper der bestillingen er stengt. «Godkjenn og last ned» gir fila til produksjonen (last den opp der variantskjemaet går). Endres bestillingen etterpå, må den godkjennes på nytt.</p>
+    <p class="hint">Grupper der bestillingen er stengt. «Godkjenn og last ned» gir fila til produksjonen (last den opp der variantskjemaet går). Har produksjonen nøkkelen (under), henter den de godkjente gruppene selv. Endres bestillingen etterpå, må den godkjennes på nytt.</p>
     <div class="tabell"><table>
       <thead><tr><th>Gruppe</th><th>Status</th><th>Bestillinger</th><th>Plagg</th><th></th></tr></thead>
       <tbody id="prod-rader"></tbody>
@@ -204,6 +204,13 @@ body.ansatt .kun-admin { display: none !important; }
       <div class="rad"><button class="knapp" id="prod-ny-nokkel" type="button">Lag nøkkel til varsleren</button></div>
       <div class="lenke-rad" id="prod-nokkel-rad" hidden><strong>Nøkkel</strong><code id="prod-nokkel"></code><button class="knapp liten" data-kopier="prod-nokkel">Kopier</button></div>
       <p class="hint">Varsleren er et lite Google Apps Script på kontoen din som spør hvert kvarter og sender e-post (russeklaer/OPPSETT.md, «E-postvarsel»). Nøkkelen vises bare én gang; en ny nøkkel gjør den gamle ugyldig.</p>
+    </details>
+    <details id="prod-henting" class="kun-admin">
+      <summary><strong id="prod-henting-tittel">Nøkkel til produksjonen</strong></summary>
+      <p class="status" id="prod-henting-tekst"></p>
+      <div class="rad"><button class="knapp" id="prod-ny-hentenokkel" type="button">Lag nøkkel til produksjonen</button></div>
+      <div class="lenke-rad" id="prod-hentenokkel-rad" hidden><strong>Nøkkel</strong><code id="prod-hentenokkel"></code><button class="knapp liten" data-kopier="prod-hentenokkel">Kopier</button></div>
+      <p class="hint">Med nøkkelen henter produksjonen selv de godkjente gruppene: plagg, størrelser og egennavn, og lenkene til Canva-designet og trykkfilene. Ikke navn på dem som bestilte, mobil, kommentarer eller priser. En gruppe som er endret etter godkjenningen hentes ikke før den er godkjent på nytt. «Godkjenn og last ned» virker som før. Nøkkelen vises bare én gang; en ny nøkkel gjør den gamle ugyldig. Gi den bare til den som setter opp produksjonen.</p>
     </details>
   </div>
   <div class="tabell"><table>
@@ -413,6 +420,7 @@ body.ansatt .kun-admin { display: none !important; }
         <div class="felt smal" id="g-min-trykk-felt"><label for="g-min-trykk">Min. per trykk</label><input type="number" id="g-min-trykk" min="0" step="1" title="Minst så mange av hvert trykk (plagg + logo + backprint, alle farger). 0 = av."></div>
         <div class="felt" style="flex-basis:100%"><span class="etikett-tekst">Prisliste</span><div class="prisvalg" id="g-prisliste" role="radiogroup" aria-label="Prisliste"></div></div>
         <div class="felt" style="flex-basis:100%" id="g-canva-felt"><label for="g-canva-lenke">Canva-design</label><input type="text" id="g-canva-lenke" placeholder="https://www.canva.com/design/..."></div>
+        <div class="felt" style="flex-basis:100%" id="g-disk-felt"><label for="g-disk-lenke">Trykkfiler (Google Disk)</label><input type="text" id="g-disk-lenke" placeholder="https://drive.google.com/drive/folders/..." title="Designerens mappe med trykkfilene i full størrelse. Produksjonen får lenken når gruppen er godkjent."></div>
         <button class="knapp hoved" type="submit">Lagre</button>
       </form>
       <p class="status" id="g-status-tekst"></p>
@@ -2142,11 +2150,11 @@ const navnelisteRekke_ = (function () {
     $('g-canva').href = location.pathname.replace(/\.html$/, '') + '-canva?gruppe=' + encodeURIComponent(g.id);
     tegnPrisvalg('g-prisliste', g.prisliste_id, false);
     $('g-navn').value = g.navn; $('g-kjonn').value = g.kjonn; $('g-cr').value = g.cr_navn;
-    $('g-frist').value = g.frist || ''; $('g-faktura2').value = g.faktura2_dato || ''; $('g-design').value = g.uten_logo ? 'uten' : 'logo'; visDesign('g'); $('g-canva-lenke').value = g.canva_lenke || ''; $('g-min-trykk').value = g.min_per_trykk == null ? 5 : g.min_per_trykk;
+    $('g-frist').value = g.frist || ''; $('g-faktura2').value = g.faktura2_dato || ''; $('g-design').value = g.uten_logo ? 'uten' : 'logo'; visDesign('g'); $('g-canva-lenke').value = g.canva_lenke || ''; $('g-disk-lenke').value = g.disk_lenke || ''; $('g-min-trykk').value = g.min_per_trykk == null ? 5 : g.min_per_trykk;
     $('g-canva-apne').hidden = !g.canva_lenke; $('g-canva-apne').href = g.canva_lenke || '#';
     $('g-canva-import').href = $('g-canva').href;
     $('g-canva-hint').textContent = g.canva_lenke
-      ? 'I Canva: Del, Last ned, PDF. Trykk så «Importer fra Canva» og velg PDF-en. Er designet endret, f.eks. med et nytt slagord, gjør du det samme igjen: du ser hva som er nytt, endret eller borte, og bestillingsskjemaet endres først når du godkjenner.'
+      ? 'Trykk «Importer fra Canva» og så «Hent fra Canva»: designet hentes rett fra lenken (eller velg en PDF du har lastet ned fra Canva). Er designet endret, f.eks. med et nytt slagord, gjør du det samme igjen: du ser hva som er nytt, endret eller borte, og bestillingsskjemaet endres først når du godkjenner.'
       : 'Legg inn lenken til gruppens Canva-design under Gruppen, så hører designet til denne gruppen.';
     status('g-status-tekst', ''); status('g-plagg-status', '');
     // Det som hentes videre nede på siden skal heller ikke stå igjen fra forrige gruppe.
@@ -2362,6 +2370,7 @@ const navnelisteRekke_ = (function () {
     const uten = $(hvor + '-design').value === 'uten';
     $(hvor + '-canva-felt').hidden = uten;
     if (hvor === 'g') {
+      $('g-disk-felt').hidden = uten;
       $('g-min-trykk-felt').hidden = uten; $('g-canva-kort').hidden = uten;
       $('g-canva').hidden = uten; $('g-uten-logo-hint').hidden = !uten;
     }
@@ -2377,13 +2386,18 @@ const navnelisteRekke_ = (function () {
         navn, kjonn: $('g-kjonn').value, prisliste_id: valgtPrisliste('g-prisliste'), cr_navn: $('g-cr').value.trim(),
         frist: $('g-frist').value || null, faktura2_dato: $('g-faktura2').value || null, uten_logo: $('g-design').value === 'uten',
         canva_lenke: $('g-canva-lenke').value.trim(),
+        disk_lenke: $('g-disk-lenke').value.trim(),
         // Tilbake til med logo: minimum per trykk på igjen (databasen satte det til 0).
         min_per_trykk: $('g-design').value === 'uten' ? 0 : S.valgt.uten_logo && !Number($('g-min-trykk').value) ? 5
           : Math.max(0, Math.round(Number($('g-min-trykk').value) || 0))
       }).eq('id', S.valgt.id));
       await visGruppe(S.valgt.id);
       status('g-status-tekst', 'Lagret.', 'ok');
-    } catch (err) { status('g-status-tekst', /grupper_canva_design|duplicate/i.test(err.message) ? 'Det Canva-designet hører allerede til en annen gruppe.' : err.message, 'feil'); }
+    } catch (err) {
+      status('g-status-tekst', /grupper_canva_design|duplicate/i.test(err.message) ? 'Det Canva-designet hører allerede til en annen gruppe.'
+        : /grupper_disk_lenke/i.test(err.message) ? 'Trykkfilene må være en lenke til en mappe i Google Disk (https://drive.google.com/...).'
+        : err.message, 'feil');
+    }
   });
   function visPersonvern(g) {
     const p = $('g-personvern-status');
@@ -2523,16 +2537,27 @@ const navnelisteRekke_ = (function () {
   // laster ned fila. Opplastingen i produksjonen gjøres for hånd (Mathilde, 2026-12-04).
   // Databasen: produksjon_oversikt, godkjenn_produksjon, angre_produksjon, ny_varselnokkel
   // (migrasjonen produksjon_klar). Grupper i Google-arket (BS) er ikke med.
+  // Siden 2026-12-15 kan produksjonen også hente de godkjente gruppene selv, med en nøkkel admin
+  // lager her: produksjon_henting, ny_produksjonsnokkel (migrasjonen 20261215200000).
   const PROD_REKKE = { klar: 0, endret: 1, venter: 2, godkjent: 3 };
   const tidspunkt = t => new Date(t).toLocaleString('nb-NO', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
   const prodKlar = p => p.status === 'klar' || p.status === 'endret';
+  // Har produksjonen hentet akkurat det som ble godkjent? Bare når nøkkelen finnes.
+  function hentetTekst(p) {
+    const h = S.henting;
+    if (!h || !h.nokkel || p.status !== 'godkjent') return '';
+    const x = h.hentet && h.hentet[p.id];
+    return x && x.avtrykk === p.avtrykk ? '. Hentet av produksjonen ' + tidspunkt(x.tid) : '. Produksjonen har ikke hentet den ennå';
+  }
   function prodStatusTekst(p) {
     if (p.status === 'klar') return 'Klar' + (p.fristUte ? ' (fristen gikk ut)' : '');
     if (p.status === 'endret') return 'Endret etter godkjenning, må godkjennes på nytt';
     if (p.status === 'venter') return 'Venter: ' + p.grunn;
-    if (p.status === 'godkjent') return 'Godkjent ' + tidspunkt(p.godkjent) + (p.godkjentAv ? ' av ' + p.godkjentAv : '');
+    if (p.status === 'godkjent') return 'Godkjent ' + tidspunkt(p.godkjent) + (p.godkjentAv ? ' av ' + p.godkjentAv : '') + hentetTekst(p);
     return p.grunn || p.status;
   }
+  // Nøkkelen og når produksjonen hentet sist. Feiler den, vises listen likevel (uten «hentet»).
+  const hentHenting = () => sb.rpc('produksjon_henting').then(sjekk).catch(() => null);
   function prodKnapper(p, statusId) {
     const knapp = (tekst, hoved, fn) => el('button', { class: 'knapp liten' + (hoved ? ' hoved' : ''), type: 'button',
       onclick: e => { e.stopPropagation(); fn(e.currentTarget); } }, tekst);
@@ -2587,9 +2612,12 @@ const navnelisteRekke_ = (function () {
   async function visProduksjon() {
     const rot = $('prod-rader');
     let ov;
+    const henting = hentHenting();
     try { ov = sjekk(await sb.rpc('produksjon_oversikt')); }
     catch (e) { status('prod-status', 'Fikk ikke hentet produksjonslisten: ' + e.message, 'feil'); return; }
     S.produksjon = ov;
+    S.henting = await henting;
+    visHenting(S.henting);
     const liste = ov.grupper.filter(p => p.status in PROD_REKKE)
       .sort((a, b) => PROD_REKKE[a.status] - PROD_REKKE[b.status] || a.navn.localeCompare(b.navn, 'nb'));
     rot.textContent = '';
@@ -2607,7 +2635,9 @@ const navnelisteRekke_ = (function () {
     const rot = $('g-prod-klar'); rot.textContent = '';
     if (!g || g.anonymisert) return;
     try {
+      const henting = hentHenting();
       const p = sjekk(await sb.rpc('produksjon_oversikt')).grupper.find(x => x.id === g.id);
+      S.henting = await henting;
       if (S.valgt !== g) return;
       rot.textContent = '';
       if (!p) { rot.append(el('span', { class: 'hint', text: 'Produksjon: bestillingen er åpen. Når den stenges, får du e-post og kan godkjenne her.' })); return; }
@@ -2620,6 +2650,25 @@ const navnelisteRekke_ = (function () {
       $('prod-nokkel').textContent = sjekk(await sb.rpc('ny_varselnokkel'));
       $('prod-nokkel-rad').hidden = false;
       status('prod-status', 'Ny nøkkel laget. Kopier den og lim den inn øverst i varsleren (NOKKEL), og kjør «oppsett». Den vises bare nå.', 'ok');
+      await visProduksjon();
+    } catch (e) { status('prod-status', e.message, 'feil'); }
+  });
+  function visHenting(h) {
+    if (!h) return;
+    const sist = h.sistHentet ? new Date(h.sistHentet) : null;
+    $('prod-henting-tittel').textContent = 'Nøkkel til produksjonen: ' + (!h.nokkel ? 'ikke laget' : !sist ? 'ikke brukt ennå' : 'i bruk');
+    status('prod-henting-tekst', !h.nokkel ? 'Uten nøkkel laster du ned fila og laster den opp i produksjonen selv, som før.'
+      : !sist ? 'Nøkkelen ble laget ' + tidspunkt(h.laget) + (h.lagetAv ? ' av ' + h.lagetAv : '') + '. Produksjonen har ikke hentet med den ennå.'
+      : 'Produksjonen hentet sist ' + tidspunkt(sist) + '.', h.nokkel && sist ? 'ok' : '');
+    $('prod-ny-hentenokkel').textContent = h.nokkel ? 'Lag ny nøkkel' : 'Lag nøkkel til produksjonen';
+  }
+  $('prod-ny-hentenokkel').addEventListener('click', async () => {
+    if (S.henting && S.henting.nokkel && !confirm('Lage ny nøkkel til produksjonen? Den gamle slutter å virke med en gang, og produksjonen må få den nye.')) return;
+    try {
+      $('prod-hentenokkel').textContent = sjekk(await sb.rpc('ny_produksjonsnokkel'));
+      $('prod-hentenokkel-rad').hidden = false;
+      $('prod-henting').open = true;
+      status('prod-status', 'Ny nøkkel til produksjonen laget. Kopier den og gi den til den som setter opp produksjonen. Den vises bare nå.', 'ok');
       await visProduksjon();
     } catch (e) { status('prod-status', e.message, 'feil'); }
   });
