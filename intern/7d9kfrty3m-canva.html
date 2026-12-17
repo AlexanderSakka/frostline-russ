@@ -108,6 +108,7 @@
   <a id="tilbake" class="knapp" hidden>Tilbake til gruppen</a>
   <h1>Canva-bilder</h1>
   <label class="felt">Gruppe <select id="gruppe"><option value="">Velg gruppe …</option></select></label>
+  <label class="felt" id="lenkeFelt" hidden>Canva-lenke <input type="text" id="canvaLenke" placeholder="Lim inn lenken (i Canva: Del, Kopier kobling)" autocomplete="off" spellcheck="false" style="min-width:22em"></label>
   <button id="hentCanva" class="hoved" hidden title="Henter gruppens design rett fra Canva-lenken">Hent fra Canva</button>
   <label class="felt"><span id="pdfTekst">Canva-PDF</span> <input type="file" id="pdf" accept="application/pdf"></label>
   <button id="tegn" disabled>Tegn ny boks</button>
@@ -1173,6 +1174,15 @@ function lagSbApi(k) {
         sb.from('canva_importer').select('pdf_tittel, tid').eq('gruppe_id', gruppe).neq('pdf_tittel', '').order('tid', { ascending: false }).limit(1).then(sjekk)
       ]).then(function (r) { return { lenke: (r[0] && r[0].canva_lenke) || '', forrigeTittel: (r[1][0] && r[1][0].pdf_tittel) || '' }; });
     },
+    // Canva-lenken limt inn på siden (Mathilde, 2026-12-17: «I need copy the link into the website»):
+    // lagres på gruppen som på personalsiden; databasen henter design-ID-en og nekter alt annet.
+    lagreCanvaLenke: function (gruppe, lenke) {
+      return sb.from('grupper').update({ canva_lenke: lenke }).eq('id', gruppe).select('canva_lenke').then(function (r) {
+        if (r.error) throw new Error(/duplicate|unique/i.test(r.error.message) ? 'Denne Canva-lenken hører allerede til en annen gruppe.' : r.error.message);
+        if (!r.data || !r.data.length) throw new Error('Lenken ble ikke lagret.');
+        return r.data[0].canva_lenke;
+      });
+    },
     // Plaggene gruppen har i bestillingsskjemaet nå, med avtrykk og antall bestilt.
     grunnlag: function (gruppe) { return sb.rpc('hent_canva_grunnlag', { gruppe: gruppe }).then(sjekk); },
     // Serverfunksjonen canva (supabase/functions/canva): status, kobl, fullfor og hent.
@@ -1954,9 +1964,15 @@ function hentFraCanva() {
   var g = $('gruppe').value;
   if (API !== 'sb' || !g || S.lagrer || S.henter) return;
   S.henter = true; visHentKnapp();
-  status('Henter designet fra Canva … Det tar gjerne et halvt minutt.');
+  var lenke = $('canvaLenke').value.trim();
+  var lagre = S.canva && lenke && lenke !== S.canva.lenke
+    ? (status('Lagrer Canva-lenken på gruppen …'), kall('lagreCanvaLenke', g, lenke).then(function (lagret) { if (S.canva) S.canva.lenke = lagret; $('canvaLenke').value = lagret; visCanvaInfo(); }))
+    : Promise.resolve();
   var svar;
-  kall('canva', 'hent', { gruppe: g }).then(function (r) {
+  lagre.then(function () {
+    status('Henter designet fra Canva … Det tar gjerne et halvt minutt.');
+    return kall('canva', 'hent', { gruppe: g });
+  }).then(function (r) {
     if ($('gruppe').value !== g) throw new Error('gruppen ble byttet underveis. Trykk «Hent fra Canva» igjen.');
     svar = r;
     status('Laster ned PDF-en fra Canva (' + (Math.round((r.storrelse || 0) / 104857.6) / 10) + ' MB) …');
@@ -1979,9 +1995,10 @@ function visHentKnapp() {
   var k = $('hentCanva');
   if (!k) return;
   k.hidden = API !== 'sb';
-  var koblet = !!(S.kobling && S.kobling.koblet), lenke = !!(S.canva && S.canva.lenke);
+  $('lenkeFelt').hidden = API !== 'sb' || !$('gruppe').value;
+  var koblet = !!(S.kobling && S.kobling.koblet), lenke = /canva\.com\/design\/[A-Za-z0-9_-]{6,}/.test($('canvaLenke').value);
   k.disabled = !!S.henter || !!S.lagrer || !$('gruppe').value || !koblet || !lenke;
-  k.title = !koblet ? 'Canva er ikke koblet til ennå (se over arket).' : !$('gruppe').value ? 'Velg gruppen først.' : !lenke ? 'Gruppen har ingen Canva-lenke. Legg den inn på personalsiden.' : 'Henter gruppens design rett fra Canva-lenken, i beste kvalitet.';
+  k.title = !koblet ? 'Canva er ikke koblet til ennå (se over arket).' : !$('gruppe').value ? 'Velg gruppen først.' : !lenke ? 'Lim inn Canva-lenken i feltet (i Canva: Del, Kopier kobling).' : 'Henter gruppens design rett fra Canva-lenken, i beste kvalitet.';
   k.textContent = S.henter ? 'Henter …' : 'Hent fra Canva';
 }
 
@@ -2025,6 +2042,8 @@ $('koblFullfor').addEventListener('click', function () {
     .then(function () { $('koblFullfor').disabled = false; });
 });
 $('hentCanva').addEventListener('click', hentFraCanva);
+$('canvaLenke').addEventListener('input', visHentKnapp);
+$('canvaLenke').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); hentFraCanva(); } });
 
 // Fra Canvas enheter (designets egne mål, sidene stablet som ftmerch stackPages) til arkets
 // piksler: hver side er tegnet i BREDDE_ARK bredde, under hverandre (lesPdf, S.sider).
@@ -2090,10 +2109,10 @@ function brukFtmerch() {
 }
 
 function hentCanvaInfo() {
-  S.canva = null; visCanvaInfo(); visHentKnapp();
+  S.canva = null; $('canvaLenke').value = ''; visCanvaInfo(); visHentKnapp();
   var g = $('gruppe').value;
   if (API !== 'sb' || !g) return;
-  kall('canvaInfo', g).then(function (info) { if ($('gruppe').value === g) { S.canva = info; visCanvaInfo(); visHentKnapp(); } }).catch(function () {});
+  kall('canvaInfo', g).then(function (info) { if ($('gruppe').value === g) { S.canva = info; $('canvaLenke').value = info.lenke || ''; visCanvaInfo(); visHentKnapp(); } }).catch(function () {});
 }
 function visCanvaInfo() {
   var p = $('canvaInfo');
@@ -2104,7 +2123,7 @@ function visCanvaInfo() {
   if (S.canva.lenke) {
     var a = document.createElement('a'); a.href = S.canva.lenke; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Åpne gruppens design i Canva';
     p.appendChild(a);
-  } else p.appendChild(document.createTextNode('Gruppen har ingen Canva-lenke ennå (legg den inn på personalsiden).'));
+  } else p.appendChild(document.createTextNode('Gruppen har ingen Canva-lenke ennå: lim den inn i feltet øverst.'));
   if (S.canva.forrigeTittel) p.appendChild(document.createTextNode(' · Forrige PDF: «' + S.canva.forrigeTittel + '»'));
   if (S.pdfTittel) p.appendChild(document.createTextNode(S.pdfSti ? ' · Hentet fra Canva: «' + S.pdfTittel + '»' + (S.kvalitet === 'vanlig' ? ' (vanlig PDF-kvalitet: Canva-kontoen ga ikke den beste)' : ', beste kvalitet')
     : ' · Denne PDF-en: «' + S.pdfTittel + '»'));
