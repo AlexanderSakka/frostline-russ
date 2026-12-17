@@ -1179,7 +1179,8 @@ function lagSbApi(k) {
     canva: function (gjor, data) {
       return sb.functions.invoke('canva', { body: Object.assign({ gjor: gjor }, data || {}) }).then(function (r) {
         if (r.error) throw new Error(r.error.message || 'Serverfunksjonen svarte ikke.');
-        if (!r.data || !r.data.ok) throw new Error((r.data && r.data.feil) || 'Ukjent feil.');
+        // tilkobling: 'ok' når Canva sa nei til designet og ikke til tilkoblingen (2026-12-17).
+        if (!r.data || !r.data.ok) { var e = new Error((r.data && r.data.feil) || 'Ukjent feil.'); e.tilkobling = r.data && r.data.tilkobling; throw e; }
         return r.data;
       });
     },
@@ -1229,7 +1230,7 @@ pdfArbeider.catch(function () { pdfArbeider = null; });
 $('pdf').addEventListener('change', function () {
   var fil = this.files && this.files[0];
   if (!fil) return;
-  S.pdfFil = fil; S.pdfTittel = ''; S.pdfSti = ''; S.canvaArk = null; S.kvalitet = '';
+  S.pdfFil = fil; S.pdfTittel = ''; S.pdfSti = ''; S.canvaArk = null; S.kvalitet = ''; S.canvaMerknad = '';
   fil.arrayBuffer().then(lesPdf).catch(function (e) { status('Kunne ikke lese PDF-en: ' + e.message, true); });
 });
 
@@ -1415,6 +1416,7 @@ function visArk(hoy, tekster, bilder) {
     merknad = ' PDF-en har ikke bildene hver for seg, så forslaget er mer usikkert. Last den ned fra Canva uten «Flat ut PDF» for best resultat.';
   }
   if (S.canvaArk) merknad += brukFtmerch();
+  if (S.canvaMerknad) merknad += ' ' + S.canvaMerknad;
   S.bokser.forEach(function (b) { b.forslag = { logo: b.logo, backprint: b.backprint }; });
   S.valgt = []; S.gjVist = false;
   var vis = $('ark'), maks = Math.max(600, $('arkfelt').clientWidth - 24);
@@ -1963,10 +1965,13 @@ function hentFraCanva() {
     if ($('gruppe').value !== g) throw new Error('gruppen ble byttet underveis. Trykk «Hent fra Canva» igjen.');
     S.pdfFil = null; S.pdfSti = svar.sti; S.pdfTittel = svar.tittel || ''; S.canvaArk = svar.ark || null; S.kvalitet = svar.kvalitet || '';
     $('pdf').value = '';
+    S.canvaMerknad = svar.merknad || '';
     visCanvaInfo();
     return lesPdf(buf);
   }).catch(function (e) {
     status('Fikk ikke hentet fra Canva: ' + e.message, true);
+    // Tilkoblingen er i orden (Canva sa nei til designet): ikke be om å koble til på nytt.
+    if (e.tilkobling === 'ok') { $('koblSteg').hidden = true; return; }
     if (/koblet til|trukket tilbake|gått ut/.test(e.message)) hentKobling();
   }).then(function () { S.henter = false; visHentKnapp(); });
 }
@@ -1994,7 +1999,7 @@ function visKobling() {
   // Koblet og ingenting å gjøre: en linje i infoen holder.
   var dato = s.siden ? new Date(s.siden).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   $('koblingTekst').textContent = s.koblet
-    ? 'Koblet til Canva' + (dato ? ' ' + dato : '') + (s.av ? ' av ' + s.av : '') + '.'
+    ? 'Koblet til Canva' + (dato ? ' siden ' + dato : '') + (s.av ? ' (av ' + s.av + ')' : '') + '. Tilkoblingen fornyes av seg selv; koble til på nytt bare hvis siden sier at den er borte.'
     : 'Canva er ikke koblet til ennå.' + (s.admin ? ' Koble til én gang, så henter «Hent fra Canva» designet rett fra gruppens lenke.' : ' En admin kobler til her, én gang.');
   $('koblCanva').hidden = !s.admin;
   $('koblCanva').textContent = s.koblet ? 'Koble til på nytt' : 'Koble til Canva';
