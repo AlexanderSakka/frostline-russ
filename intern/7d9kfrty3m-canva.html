@@ -2005,7 +2005,19 @@ function visHentKnapp() {
 // Tilkoblingen: status for alle, «Koble til» for admin.
 function hentKobling() {
   if (API !== 'sb') return;
-  kall('canva', 'status').then(function (s) { S.kobling = s; visKobling(); }).catch(function (e) { S.kobling = { feil: e.message }; visKobling(); });
+  kall('canva', 'status').then(function (s) {
+    S.kobling = s; visKobling();
+    // Hvilken Canva-konto og hvilket team tilkoblingen bruker: designene må være delt med akkurat
+    // den (2026-12-17: «Not allowed to access design» for et design M og A har tilgang til).
+    if (s.koblet) kall('canva', 'konto').then(function (r) { if (S.kobling === s) { s.konto = r.konto; visKobling(); } }).catch(function () {});
+  }).catch(function (e) { S.kobling = { feil: e.message }; visKobling(); });
+}
+function kontoTekst(k) {
+  if (!k) return '';
+  var t = k.navn ? '«' + k.navn + '»' : '';
+  if (k.epost) t += t ? ' (' + k.epost + ')' : k.epost;
+  if (k.team) t += (t ? ', ' : '') + 'team «' + k.team + '»';
+  return t || k.tekst || '';
 }
 function visKobling() {
   var s = S.kobling, p = $('canvaKobling');
@@ -2015,8 +2027,11 @@ function visKobling() {
   if (s.feil) { $('koblingTekst').textContent = 'Canva-tilkoblingen: ' + s.feil; $('koblCanva').hidden = true; return; }
   // Koblet og ingenting å gjøre: en linje i infoen holder.
   var dato = s.siden ? new Date(s.siden).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  var konto = kontoTekst(s.konto);
   $('koblingTekst').textContent = s.koblet
-    ? 'Koblet til Canva' + (dato ? ' siden ' + dato : '') + (s.av ? ' (av ' + s.av + ')' : '') + '. Tilkoblingen fornyes av seg selv; koble til på nytt bare hvis siden sier at den er borte.'
+    ? (konto ? 'Koblet til Canva-kontoen ' + konto + (dato ? ' siden ' + dato : '') + (s.av ? ' (koblet til av ' + s.av + ')' : '') + '. Designene må være delt med denne Canva-kontoen.'
+      : 'Koblet til Canva' + (dato ? ' siden ' + dato : '') + (s.av ? ' (av ' + s.av + ')' : '') + '.')
+      + ' Tilkoblingen fornyes av seg selv; koble til på nytt bare hvis siden sier at den er borte.'
     : 'Canva er ikke koblet til ennå.' + (s.admin ? ' Koble til én gang, så henter «Hent fra Canva» designet rett fra gruppens lenke.' : ' En admin kobler til her, én gang.');
   $('koblCanva').hidden = !s.admin;
   $('koblCanva').textContent = s.koblet ? 'Koble til på nytt' : 'Koble til Canva';
