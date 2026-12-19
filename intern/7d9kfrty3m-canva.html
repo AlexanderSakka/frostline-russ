@@ -108,6 +108,7 @@
   <a id="tilbake" class="knapp" hidden>Tilbake til gruppen</a>
   <h1>Canva-bilder</h1>
   <label class="felt">Gruppe <select id="gruppe"><option value="">Velg gruppe …</option></select></label>
+  <label class="felt" id="designFelt" hidden>Design <select id="canvaDesign" style="max-width:24em" title="Designene i Canva-mappene"></select> <small id="designMerknad" style="color:var(--mute)"></small></label>
   <label class="felt" id="lenkeFelt" hidden>Canva-lenke <input type="text" id="canvaLenke" placeholder="Lim inn lenken (i Canva: Del, Kopier kobling)" autocomplete="off" spellcheck="false" style="min-width:22em"></label>
   <button id="hentCanva" class="hoved" hidden title="Henter gruppens design rett fra Canva-lenken">Hent fra Canva</button>
   <label class="felt"><span id="pdfTekst">Canva-PDF</span> <input type="file" id="pdf" accept="application/pdf"></label>
@@ -130,6 +131,13 @@
     <input type="text" id="koblAdresse" placeholder="http://127.0.0.1:8976/callback?code=…" autocomplete="off" spellcheck="false" aria-label="Adressen fra fanen som ikke lastet">
     <button id="koblFullfor" type="button" class="hoved">Fullfør</button>
   </div>
+  <span id="mapperInfo" hidden style="flex-basis:100%"></span>
+  <details id="mapperOppsett" hidden style="flex-basis:100%">
+    <summary>Canva-mapper</summary>
+    <p style="color:var(--mute);margin:6px 0">Mappene gruppens design velges fra, én per linje: navn og lenke, for eksempel «2027 https://www.canva.com/folder/…» (i Canva: åpne mappen og kopier adressen). Mappene må være delt med Canva-kontoen som er koblet til.</p>
+    <textarea id="mapperTekst" rows="3" style="width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px" spellcheck="false" aria-label="Canva-mappene, én per linje"></textarea>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:6px"><button id="mapperLagre" type="button">Lagre mappene</button><span id="mapperStatus"></span></div>
+  </details>
 </div>
 <p id="hjelp">I Canva: Del → Last ned → PDF. Velg gruppen og PDF-en. Hvert plagg blir ett bilde. Gi logoene og trykkene navn til høyre. Klikk en boks for å rette plagg eller farge. «Tegn ny boks» for et plagg som mangler. Er designet endret, last opp PDF-en på nytt: da går du gjennom endringene én og én, før og etter, og sier ja eller nei til hver. Ingenting er godkjent på forhånd, og det som er bestilt, blir stående.</p>
 <main>
@@ -1108,6 +1116,54 @@ function filnavn(bokser) {
     return (n > 1 ? navn + '-' + n : navn) + '.jpg';
   });
 }
+
+// ── Canva-mappene (2026-12-18) ───────────────────────────────────────────────────────────────
+// Mathilde: «Everything 2027 is https://www.canva.com/folder/... and everything 2028 is ...».
+// Innstillingen «Canva-mapper»: én mappe per linje, navn og lenke. Samme lesing som lesMapper i
+// supabase/functions/canva/logikk.mjs (russeklaer/test.mjs sjekker at de er like); her med
+// linjene som mangler en mappelenke, så admin får vite hvilke.
+function lesMappeTekst(tekst) {
+  var mapper = [], feil = [], sett = {};
+  String(tekst || '').split(/\r?\n/).forEach(function (linje, i) {
+    var l = linje.trim();
+    if (!l) return;
+    var m = /canva\.com\/folder\/([A-Za-z0-9_-]{6,})/.exec(l) || /(?:^|\s)(FA[A-Za-z0-9_-]{6,})(?=\s|$)/.exec(l);
+    if (!m) { feil.push(i + 1); return; }
+    if (sett[m[1]] || mapper.length >= 10) return;
+    sett[m[1]] = 1;
+    var navn = l.replace(/https?:\/\/\S+/g, ' ').replace(m[1], ' ').replace(/^[\s:|,–-]+|[\s:|,–-]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    mapper.push({ navn: navn || 'Mappe ' + (mapper.length + 1), id: m[1] });
+  });
+  return { mapper: mapper, feil: feil };
+}
+// Lenken til et design (som gruppens Canva-lenke), og design-ID-en fra en lenke.
+function designLenke(id) { return 'https://www.canva.com/design/' + id + '/edit'; }
+function lenkensDesign(lenke) { var m = /\/design\/([A-Za-z0-9_-]{6,})/.exec(String(lenke || '')); return m ? m[1] : ''; }
+// Navnet i et designs tittel: det i anførselstegn (KOLLEKSJON "Lættis" gir Lættis), ellers tittelen
+// uten KOLLEKSJON. Sammenlignes uten mellomrom, tegn og årstall.
+function tittelensNavn(t) {
+  var m = /["“”«»„']([^"“”«»„']{2,})["“”«»„']/.exec(String(t || ''));
+  return m ? m[1] : String(t || '').replace(/\b(KOLLEKSJON|KOLLESKJON|KOLLEKSJONEN)\b/gi, ' ');
+}
+function navneNokkel(s) { return String(s || '').normalize('NFC').toLowerCase().replace(/\b(19|20)\d\d\b/g, '').replace(/[^a-z0-9æøåäöü]/g, ''); }
+// Designet som bærer gruppens navn (KOLLEKSJON "Lættis" for «DB lættis»), bare når det er ett. Et
+// årstall i gruppenavnet velger mappen med samme år og utelukker en mappe med et annet. Et design
+// en annen gruppe har (brukt[id]), foreslås ikke.
+function designForslag(gruppeNavn, mapper, brukt) {
+  var g = navneNokkel(gruppeNavn), ar = (/\b(20\d\d)\b/.exec(String(gruppeNavn || '')) || [])[1];
+  if (g.length < 4) return null;
+  var treff = [];
+  (mapper || []).forEach(function (m) {
+    var mappeAr = (/\b(20\d\d)\b/.exec(String(m.navn || '')) || [])[1];
+    if (ar && mappeAr && mappeAr !== ar) return;
+    (m.designer || []).forEach(function (d) {
+      var k = navneNokkel(tittelensNavn(d.tittel));
+      if (k.length >= 4 && (g.indexOf(k) >= 0 || k.indexOf(g) >= 0) && !(brukt && brukt[d.id])) treff.push({ d: d, ar: mappeAr });
+    });
+  });
+  if (treff.length > 1 && ar) { var samme = treff.filter(function (t) { return t.ar === ar; }); if (samme.length) treff = samme; }
+  return treff.length === 1 ? treff[0].d : null;
+}
 </script>
 
 <script id="ftmerch-leser">// Laget av russeklaer/canva-bilder/lag-leser.mjs fra ftmerch src/lib/canva-extract.js. Ikke rediger:
@@ -1150,13 +1206,13 @@ function lagSbApi(k) {
   var sjekk = function (r) { if (r.error) throw new Error(r.error.message); return r.data; };
   return {
     hentGrupper: function () {
-      return sb.from('grupper').select('id, navn, kjonn').order('navn').then(function (r) {
+      return sb.from('grupper').select('id, navn, kjonn, canva_design_id').order('navn').then(function (r) {
         // Uten innlogging sier databasen «permission denied»; med innlogging uten kode gir den ingen rader.
         if (r.error && /permission denied|JWT/i.test(r.error.message)) return [];
         return sjekk(r);
       }).then(function (gr) {
         if (!gr.length) throw new Error('logg inn på personalsiden først (tilgangskode og innlogging), og last denne siden på nytt.');
-        return gr.map(function (g) { return { id: g.id, navn: g.navn, kjonn: String(g.kjonn || '').toUpperCase() }; });
+        return gr.map(function (g) { return { id: g.id, navn: g.navn, kjonn: String(g.kjonn || '').toUpperCase(), design: g.canva_design_id || '' }; });
       });
     },
     lagreBilde: function (gruppe, navn, b64) {
@@ -1181,6 +1237,17 @@ function lagSbApi(k) {
         if (r.error) throw new Error(/duplicate|unique/i.test(r.error.message) ? 'Denne Canva-lenken hører allerede til en annen gruppe.' : r.error.message);
         if (!r.data || !r.data.length) throw new Error('Lenken ble ikke lagret.');
         return r.data[0].canva_lenke;
+      });
+    },
+    // Canva-mappene designene velges fra (innstillingen «Canva-mapper»): personalet leser, admin lagrer.
+    canvaMapperTekst: function () {
+      return sb.from('innstillinger').select('verdi').eq('navn', 'Canva-mapper').maybeSingle().then(sjekk).then(function (r) { return (r && r.verdi) || ''; });
+    },
+    lagreCanvaMapper: function (tekst) {
+      return sb.from('innstillinger').upsert({ navn: 'Canva-mapper', verdi: tekst }, { onConflict: 'navn' }).select('verdi').then(function (r) {
+        if (r.error) throw new Error(/row-level security|permission/i.test(r.error.message) ? 'Bare admin kan endre Canva-mappene.' : r.error.message);
+        if (!r.data || !r.data.length) throw new Error('Mappene ble ikke lagret.');
+        return r.data[0].verdi;
       });
     },
     // Plaggene gruppen har i bestillingsskjemaet nå, med avtrykk og antall bestilt.
@@ -1223,6 +1290,7 @@ function status(t, feil) { $('status').textContent = t || ''; $('status').classN
 PRODUKTER.forEach(function (p) { var o = document.createElement('option'); o.value = o.textContent = p; $('fProdukt').appendChild(o); });
 FARGER.forEach(function (p) { var o = document.createElement('option'); o.value = o.textContent = p; $('fFarge').appendChild(o); });
 kall('hentGrupper').then(function (gr) {
+  S.grupper = gr;
   gr.forEach(function (g) { var o = document.createElement('option'); o.value = g.id; o.textContent = g.navn ? g.navn + ' (' + g.id + ')' : g.id; $('gruppe').appendChild(o); });
   setTimeout(function () { visVeien(); hentCanvaInfo(); hentKobling(); if (S.bokser.length) hentGrunnlag(); }, 0);
   var forvalgt = /[?&]gruppe=([^&]+)/.exec(location.search);
@@ -1966,7 +2034,11 @@ function hentFraCanva() {
   S.henter = true; visHentKnapp();
   var lenke = $('canvaLenke').value.trim();
   var lagre = S.canva && lenke && lenke !== S.canva.lenke
-    ? (status('Lagrer Canva-lenken på gruppen …'), kall('lagreCanvaLenke', g, lenke).then(function (lagret) { if (S.canva) S.canva.lenke = lagret; $('canvaLenke').value = lagret; visCanvaInfo(); }))
+    ? (status('Lagrer Canva-lenken på gruppen …'), kall('lagreCanvaLenke', g, lenke).then(function (lagret) {
+      if (S.canva) S.canva.lenke = lagret; $('canvaLenke').value = lagret; visCanvaInfo();
+      (S.grupper || []).forEach(function (x) { if (x.id === g) x.design = lenkensDesign(lagret); });
+      $('designMerknad').textContent = ''; designvalgEtterLenke();
+    }))
     : Promise.resolve();
   var svar;
   lagre.then(function () {
@@ -2002,6 +2074,103 @@ function visHentKnapp() {
   k.textContent = S.henter ? 'Henter …' : 'Hent fra Canva';
 }
 
+// ── Canva-mappene (Mathilde, 2026-12-18: «Everything 2027 is https://www.canva.com/folder/... and
+// everything 2028 is https://www.canva.com/folder/...») ─────────────────────────────────────────
+// Designene i mappene (serverfunksjonen canva, gjor: mapper) står i en liste over lenkefeltet; et valg
+// fyller inn lenken, og «Hent fra Canva» lagrer den på gruppen som før. Har gruppen ingen lenke ennå,
+// foreslås designet med gruppens navn. Et design en annen gruppe har, kan ikke velges. Lenkefeltet
+// står, for et design utenfor mappene. Admin setter mappene under «Canva-mapper».
+S.mapper = null;
+function hentMapper() {
+  if (API !== 'sb' || !(S.kobling && S.kobling.koblet)) return;
+  S.henterMapper = true; S.mapperFeil = ''; visMapper();
+  kall('canva', 'mapper').then(function (r) { S.mapper = r.mapper || []; S.mapperMerknad = r.merknad || ''; })
+    .catch(function (e) { S.mapper = null; S.mapperFeil = e.message; })
+    .then(function () { S.henterMapper = false; visMapper(); fyllDesignvalg(); });
+}
+function visMapper() {
+  var info = $('mapperInfo'), s = S.kobling, koblet = !!(s && s.koblet), admin = !!(s && s.admin);
+  $('mapperOppsett').hidden = API !== 'sb' || !admin;
+  info.textContent = '';
+  info.hidden = API !== 'sb' || !koblet || (!S.henterMapper && !S.mapperFeil && !S.mapper);
+  if (info.hidden) return;
+  var t = S.henterMapper ? 'Henter designene i Canva-mappene …'
+    : S.mapperFeil ? 'Fikk ikke hentet Canva-mappene: ' + S.mapperFeil
+    : !S.mapper.length ? 'Ingen Canva-mapper er lagt inn ennå' + (admin ? ' (under «Canva-mapper»).' : ': lim inn lenken.')
+    : 'Canva-mapper: ' + S.mapper.map(function (m) { return m.feil ? m.navn + ' (' + m.feil + ')' : m.navn + ' (' + m.designer.length + ' design)'; }).join(', ') + '.' + (S.mapperMerknad ? ' ' + S.mapperMerknad : '');
+  info.appendChild(document.createTextNode(t + ' '));
+  if (!S.henterMapper && (S.mapperFeil || S.mapper.length)) {
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'mapperOppdater'; b.textContent = 'Oppdater';
+    b.addEventListener('click', hentMapper); info.appendChild(b);
+  }
+}
+function iMappene(id) {
+  return !!id && (S.mapper || []).some(function (m) { return m.designer.some(function (d) { return d.id === id; }); });
+}
+function fyllDesignvalg() {
+  var sel = $('canvaDesign'), g = $('gruppe').value;
+  var har = API === 'sb' && !!g && (S.mapper || []).some(function (m) { return m.designer.length; });
+  $('designFelt').hidden = !har;
+  sel.textContent = '';
+  if (!har) return;
+  var brukt = {}, navn = '';
+  (S.grupper || []).forEach(function (x) { if (x.id === g) navn = x.navn || x.id; else if (x.design) brukt[x.design] = x.navn || x.id; });
+  var valg = function (verdi, tekst, hvor) { var o = document.createElement('option'); o.value = verdi; o.textContent = tekst; hvor.appendChild(o); return o; };
+  valg('', 'Velg design fra Canva-mappene …', sel);
+  S.mapper.forEach(function (m) {
+    if (!m.designer.length) return;
+    var og = document.createElement('optgroup'); og.label = m.navn;
+    m.designer.forEach(function (d) {
+      var o = valg(d.id, (d.undermappe ? d.undermappe + ' › ' : '') + (d.tittel || d.id) + (brukt[d.id] ? ' (brukt av ' + brukt[d.id] + ')' : ''), og);
+      o.disabled = !!brukt[d.id];
+    });
+    sel.appendChild(og);
+  });
+  valg('annet', 'Et annet design: lim inn lenken', sel);
+  // Gruppen uten lenke: forslaget ut fra navnet, én gang per gruppe (det står i feltet etterpå).
+  if (S.canva && !S.canva.lenke && !$('canvaLenke').value.trim() && S.forslagFor !== g) {
+    var f = designForslag(navn, S.mapper, brukt);
+    if (f) {
+      S.forslagFor = g;
+      $('canvaLenke').value = designLenke(f.id);
+      $('designMerknad').textContent = 'foreslått ut fra gruppenavnet, sjekk før du henter';
+      visHentKnapp();
+    }
+  }
+  designvalgEtterLenke();
+}
+// Listen følger lenken i feltet: et design i mappene, et annet design, eller ingenting.
+function designvalgEtterLenke() {
+  var sel = $('canvaDesign');
+  if ($('designFelt').hidden) return;
+  var id = lenkensDesign($('canvaLenke').value);
+  sel.value = iMappene(id) ? id : $('canvaLenke').value.trim() ? 'annet' : '';
+}
+$('canvaDesign').addEventListener('change', function () {
+  $('designMerknad').textContent = '';
+  if (this.value === 'annet') { $('canvaLenke').focus(); $('canvaLenke').select(); return; }
+  $('canvaLenke').value = this.value ? designLenke(this.value) : (S.canva && S.canva.lenke) || '';
+  visHentKnapp();
+});
+$('canvaLenke').addEventListener('input', function () { $('designMerknad').textContent = ''; designvalgEtterLenke(); });
+// Admin: mappene, lagret i innstillingen «Canva-mapper», og listen hentes på nytt.
+function hentMappeTekst() {
+  if (API !== 'sb' || !(S.kobling && S.kobling.admin)) return;
+  kall('canvaMapperTekst').then(function (t) { $('mapperTekst').value = t; if (!t.trim()) $('mapperOppsett').open = true; }).catch(function () {});
+}
+$('mapperLagre').addEventListener('click', function () {
+  var r = lesMappeTekst($('mapperTekst').value), st = $('mapperStatus'), knapp = this;
+  st.className = 'feil';
+  if (r.feil.length) { st.textContent = (r.feil.length === 1 ? 'Linje ' : 'Linjene ') + r.feil.join(', ') + ' har ingen mappelenke (https://www.canva.com/folder/…).'; return; }
+  var tekst = r.mapper.map(function (m) { return m.navn + ' https://www.canva.com/folder/' + m.id; }).join('\n');
+  knapp.disabled = true; st.className = ''; st.textContent = 'Lagrer …';
+  kall('lagreCanvaMapper', tekst).then(function (lagret) {
+    $('mapperTekst').value = lagret; st.textContent = 'Lagret.'; $('mapperOppsett').open = false;
+    hentMapper();
+  }).catch(function (e) { st.className = 'feil'; st.textContent = e.message; })
+    .then(function () { knapp.disabled = false; });
+});
+
 // Tilkoblingen: status for alle, «Koble til» for admin.
 function hentKobling() {
   if (API !== 'sb') return;
@@ -2010,7 +2179,9 @@ function hentKobling() {
     // Hvilken Canva-konto og hvilket team tilkoblingen bruker: designene må være delt med akkurat
     // den (2026-12-17: «Not allowed to access design» for et design M og A har tilgang til).
     if (s.koblet) kall('canva', 'konto').then(function (r) { if (S.kobling === s) { s.konto = r.konto; visKobling(); } }).catch(function () {});
-  }).catch(function (e) { S.kobling = { feil: e.message }; visKobling(); });
+    // Designene i Canva-mappene, og mappene selv for admin.
+    visMapper(); hentMappeTekst(); hentMapper();
+  }).catch(function (e) { S.kobling = { feil: e.message }; visKobling(); visMapper(); });
 }
 function kontoTekst(k) {
   if (!k) return '';
@@ -2124,10 +2295,10 @@ function brukFtmerch() {
 }
 
 function hentCanvaInfo() {
-  S.canva = null; $('canvaLenke').value = ''; visCanvaInfo(); visHentKnapp();
+  S.canva = null; $('canvaLenke').value = ''; $('designMerknad').textContent = ''; visCanvaInfo(); visHentKnapp(); fyllDesignvalg();
   var g = $('gruppe').value;
   if (API !== 'sb' || !g) return;
-  kall('canvaInfo', g).then(function (info) { if ($('gruppe').value === g) { S.canva = info; $('canvaLenke').value = info.lenke || ''; visCanvaInfo(); visHentKnapp(); } }).catch(function () {});
+  kall('canvaInfo', g).then(function (info) { if ($('gruppe').value === g) { S.canva = info; $('canvaLenke').value = info.lenke || ''; visCanvaInfo(); visHentKnapp(); fyllDesignvalg(); } }).catch(function () {});
 }
 function visCanvaInfo() {
   var p = $('canvaInfo');
