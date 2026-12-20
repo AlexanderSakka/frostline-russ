@@ -65,6 +65,14 @@
   .merke.borte { background: #fde2e2; color: #8a1c1c; }
   #canvaKobling { padding: 8px 16px; margin: 0; border-bottom: 1px solid var(--line); background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
   #koblSteg { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; width: 100%; }
+  #bekreft { margin: 10px 16px; padding: 12px 16px; border: 2px solid var(--ink); border-radius: 8px; background: #fffbea; }
+  #bekreft dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 8px 0; }
+  #bekreft dt { color: var(--mute); }
+  #bekreft dd { margin: 0; font-weight: 600; }
+  #bekreft p:empty { display: none; }
+  #bekreft label { display: block; margin: 8px 0; }
+  #bekreft input { min-width: 18em; }
+  #bekreft .knapper { margin-top: 10px; }
   #koblSteg ol { margin: 0; padding-left: 20px; flex-basis: 100%; }
   #koblAdresse { flex: 1; min-width: 280px; }
   /* Før og etter: én endring om gangen. */
@@ -109,7 +117,9 @@
   <h1>Canva-bilder</h1>
   <label class="felt">Gruppe <select id="gruppe"><option value="">Velg gruppe …</option></select></label>
   <label class="felt" id="designFelt" hidden>Design <select id="canvaDesign" style="max-width:24em" title="Designene i Canva-mappene"></select> <small id="designMerknad" style="color:var(--mute)"></small></label>
+  <button id="brukForslag" type="button" hidden></button>
   <label class="felt" id="lenkeFelt" hidden>Canva-lenke <input type="text" id="canvaLenke" placeholder="Lim inn lenken (i Canva: Del, Kopier kobling)" autocomplete="off" spellcheck="false" style="min-width:22em"></label>
+  <button id="byttDesign" type="button" hidden title="Designet er låst til gruppen. Trykk her for å bytte det.">Bytt design</button>
   <button id="hentCanva" class="hoved" hidden title="Henter gruppens design rett fra Canva-lenken">Hent fra Canva</button>
   <label class="felt"><span id="pdfTekst">Canva-PDF</span> <input type="file" id="pdf" accept="application/pdf"></label>
   <button id="tegn" disabled>Tegn ny boks</button>
@@ -119,6 +129,13 @@
 </header>
 <div id="ferdig" role="status" hidden><strong id="ferdigTekst"></strong><a id="ferdigNeste" class="knapp hoved">Neste: gå til gruppen</a></div>
 <p id="canvaInfo" hidden style="padding:8px 16px;margin:0;border-bottom:1px solid var(--line)"></p>
+<div id="bekreft" role="dialog" aria-labelledby="bekreftTittel" hidden>
+  <strong id="bekreftTittel">Koble designet til gruppen?</strong>
+  <dl><dt>Gruppe</dt><dd id="bekreftGruppe"></dd><dt>Design</dt><dd id="bekreftDesign"></dd></dl>
+  <p id="bekreftVarsel" class="feil"></p>
+  <label id="bekreftNavnFelt" hidden>Skriv gruppens navn for å bekrefte: <input type="text" id="bekreftNavn" autocomplete="off" spellcheck="false"></label>
+  <div class="knapper"><button id="bekreftJa" type="button" class="hoved">Ja, koble til og hent</button> <button id="bekreftNei" type="button">Avbryt</button></div>
+</div>
 <div id="canvaKobling" hidden>
   <span id="koblingTekst"></span>
   <button id="koblCanva" type="button" hidden>Koble til Canva</button>
@@ -1164,6 +1181,33 @@ function designForslag(gruppeNavn, mapper, brukt) {
   if (treff.length > 1 && ar) { var samme = treff.filter(function (t) { return t.ar === ar; }); if (samme.length) treff = samme; }
   return treff.length === 1 ? treff[0].d : null;
 }
+
+// ── Designet kobles til gruppen bare med vilje (Mathilde, 2026-12-20: «det er ultraviktig at ikke
+// designs havner feil mellom gruppene ... finn en idiotsikker måte») ──────────────────────────────
+// Før et design kobles til en gruppe, står gruppen og designet side om side. Ligner navnene, holder
+// ett trykk; ellers (navnene er ulike, designet ligger utenfor mappene, eller gruppen bytter design)
+// må gruppens navn skrives. Databasen (koble_canva_design) godtar uansett bare gruppens eget navn.
+// Navnet i designets tittel peker på gruppen: det ligner gruppens navn (minst fire tegn, det ene
+// inneholder det andre). Med andre gruppers navn: og ingen av dem ligner, så «Jenter» alene stemmer ikke.
+function designStemmer(gruppeNavn, tittel, andre) {
+  var k = navneNokkel(tittelensNavn(tittel));
+  var passer = function (n) { var g = navneNokkel(n); return g.length >= 4 && k.length >= 4 && (g.indexOf(k) >= 0 || k.indexOf(g) >= 0); };
+  return passer(gruppeNavn) && !(andre || []).some(passer);
+}
+function andreSomStemmer(tittel, andre) { return (andre || []).filter(function (n) { return designStemmer(n, tittel); }); }
+function likeGruppenavn(a, b) {
+  var n = function (s) { return String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase(); };
+  return !!n(a) && n(a) === n(b);
+}
+function bekreftKrav(o) {
+  if (o.fjerner) return { skrive: true, varsel: 'Gruppen mister designet sitt.' };
+  if (o.bytter) return { skrive: true, varsel: 'Gruppen har allerede et design' + (o.forrige ? ', «' + o.forrige + '»' : '') + '. Det byttes ut med dette.' };
+  if (!o.tittel) return { skrive: true, varsel: 'Designet ligger ikke i Canva-mappene, så navnet kan ikke sjekkes. Åpne lenken og se at det er riktig design.' };
+  if (!designStemmer(o.gruppeNavn, o.tittel)) return { skrive: true, varsel: 'Navnene ligner ikke: designet heter «' + tittelensNavn(o.tittel).trim() + '», gruppen heter «' + o.gruppeNavn + '».' };
+  var ogsa = andreSomStemmer(o.tittel, o.andre);
+  if (ogsa.length) return { skrive: true, varsel: 'Designnavnet «' + tittelensNavn(o.tittel).trim() + '» passer også til ' + (ogsa.length === 1 ? 'gruppen «' + ogsa[0] + '»' : ogsa.length + ' andre grupper') + '. Sjekk at det er riktig gruppe.' };
+  return { skrive: false, varsel: '' };
+}
 </script>
 
 <script id="ftmerch-leser">// Laget av russeklaer/canva-bilder/lag-leser.mjs fra ftmerch src/lib/canva-extract.js. Ikke rediger:
@@ -1227,16 +1271,20 @@ function lagSbApi(k) {
     canvaInfo: function (gruppe) {
       return Promise.all([
         sb.from('grupper').select('canva_lenke').eq('id', gruppe).maybeSingle().then(sjekk),
-        sb.from('canva_importer').select('pdf_tittel, tid').eq('gruppe_id', gruppe).neq('pdf_tittel', '').order('tid', { ascending: false }).limit(1).then(sjekk)
-      ]).then(function (r) { return { lenke: (r[0] && r[0].canva_lenke) || '', forrigeTittel: (r[1][0] && r[1][0].pdf_tittel) || '' }; });
+        sb.from('canva_importer').select('pdf_tittel, tid').eq('gruppe_id', gruppe).neq('pdf_tittel', '').order('tid', { ascending: false }).limit(1).then(sjekk),
+        // Hvem som koblet designet til gruppen, og når (canva_design_logg, 2026-12-20).
+        sb.from('canva_design_logg').select('epost, tid, til_design').eq('gruppe_id', gruppe).order('tid', { ascending: false }).limit(1).then(function (r) { return r.error ? [] : r.data || []; })
+      ]).then(function (r) {
+        var k = r[2][0];
+        return { lenke: (r[0] && r[0].canva_lenke) || '', forrigeTittel: (r[1][0] && r[1][0].pdf_tittel) || '', koblet: k && k.til_design ? { av: k.epost || '', tid: k.tid } : null };
+      });
     },
-    // Canva-lenken limt inn på siden (Mathilde, 2026-12-17: «I need copy the link into the website»):
-    // lagres på gruppen som på personalsiden; databasen henter design-ID-en og nekter alt annet.
-    lagreCanvaLenke: function (gruppe, lenke) {
-      return sb.from('grupper').update({ canva_lenke: lenke }).eq('id', gruppe).select('canva_lenke').then(function (r) {
-        if (r.error) throw new Error(/duplicate|unique/i.test(r.error.message) ? 'Denne Canva-lenken hører allerede til en annen gruppe.' : r.error.message);
-        if (!r.data || !r.data.length) throw new Error('Lenken ble ikke lagret.');
-        return r.data[0].canva_lenke;
+    // Designet kobles til gruppen bare gjennom koble_canva_design, med gruppens navn slik det står
+    // (2026-12-20); databasen nekter alle andre veier, og ett design kan bare høre til én gruppe.
+    lagreCanvaLenke: function (gruppe, lenke, navn) {
+      return sb.rpc('koble_canva_design', { gruppe: gruppe, lenke: lenke, navn: navn }).then(function (r) {
+        if (r.error) throw new Error(/duplicate|unique/i.test(r.error.message) ? 'Dette designet hører allerede til en annen gruppe, så det ble ikke koblet til.' : r.error.message);
+        return r.data || '';
       });
     },
     // Canva-mappene designene velges fra (innstillingen «Canva-mapper»): personalet leser, admin lagrer.
@@ -2028,20 +2076,78 @@ S.canva = null;
 // Serverfunksjonen canva henter gruppens design fra lenken: PDF-en i Canvas beste kvalitet (lagret
 // i den lukkede bøtta) og elementene (Canvas egne bilde-ID-er) lest fra en kopi. Siden leser PDF-en
 // som før, og ftmerch-leseren (ftmerch-leser.js) avgjør plagg og farge ut fra elementene.
+// «Hent fra Canva»: et design som ikke alt er gruppens, kobles først til gruppen, og bare etter at
+// noen har bekreftet det (2026-12-20). Gruppens eget design hentes rett.
 function hentFraCanva() {
   var g = $('gruppe').value;
-  if (API !== 'sb' || !g || S.lagrer || S.henter) return;
-  S.henter = true; visHentKnapp();
+  if (API !== 'sb' || !g || S.lagrer || S.henter || !$('bekreft').hidden) return;
   var lenke = $('canvaLenke').value.trim();
-  var lagre = S.canva && lenke && lenke !== S.canva.lenke
-    ? (status('Lagrer Canva-lenken på gruppen …'), kall('lagreCanvaLenke', g, lenke).then(function (lagret) {
-      if (S.canva) S.canva.lenke = lagret; $('canvaLenke').value = lagret; visCanvaInfo();
-      (S.grupper || []).forEach(function (x) { if (x.id === g) x.design = lenkensDesign(lagret); });
-      $('designMerknad').textContent = ''; designvalgEtterLenke();
-    }))
-    : Promise.resolve();
+  if (S.canva && lenke && lenkensDesign(lenke) !== lenkensDesign(S.canva.lenke)) { visBekreft(g, lenke); return; }
+  hentDesign(g);
+}
+function gruppensNavn(g) { var x = (S.grupper || []).filter(function (y) { return y.id === g; })[0]; return x ? x.navn || x.id : g; }
+function finnDesign(id) {
+  var f = null;
+  (S.mapper || []).forEach(function (m) { m.designer.forEach(function (d) { if (!f && d.id === id) f = { tittel: d.tittel, hvor: m.navn + (d.undermappe ? ' › ' + d.undermappe : '') }; }); });
+  return f;
+}
+// Gruppen og designet side om side, før noe lagres.
+function visBekreft(g, lenke) {
+  var id = lenkensDesign(lenke), d = finnDesign(id), navn = gruppensNavn(g);
+  var forrigeId = lenkensDesign(S.canva && S.canva.lenke), forrige = forrigeId ? finnDesign(forrigeId) : null;
+  var andre = (S.grupper || []).filter(function (x) { return x.id !== g; }).map(function (x) { return x.navn || x.id; });
+  var krav = bekreftKrav({ gruppeNavn: navn, tittel: d && d.tittel, bytter: !!forrigeId, forrige: forrige ? forrige.tittel : forrigeId, andre: andre });
+  S.bekreft = { g: g, lenke: lenke, navn: navn, skrive: krav.skrive };
+  $('bekreftTittel').textContent = forrigeId ? 'Bytte gruppens design?' : 'Koble designet til gruppen?';
+  $('bekreftGruppe').textContent = navn;
+  $('bekreftDesign').textContent = d ? d.tittel + ' (mappen ' + d.hvor + ')' : 'Et design utenfor Canva-mappene (' + id + ')';
+  $('bekreftVarsel').textContent = krav.varsel;
+  $('bekreftNavnFelt').hidden = !krav.skrive;
+  $('bekreftNavn').value = '';
+  $('bekreftNavn').placeholder = navn;
+  $('bekreftJa').disabled = krav.skrive;
+  $('bekreft').hidden = false;
+  status('');
+  visHentKnapp();
+  (krav.skrive ? $('bekreftNavn') : $('bekreftJa')).focus();
+}
+function skjulBekreft() { S.bekreft = null; $('bekreft').hidden = true; visHentKnapp(); }
+$('bekreftNavn').addEventListener('input', function () { $('bekreftJa').disabled = !(S.bekreft && likeGruppenavn(this.value, S.bekreft.navn)); });
+$('bekreftNavn').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !$('bekreftJa').disabled) { e.preventDefault(); $('bekreftJa').click(); } });
+$('bekreftNei').addEventListener('click', function () { skjulBekreft(); status('Designet ble ikke koblet til gruppen.'); });
+$('bekreftJa').addEventListener('click', function () {
+  var b = S.bekreft;
+  if (!b || this.disabled || $('gruppe').value !== b.g) { skjulBekreft(); return; }
+  if (b.skrive && !likeGruppenavn($('bekreftNavn').value, b.navn)) return;
+  skjulBekreft();
+  S.henter = true; visHentKnapp();
+  status('Kobler designet til gruppen «' + b.navn + '» …');
+  // Gruppens navn slik det står i databasen; den sjekker det igjen.
+  kall('lagreCanvaLenke', b.g, b.lenke, b.navn).then(function (lagret) {
+    if (S.canva) { S.canva.lenke = lagret; S.canva.koblet = { av: '', tid: new Date().toISOString() }; }
+    S.bytter = false;
+    (S.grupper || []).forEach(function (x) { if (x.id === b.g) x.design = lenkensDesign(lagret); });
+    $('canvaLenke').value = lagret; $('designMerknad').textContent = '';
+    visCanvaInfo(); fyllDesignvalg();
+    S.henter = false;
+    if ($('gruppe').value === b.g) hentDesign(b.g);
+  }).catch(function (e) {
+    S.henter = false; visHentKnapp();
+    status('Designet ble ikke koblet til: ' + e.message, true);
+  });
+});
+// Et design som er koblet til gruppen, er låst: «Bytt design» låser opp, og et bytte må bekreftes.
+$('byttDesign').addEventListener('click', function () {
+  S.bytter = !S.bytter;
+  if (!S.bytter) { $('canvaLenke').value = (S.canva && S.canva.lenke) || ''; skjulBekreft(); }
+  designvalgEtterLenke(); visHentKnapp();
+  if (S.bytter) $('canvaDesign').focus();
+});
+function hentDesign(g) {
+  if (S.henter) return;
+  S.henter = true; visHentKnapp();
   var svar;
-  lagre.then(function () {
+  Promise.resolve().then(function () {
     status('Henter designet fra Canva … Det tar gjerne et halvt minutt.');
     return kall('canva', 'hent', { gruppe: g });
   }).then(function (r) {
@@ -2069,8 +2175,16 @@ function visHentKnapp() {
   k.hidden = API !== 'sb';
   $('lenkeFelt').hidden = API !== 'sb' || !$('gruppe').value;
   var koblet = !!(S.kobling && S.kobling.koblet), lenke = /canva\.com\/design\/[A-Za-z0-9_-]{6,}/.test($('canvaLenke').value);
-  k.disabled = !!S.henter || !!S.lagrer || !$('gruppe').value || !koblet || !lenke;
-  k.title = !koblet ? 'Canva er ikke koblet til ennå (se over arket).' : !$('gruppe').value ? 'Velg gruppen først.' : !lenke ? 'Lim inn Canva-lenken i feltet (i Canva: Del, Kopier kobling).' : 'Henter gruppens design rett fra Canva-lenken, i beste kvalitet.';
+  // Gruppens design er låst til gruppen til noen trykker «Bytt design» (2026-12-20).
+  var harDesign = !!(S.canva && S.canva.lenke), laast = harDesign && !S.bytter, apen = !$('bekreft').hidden;
+  $('canvaLenke').readOnly = laast || apen;
+  $('canvaDesign').disabled = laast || apen;
+  $('byttDesign').hidden = API !== 'sb' || !$('gruppe').value || !harDesign;
+  $('byttDesign').textContent = S.bytter ? 'Avbryt bytte' : 'Bytt design';
+  $('byttDesign').disabled = apen || !!S.henter;
+  k.disabled = !!S.henter || !!S.lagrer || !$('gruppe').value || !koblet || !lenke || apen;
+  k.title = !koblet ? 'Canva er ikke koblet til ennå (se over arket).' : !$('gruppe').value ? 'Velg gruppen først.' : !lenke ? 'Velg designet i listen, eller lim inn Canva-lenken (i Canva: Del, Kopier kobling).'
+    : laast ? 'Henter gruppens design, i beste kvalitet. Designet er låst til gruppen.' : 'Du bekrefter at designet hører til gruppen før det kobles til og hentes.';
   k.textContent = S.henter ? 'Henter …' : 'Hent fra Canva';
 }
 
@@ -2086,7 +2200,7 @@ function hentMapper() {
   S.henterMapper = true; S.mapperFeil = ''; visMapper();
   kall('canva', 'mapper').then(function (r) { S.mapper = r.mapper || []; S.mapperMerknad = r.merknad || ''; })
     .catch(function (e) { S.mapper = null; S.mapperFeil = e.message; })
-    .then(function () { S.henterMapper = false; visMapper(); fyllDesignvalg(); });
+    .then(function () { S.henterMapper = false; visMapper(); fyllDesignvalg(); visCanvaInfo(); });
 }
 function visMapper() {
   var info = $('mapperInfo'), s = S.kobling, koblet = !!(s && s.koblet), admin = !!(s && s.admin);
@@ -2112,7 +2226,7 @@ function fyllDesignvalg() {
   var har = API === 'sb' && !!g && (S.mapper || []).some(function (m) { return m.designer.length; });
   $('designFelt').hidden = !har;
   sel.textContent = '';
-  if (!har) return;
+  if (!har) { S.forslag = null; visForslag(); return; }
   var brukt = {}, navn = '';
   (S.grupper || []).forEach(function (x) { if (x.id === g) navn = x.navn || x.id; else if (x.design) brukt[x.design] = x.navn || x.id; });
   var valg = function (verdi, tekst, hvor) { var o = document.createElement('option'); o.value = verdi; o.textContent = tekst; hvor.appendChild(o); return o; };
@@ -2127,30 +2241,38 @@ function fyllDesignvalg() {
     sel.appendChild(og);
   });
   valg('annet', 'Et annet design: lim inn lenken', sel);
-  // Gruppen uten lenke: forslaget ut fra navnet, én gang per gruppe (det står i feltet etterpå).
-  if (S.canva && !S.canva.lenke && !$('canvaLenke').value.trim() && S.forslagFor !== g) {
-    var f = designForslag(navn, S.mapper, brukt);
-    if (f) {
-      S.forslagFor = g;
-      $('canvaLenke').value = designLenke(f.id);
-      $('designMerknad').textContent = 'foreslått ut fra gruppenavnet, sjekk før du henter';
-      visHentKnapp();
-    }
-  }
+  // Gruppen uten design: et forslag ut fra navnet, som en knapp. Ingenting velges av seg selv
+  // (2026-12-20: «idiotsikker»), og et valgt design bekreftes før det kobles til gruppen.
+  S.forslag = S.canva && !S.canva.lenke ? designForslag(navn, S.mapper, brukt) : null;
   designvalgEtterLenke();
+  visHentKnapp();
 }
+function visForslag() {
+  var b = $('brukForslag'), f = S.forslag;
+  b.hidden = !f || $('designFelt').hidden || lenkensDesign($('canvaLenke').value) === (f && f.id);
+  if (f) b.textContent = 'Forslag: ' + (f.tittel || f.id);
+  b.title = 'Designet med gruppens navn i Canva-mappene. Du bekrefter før det kobles til gruppen.';
+}
+$('brukForslag').addEventListener('click', function () {
+  if (!S.forslag) return;
+  $('canvaDesign').value = S.forslag.id;
+  $('canvaLenke').value = designLenke(S.forslag.id);
+  $('designMerknad').textContent = 'foreslått ut fra gruppenavnet';
+  visForslag(); visHentKnapp();
+});
 // Listen følger lenken i feltet: et design i mappene, et annet design, eller ingenting.
 function designvalgEtterLenke() {
   var sel = $('canvaDesign');
   if ($('designFelt').hidden) return;
   var id = lenkensDesign($('canvaLenke').value);
   sel.value = iMappene(id) ? id : $('canvaLenke').value.trim() ? 'annet' : '';
+  visForslag();
 }
 $('canvaDesign').addEventListener('change', function () {
   $('designMerknad').textContent = '';
   if (this.value === 'annet') { $('canvaLenke').focus(); $('canvaLenke').select(); return; }
   $('canvaLenke').value = this.value ? designLenke(this.value) : (S.canva && S.canva.lenke) || '';
-  visHentKnapp();
+  visForslag(); visHentKnapp();
 });
 $('canvaLenke').addEventListener('input', function () { $('designMerknad').textContent = ''; designvalgEtterLenke(); });
 // Admin: mappene, lagret i innstillingen «Canva-mapper», og listen hentes på nytt.
@@ -2295,7 +2417,7 @@ function brukFtmerch() {
 }
 
 function hentCanvaInfo() {
-  S.canva = null; $('canvaLenke').value = ''; $('designMerknad').textContent = ''; visCanvaInfo(); visHentKnapp(); fyllDesignvalg();
+  S.canva = null; S.bytter = false; S.forslag = null; if (S.bekreft) skjulBekreft(); $('canvaLenke').value = ''; $('designMerknad').textContent = ''; visCanvaInfo(); visHentKnapp(); fyllDesignvalg();
   var g = $('gruppe').value;
   if (API !== 'sb' || !g) return;
   kall('canvaInfo', g).then(function (info) { if ($('gruppe').value === g) { S.canva = info; $('canvaLenke').value = info.lenke || ''; visCanvaInfo(); visHentKnapp(); fyllDesignvalg(); } }).catch(function () {});
@@ -2309,7 +2431,12 @@ function visCanvaInfo() {
   if (S.canva.lenke) {
     var a = document.createElement('a'); a.href = S.canva.lenke; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Åpne gruppens design i Canva';
     p.appendChild(a);
-  } else p.appendChild(document.createTextNode('Gruppen har ingen Canva-lenke ennå: lim den inn i feltet øverst.'));
+    // Designet som er låst til gruppen: navnet fra mappene, og hvem som koblet det til (canva_design_logg).
+    var d = finnDesign(lenkensDesign(S.canva.lenke)), k = S.canva.koblet;
+    p.appendChild(document.createTextNode(' · Låst til gruppen' + (d ? ': «' + d.tittel + '»' : '')
+      + (k ? ', koblet til ' + (k.av ? 'av ' + k.av + ' ' : '') + new Date(k.tid).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
+      + '. «Bytt design» for å bytte.'));
+  } else p.appendChild(document.createTextNode('Gruppen har ikke noe Canva-design ennå. Velg det i «Design» (eller lim inn lenken) og trykk «Hent fra Canva». Du bekrefter at det er riktig gruppe før designet kobles til.'));
   if (S.canva.forrigeTittel) p.appendChild(document.createTextNode(' · Forrige PDF: «' + S.canva.forrigeTittel + '»'));
   if (S.pdfTittel) p.appendChild(document.createTextNode(S.pdfSti ? ' · Hentet fra Canva: «' + S.pdfTittel + '»' + (S.kvalitet === 'vanlig' ? ' (vanlig PDF-kvalitet: Canva-kontoen ga ikke den beste)' : ', beste kvalitet')
     : ' · Denne PDF-en: «' + S.pdfTittel + '»'));

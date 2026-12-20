@@ -184,7 +184,7 @@ body.ansatt .kun-admin { display: none !important; }
       <div class="felt smal"><label for="ny-frist">Frist</label><input type="date" id="ny-frist"></div>
       <div class="felt smal"><label for="ny-design">Logo</label><select id="ny-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
       <div class="felt" style="flex-basis:100%"><span class="etikett-tekst">Prisliste</span><div class="prisvalg" id="ny-prisliste" role="radiogroup" aria-label="Prisliste"></div></div>
-      <div class="felt" style="flex-basis:100%" id="ny-canva-felt"><label for="ny-canva">Canva-design (lenke, kan legges inn senere)</label><input type="text" id="ny-canva" placeholder="https://www.canva.com/design/..."></div>
+      <div class="felt" style="flex-basis:100%" id="ny-canva-felt"><p class="hint">Canva-designet kobles til etter at gruppen er laget: «Importer fra Canva» på gruppen, der du ser gruppen og designet side om side og bekrefter at de hører sammen.</p></div>
       <button class="knapp hoved" type="submit">Lag gruppen</button>
     </form>
     <p class="hint">Kortnavnet er gruppens interne ID (små bokstaver, tall og bindestrek). Lenkekode, passord og klesansvarlig-kode lages automatisk.</p>
@@ -419,7 +419,7 @@ body.ansatt .kun-admin { display: none !important; }
         <div class="felt smal"><label for="g-design">Logo</label><select id="g-design"><option value="logo">Med logo (Canva)</option><option value="uten">Uten logo (bare plagg)</option></select></div>
         <div class="felt smal" id="g-min-trykk-felt"><label for="g-min-trykk">Min. per trykk</label><input type="number" id="g-min-trykk" min="0" step="1" title="Minst så mange av hvert trykk (plagg + logo + backprint, alle farger). 0 = av."></div>
         <div class="felt" style="flex-basis:100%"><span class="etikett-tekst">Prisliste</span><div class="prisvalg" id="g-prisliste" role="radiogroup" aria-label="Prisliste"></div></div>
-        <div class="felt" style="flex-basis:100%" id="g-canva-felt"><label for="g-canva-lenke">Canva-design</label><input type="text" id="g-canva-lenke" placeholder="https://www.canva.com/design/..."></div>
+        <div class="felt" style="flex-basis:100%" id="g-canva-felt"><label for="g-canva-lenke">Canva-design</label><input type="text" id="g-canva-lenke" readonly placeholder="Ikke koblet til ennå" title="Designet kobles til og byttes på Canva-siden («Importer fra Canva»), der gruppen og designet står side om side."></div>
         <div class="felt" style="flex-basis:100%" id="g-disk-felt"><label for="g-disk-lenke">Trykkfiler (Google Disk)</label><input type="text" id="g-disk-lenke" placeholder="https://drive.google.com/drive/folders/..." title="Designerens mappe med trykkfilene i full størrelse. Produksjonen får lenken når gruppen er godkjent."></div>
         <button class="knapp hoved" type="submit">Lagre</button>
       </form>
@@ -1860,7 +1860,7 @@ const navnelisteRekke_ = (function () {
       const g = sjekk(await sb.from('grupper').insert({
         id, navn, kjonn: $('ny-kjonn').value, prisliste_id: valgtPrisliste('ny-prisliste'), cr_navn: $('ny-cr').value.trim(),
         frist: $('ny-frist').value || standardFrist(),
-        uten_logo: $('ny-design').value === 'uten', canva_lenke: $('ny-design').value === 'uten' ? '' : $('ny-canva').value.trim()
+        uten_logo: $('ny-design').value === 'uten'
       }).select().single());
       // Uten logo: alle standardplaggene ligger inne fra start (slå av det gruppen ikke skal ha).
       if (g.uten_logo) await leggInnStandardplagg(g.id);
@@ -2155,7 +2155,7 @@ const navnelisteRekke_ = (function () {
     $('g-canva-import').href = $('g-canva').href;
     $('g-canva-hint').textContent = g.canva_lenke
       ? 'Trykk «Importer fra Canva» og så «Hent fra Canva»: designet hentes rett fra lenken (eller velg en PDF du har lastet ned fra Canva). Er designet endret, f.eks. med et nytt slagord, gjør du det samme igjen: du ser hva som er nytt, endret eller borte, og bestillingsskjemaet endres først når du godkjenner.'
-      : 'Legg inn lenken til gruppens Canva-design under Gruppen, så hører designet til denne gruppen.';
+      : 'Trykk «Importer fra Canva», velg gruppens design og bekreft at det hører til denne gruppen. Da er designet låst til gruppen.';
     status('g-status-tekst', ''); status('g-plagg-status', '');
     // Det som hentes videre nede på siden skal heller ikke stå igjen fra forrige gruppe.
     if (bytte) {
@@ -2385,7 +2385,6 @@ const navnelisteRekke_ = (function () {
       sjekk(await sb.from('grupper').update({
         navn, kjonn: $('g-kjonn').value, prisliste_id: valgtPrisliste('g-prisliste'), cr_navn: $('g-cr').value.trim(),
         frist: $('g-frist').value || null, faktura2_dato: $('g-faktura2').value || null, uten_logo: $('g-design').value === 'uten',
-        canva_lenke: $('g-canva-lenke').value.trim(),
         disk_lenke: $('g-disk-lenke').value.trim(),
         // Tilbake til med logo: minimum per trykk på igjen (databasen satte det til 0).
         min_per_trykk: $('g-design').value === 'uten' ? 0 : S.valgt.uten_logo && !Number($('g-min-trykk').value) ? 5
