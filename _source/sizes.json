@@ -18,6 +18,8 @@
   "shorts leg opening. The 2026-11-12 measurements of the new pants (Paula: herre XS to L; Kacper: dame) agreed within about 1 cm on",
   "the waists and on the dame inseam, so those stayed. Bukse herre inseam is the lengthened factory chart again since 2026-11-26",
   "(72/74/76/78/80/82; Alexander: \"the mens trousers should be + 2cm\"); Paula's 2026-11-12 hand measure read 2 cm shorter (70, 71, 74, 76).",
+  "Bukse dame inseam (2026-12-26, Alexander: \"update the size chart for the womens if we are using their pant\"): the long model, factory chart of",
+  "2026-10-12 (77.5/79.5/81.5/83.5/85.5/87.5). A long S measured 79. The regular model, 72 to 82 here before, measured 74 in S; some old stock is left.",
   "The dame 2XL waist measured 50 on one garment against 46 here; left at 46 until a second one says the same.",
   "Bukse dame hip (2026-11-26, Alexander: \"use the kacpers numbers\"): Kacper's 2026-11-12 measurements, XS 44, S 47, M 48, L 49, 2XL 56;",
   "XL is not measured and sits halfway between L and 2XL (52.5). A second measurement that day read XS 44, S 46.6, M 47.5, L 51, and both",
@@ -61,7 +63,7 @@
    {"cut": "dame", "img": "bukse-dame-gra-front", "sizes": ["XS", "S", "M", "L", "XL", "XXL"], "rows": [
     {"k": "A", "m": "liv", "values": [33.5, 36, 38.5, 41, 43.5, 46], "mark": [[414, 60], [785, 60]]},
     {"k": "B", "m": "hofte", "values": [44, 47, 48, 49, 52.5, 56], "mark": [[373, 300], [826, 300]]},
-    {"k": "C", "m": "innerben", "values": [72, 74, 76, 78, 80, 82], "mark": [[634, 382], [668, 1144]]},
+    {"k": "C", "m": "innerben", "values": [77.5, 79.5, 81.5, 83.5, 85.5, 87.5], "mark": [[634, 382], [668, 1144]]},
     {"k": "D", "m": "benapning", "values": [19.5, 20.5, 21.5, 22.5, 23.5, 24.5], "mark": [[366, 1144], [565, 1144]]}]}],
   "shorts": [
    {"cut": "unisex", "img": "shorts-unisex-gra-front", "sizes": ["XS", "S", "M", "L", "XL", "XXL"], "rows": [
