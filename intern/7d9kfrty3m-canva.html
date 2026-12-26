@@ -36,7 +36,13 @@
   .boks.valgt { border-color: var(--sel); border-width: 3px; background: rgba(0,0,0,.06); }
   .boks.valgt span { background: var(--sel); }
   #tegning { position: absolute; border: 2px dashed var(--ink); pointer-events: none; }
-  #arkinnhold.tegner { cursor: crosshair; }
+  #arkinnhold.tegner { cursor: crosshair; user-select: none; }
+  /* Under tegning skal boksene som står der ikke ta musa: en ny boks kan begynne oppå en gammel. */
+  #arkinnhold.tegner .boks { pointer-events: none; opacity: .45; }
+  .zoom { display: inline-flex; gap: 4px; }
+  .zoom button { min-width: 34px; }
+  #pdfVarsel { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); background: #fdf0d5; color: #5c3b00; }
+  #pdfVarsel.stopp { background: #fde2e2; color: #8a1c1c; font-weight: 600; }
   aside { padding: 12px 16px; overflow: auto; max-height: calc(100vh - 120px); }
   aside h2 { font-size: 14px; margin: 16px 0 8px; }
   aside .rad { display: grid; grid-template-columns: 90px 1fr; gap: 6px; align-items: center; margin-bottom: 6px; }
@@ -123,6 +129,8 @@
   <button id="hentCanva" class="hoved" hidden title="Henter gruppens design rett fra Canva-lenken">Hent fra Canva</button>
   <label class="felt"><span id="pdfTekst">Canva-PDF</span> <input type="file" id="pdf" accept="application/pdf"></label>
   <button id="tegn" disabled>Tegn ny boks</button>
+  <button id="angre" type="button" hidden title="Angrer den siste boksen du tegnet, delte, slo sammen, rettet eller slettet">Angre</button>
+  <span class="zoom" id="zoom" hidden><button id="mindre" type="button" aria-label="Vis arket mindre">−</button><button id="storre" type="button" aria-label="Vis arket større">+</button></span>
   <button id="seIgjen" hidden>Før og etter</button>
   <button id="lagre" class="hoved" disabled>Lagre bilder</button>
   <a id="neste" class="knapp hoved" hidden>Neste: gå til gruppen</a>
@@ -156,6 +164,7 @@
     <div style="display:flex;gap:10px;align-items:center;margin-top:6px"><button id="mapperLagre" type="button">Lagre mappene</button><span id="mapperStatus"></span></div>
   </details>
 </div>
+<p id="pdfVarsel" role="alert" hidden></p>
 <p id="hjelp">I Canva: Del → Last ned → PDF. Velg gruppen og PDF-en. Hvert plagg blir ett bilde. Gi logoene og trykkene navn til høyre. Klikk en boks for å rette plagg eller farge. «Tegn ny boks» for et plagg som mangler. Er designet endret, last opp PDF-en på nytt: da går du gjennom endringene én og én, før og etter, og sier ja eller nei til hver. Ingenting er godkjent på forhånd, og det som er bestilt, blir stående.</p>
 <main>
   <section id="arkfelt"><div id="arkinnhold"><canvas id="ark"></canvas></div></section>
@@ -300,7 +309,8 @@ function snittAreal(a, b) {
 // svart og ftmerch sier mørkt). Et plagg uten boks blir en ny boks. Gir det som ble rettet og nye.
 function ftmerchPaBokser(bokser, enheter) {
   var rettet = [], nye = [], brukt = [];
-  enheter.forEach(function (u) {
+  // Det største først: et erme som ligger i samme boks skal ikke bestemme hva plagget er.
+  enheter.slice().sort(function (p, q) { return areal(q) - areal(p); }).forEach(function (u) {
     var fam = FTMERCH_PLAGG[u.garment];
     if (!fam || !(u.w > 0 && u.h > 0)) return;
     var hvit = FTMERCH_HVITE.indexOf(u.garment) >= 0, farge = hvit ? '' : FTMERCH_FARGE[u.color] || '';
@@ -318,10 +328,10 @@ function ftmerchPaBokser(bokser, enheter) {
     var produkt = fam.indexOf(best.produkt) >= 0 ? best.produkt : fam[0];
     var nyFarge = !farge ? best.farge : farge === 'Navy' && best.farge === 'Svart' ? 'Svart' : farge;
     nyFarge = svartTillatt({ produkt: produkt, farge: nyFarge }).farge;
-    if (produkt !== best.produkt || nyFarge !== best.farge) rettet.push({ fra: best.produkt + ' ' + best.farge, til: produkt + ' ' + nyFarge });
+    if (produkt !== best.produkt || nyFarge !== best.farge) rettet.push({ nr: enheter.indexOf(u), fra: best.produkt + ' ' + best.farge, til: produkt + ' ' + nyFarge });
     best.produkt = produkt; best.farge = nyFarge; best.ftmerch = u.garment;
   });
-  return { rettet: rettet, nye: nye };
+  return { rettet: rettet.sort(function (p, q) { return p.nr - q.nr; }).map(function (r) { return { fra: r.fra, til: r.til }; }), nye: nye };
 }
 
 // Forslag: flater, småbiter som ligger inni et plagg slått sammen med det,
@@ -627,6 +637,21 @@ function sammeBilde(a, b) {
   return sammeMotiv(a, b) && !!a.rgb && !!b.rgb && [0, 1, 2].every(function (i) { return Math.abs(a.rgb[i] - b.rgb[i]) <= 6; });
 }
 
+// Hettegenseren fra siden, med ermet mot oss (Freemason, 2026-12-26): designerne legger den ved siden
+// av forsiden eller baksiden for å vise merket eller navnelisten på ermet. Den er ikke et eget plagg.
+// Omrisset er målt på den synlige delen av bildet (tett), så tomme kanter i fila ikke betyr noe, og
+// den finnes med hetten til høyre og speilvendt.
+var ERMESIDE = { forhold: 0.411, omriss: omrissTall('0fquxyyzzyyz2uzzzzzzzzzx9zzzzzzzzzs7gzzzzzzzzzy1mzzzzzzzzzz4szzzzzzzzzz2vzzzzzzzzzz0wzzzzzzzzzy0xzzzzzzzzzy0yzzzzzzzzzz1zzzzzzzzzzz48bgwyzvhgd81') };
+function erErmeside(b) {
+  if (!b.tett || !(b.w > 0 && b.h > 0) || (b.kjent && b.kjent.produkt)) return false;
+  var skjev = Math.abs(Math.log(b.w / b.h / ERMESIDE.forhold)), rett = 0, speilt = 0;
+  for (var i = 0; i < 144; i++) {
+    rett += Math.abs(b.tett[i] - ERMESIDE.omriss[i]);
+    speilt += Math.abs(b.tett[Math.floor(i / 12) * 12 + 11 - i % 12] - ERMESIDE.omriss[i]);
+  }
+  return Math.min(rett, speilt) / 144 + skjev < 0.08;
+}
+
 // Stoffargen fra tegningen alene, så trykket ikke påvirker den.
 function stoffarge(b) {
   if (b.kjent && b.kjent.farge) return b.kjent.farge;
@@ -688,7 +713,8 @@ function lesDesign(bilder, tekster, ark, ulike) {
     .filter(function (o) { return o.produkt; });
   alle.forEach(function (b) { if (b.kjent === undefined) b.kjent = kjentTegning(b); });
   var kjente = alle.filter(function (b) { return b.kjent && b.kjent.produkt; });
-  var resten = alle.filter(function (b) { return !b.kjent; });
+  var ermer = alle.filter(erErmeside);
+  var resten = alle.filter(function (b) { return !b.kjent && ermer.indexOf(b) < 0; });
 
   // Trykk: det som ligger inni noe klart større, eller for en god del på et kjent
   // plagg (et trykk som stikker utenfor). Samme bilde er trykk overalt.
@@ -744,11 +770,12 @@ function lesDesign(bilder, tekster, ark, ulike) {
     if (!par[1].visning) par[1].visning = 'bak';
     plagg.push(par);
   });
-  tegninger.forEach(function (b) { if (tatt.indexOf(b) < 0) plagg.push([b]); });
+  tegninger.forEach(function (b) { b.tegning = true; if (tatt.indexOf(b) < 0) plagg.push([b]); });
   plagg = plagg.map(function (v) {
     var u = v.reduce(function (p, q) { return union(p, q); });
     return { x: u.x, y: u.y, w: u.w, h: u.h, produkt: v[0].produkt, farge: v[0].stoff, visninger: v, trykk: [], tekst: '' };
   });
+  var losErmer = ermerPaPlagg(ermer, plagg);
 
   // Hvert trykk til plagget det ligger mest på; likt på to: der det er mest midt på.
   trykk.forEach(function (t) {
@@ -760,21 +787,150 @@ function lesDesign(bilder, tekster, ark, ulike) {
         if (!best || del > best.del + 0.02 || (del > best.del - 0.02 && midt < best.midt)) best = { p: p, v: v, del: del, midt: midt };
       });
     });
-    if (best) best.p.trykk.push({ bilde: t, sted: stedFor(t, best.v, best.p.produkt) });
+    if (best) best.p.trykk.push({ bilde: t, sted: stedFor(t, best.v, best.p.produkt), paa: best.v });
   });
   plagg.forEach(function (p) {
     p.trykk.forEach(function (t) { var u = union(p, t.bilde); p.x = u.x; p.y = u.y; p.w = u.w; p.h = u.h; });
-    p.tekst = (tekster || []).filter(function (t) {
-      return !/navn/i.test(t.tekst) && !produktForTekst(t.tekst) && p.visninger.some(function (v) { return inni(t, v) > 0.8; });
-    }).map(function (t) { return t.tekst.trim().toLowerCase(); }).sort().join(' ');
+    p.tekst = plaggtekst(tekster, p.visninger);
   });
   plagg.sort(lesefolge);
   var like = settValg(plagg, ulike);
-  return { plagg: plagg.filter(function (p) { return !p.lik; }), hoppet: hoppet, like: like };
+  return { plagg: plagg.filter(function (p) { return !p.lik; }), hoppet: hoppet, like: like, losErmer: losErmer };
+}
+
+// Hvert erme til hettegenseren det står ved siden av: samme stoffarge, samme rad, minst avstand.
+// Et plagg kan ha erme på begge sider. Gir antallet som ikke står ved noe plagg.
+function ermerPaPlagg(ermer, plagg) {
+  var igjen = ermer.slice();
+  igjen.forEach(function (e) { e.tegning = true; e.visning = 'erme'; e.stoff = svartTillatt({ produkt: 'Hoodie', farge: stoffarge(e) }).farge; });
+  for (;;) {
+    var best = null;
+    igjen.forEach(function (e) {
+      plagg.forEach(function (p) {
+        if (!/hoodie/i.test(p.produkt) || p.farge !== e.stoff) return;
+        var v = p.visninger[0], iy = Math.min(e.y + e.h, v.y + v.h) - Math.max(e.y, v.y);
+        if (iy < Math.min(e.h, v.h) * 0.6 || e.h < v.h * 0.5 || e.h > v.h * 1.6) return;
+        var gap = Math.max(e.x - (p.x + p.w), p.x - (e.x + e.w)) / v.h;
+        // Like langt til to: plagget som ikke har fått et erme ennå.
+        var har = p.visninger.filter(function (x) { return x.visning === 'erme' || x.visning === 'alle3'; }).length;
+        if (gap > 0.8) return;
+        if (!best || gap < best.gap - 0.02 || (gap < best.gap + 0.02 && har < best.har)) best = { e: e, p: p, gap: gap, har: har };
+      });
+    });
+    if (!best) return igjen.length;
+    var u = union(best.p, best.e);
+    best.p.x = u.x; best.p.y = u.y; best.p.w = u.w; best.p.h = u.h; best.p.visninger.push(best.e); best.e.produkt = best.p.produkt;
+    igjen.splice(igjen.indexOf(best.e), 1);
+  }
+}
+
+// En boks tegnet for hånd (2026-12-26). Rammen trenger ikke treffe nøyaktig: tegningene som ligger
+// i den, blir plagget, med trykkene som hører til, akkurat som når siden finner det selv. Da får
+// bildet ren bakgrunn, logoen samme navn som på de andre plaggene, og plagget kjennes igjen neste gang
+// designet hentes. null: ingen egne bilder der (teksten eller figuren tas som den er tegnet).
+function boksFra(ramme, bilder, tekster, ark) {
+  var stor = ark.w * ark.h * 0.6, frostline = function (b) { return b.kjent && !b.kjent.produkt; };
+  var alle = (bilder || []).filter(function (b) { return b.w > 0 && b.h > 0 && areal(b) < stor && !frostline(b); });
+  var inne = alle.filter(function (b) { return inni(b, ramme) >= 0.7; });
+  var tegn = inne.filter(function (b) { return b.tegning; });
+  if (!tegn.length) tegn = inne.filter(function (b) {
+    return b.h > ramme.h * 0.4 && areal(b) > areal(ramme) * 0.05 && !inne.some(function (o) { return o !== b && areal(o) > areal(b) * 1.5 && inni(b, o) >= 0.8; });
+  });
+  if (!tegn.length) return null;
+  tegn.sort(function (p, q) { return p.x - q.x; });
+  var teller = {}, produkt = '';
+  tegn.forEach(function (b) { if (b.produkt) teller[b.produkt] = (teller[b.produkt] || 0) + (b.visning === 'erme' ? 0.1 : 1); });
+  Object.keys(teller).forEach(function (p) { if (!produkt || teller[p] > teller[produkt]) produkt = p; });
+  var hoved = tegn.filter(function (b) { return b.visning !== 'erme'; })[0] || tegn[0];
+  if (!produkt) {
+    var s = overskriftFor(hoved, (tekster || []).map(function (t) { return { x: t.x, y: t.y, w: t.w, h: t.h, produkt: produktForTekst(t.tekst) }; }).filter(function (o) { return o.produkt; }), ark.w);
+    produkt = s ? s.produkt : '';
+  }
+  var ny = { produkt: produkt, farge: hoved.stoff || stoffarge(hoved), visninger: tegn, trykk: [], tekst: '', flere: Object.keys(teller).filter(function (p) { return teller[p] >= 1; }) };
+  alle.forEach(function (t) {
+    if (tegn.indexOf(t) >= 0 || t.tegning) return;
+    var v = tegn.slice().sort(function (p, q) { return inni(t, q) - inni(t, p); })[0], del = inni(t, v);
+    // Et løst bilde inni rammen (en logo ved siden av plagget) er med i bildet, men er ikke et trykk på plagget.
+    if (del >= 0.4) ny.trykk.push({ bilde: t, sted: stedFor(t, v, produkt), paa: v });
+    else if (inne.indexOf(t) >= 0) ny.trykk.push({ bilde: t, sted: 'ved siden av', paa: v });
+  });
+  var u = tegn.concat(ny.trykk.map(function (t) { return t.bilde; })).reduce(function (p, q) { return union(p, q); });
+  ny.x = u.x; ny.y = u.y; ny.w = u.w; ny.h = u.h;
+  ny.tekst = plaggtekst(tekster, tegn);
+  return ny;
+}
+function plaggtekst(tekster, visninger) {
+  return (tekster || []).filter(function (t) {
+    return !/navn/i.test(t.tekst) && !produktForTekst(t.tekst) && visninger.some(function (v) { return inni(t, v) > 0.8; });
+  }).map(function (t) { return t.tekst.trim().toLowerCase(); }).sort().join(' ');
+}
+// Boksene som sto der fra før gir fra seg tegningene den nye har tatt; en boks uten tegninger igjen
+// blir borte. Gir boksene som er igjen og dem den nye erstattet.
+function taOver(bokser, ny) {
+  var igjen = [], tatt = [];
+  bokser.forEach(function (b) {
+    if (!b.visninger) { if (inni(b, ny) >= 0.8) tatt.push(b); else igjen.push(b); return; }
+    var v = b.visninger.filter(function (x) { return (ny.visninger || []).indexOf(x) < 0; });
+    if (v.length === b.visninger.length) { igjen.push(b); return; }
+    if (!v.length) { tatt.push(b); return; }
+    b.visninger = v; b.trykk = b.trykk.filter(function (t) { return v.indexOf(t.paa) >= 0 || v.some(function (x) { return inni(t.bilde, x) >= 0.4; }); });
+    var u = v.concat(b.trykk.map(function (t) { return t.bilde; })).reduce(function (p, q) { return union(p, q); });
+    b.x = u.x; b.y = u.y; b.w = u.w; b.h = u.h; nullstillBilde(b);
+    igjen.push(b);
+  });
+  return { igjen: igjen, tatt: tatt };
+}
+// Alt som er regnet ut av hvordan boksen ser ut.
+function nullstillBilde(b) {
+  ['spredt', 'mini', 'mini_logo', 'mini_backprint', 'stor', 'avtrykk', 'utseende', 'bildeUlikt'].forEach(function (f) { delete b[f]; });
+}
+
+// Navnene på nytt etter at en boks er tegnet, slått sammen eller delt. En ny boks med samme logo som
+// et annet plagg får logoens navn, og ingen av de andre boksene skifter navn av den grunn. Et navn
+// som er skrevet for hånd gjelder logoen, så den nye får det også.
+function navngiPaNytt(bokser, ulike) {
+  var med = bokser.filter(function (b) { return b.visninger; }), felter = ['logo', 'backprint'];
+  var for_ = med.map(function (b) { return { logo: (b.forslag && b.forslag.logo) || '', backprint: (b.forslag && b.forslag.backprint) || '', vist: { logo: b.logo || '', backprint: b.backprint || '' } }; });
+  med.forEach(function (b) { b.lik = false; delete b.logoId; delete b.backprintId; });
+  settValg(med, ulike);
+  // To bokser som er blitt helt like får ikke navn av settValg: de beholder det de hadde.
+  med.forEach(function (b, i) { if (b.lik) felter.forEach(function (f) { b[f] = for_[i][f]; }); });
+  var foreslatt = med.map(function (b) { return { logo: b.logo || '', backprint: b.backprint || '' }; });
+  felter.forEach(function (felt) {
+    var stemmer = [], tilNy = {}, brukt = {};
+    med.forEach(function (b, i) {
+      var ny = foreslatt[i][felt], gammel = for_[i][felt];
+      if (!ny || !gammel) return;
+      var s = stemmer.filter(function (x) { return x.ny === ny && x.gammel === gammel; })[0];
+      if (s) s.n++; else stemmer.push({ ny: ny, gammel: gammel, n: 1 });
+    });
+    stemmer.sort(function (p, q) { return q.n - p.n; }).forEach(function (s) {
+      if (tilNy[s.ny] || brukt[s.gammel.toLowerCase()]) return;
+      tilNy[s.ny] = s.gammel; brukt[s.gammel.toLowerCase()] = 1;
+    });
+    med.forEach(function (b, i) {
+      var ny = foreslatt[i][felt];
+      if (ny && !tilNy[ny]) {
+        var m = /^(V|Trykk )(\d+)(.*)$/.exec(ny), n = m ? Number(m[2]) : 1, navn = ny;
+        while (m && brukt[navn.toLowerCase()]) { n++; navn = m[1] + n + m[3]; }
+        tilNy[ny] = navn; brukt[navn.toLowerCase()] = 1;
+      }
+      b.forslag = b.forslag || {};
+      b.forslag[felt] = ny ? tilNy[ny] : '';
+    });
+    var skrevet = {};
+    med.forEach(function (b, i) { if (b.last && b.last[felt] && b[felt + 'Id']) skrevet[b[felt + 'Id']] = for_[i].vist[felt]; });
+    med.forEach(function (b, i) {
+      if (b.last && b.last[felt]) { b[felt] = for_[i].vist[felt]; return; }
+      var s = b[felt + 'Id'] && skrevet[b[felt + 'Id']];
+      if (s) { b[felt] = s; b.last = b.last || {}; b.last[felt] = true; } else b[felt] = b.forslag[felt];
+    });
+  });
 }
 
 // Hvor på plagget et trykk sitter: foran, bak, hette eller erme.
 function stedFor(t, v, produkt) {
+  if (v.visning === 'erme') return 'erme';
   var rx = (t.x + t.w / 2 - v.x) / v.w, ry = (t.y + t.h / 2 - v.y) / v.h;
   if (/hoodie/i.test(produkt) && ry <= 0.32 && t.w <= v.w * 0.22) return 'hette';
   if (v.visning === 'alle3') return rx < 0.41 ? 'foran' : rx < 0.81 ? 'bak' : 'erme';
@@ -911,16 +1067,24 @@ function settValg(plagg, ulike) {
    har satt blir stående. */
 
 // Avtrykket som lagres på plaggraden. utseende settes av siden (bildet i 16 x 16 felt).
+// tegnet: plassen på arket til en boks som er tegnet eller rettet for hånd, så den kan lages igjen neste
+// gang designet hentes. raa: boksen har ingen egne bilder, bare utsnittet.
 function avtrykkFor(b) {
-  if (!b.trykk) return null;
-  return { trykk: b.trykk.map(function (t) {
+  if (!b.trykk) return b.tegnet ? { trykk: [], tekst: '', utseende: b.utseende || '', raa: true, tegnet: b.tegnet } : null;
+  var ut = { trykk: b.trykk.map(function (t) {
     // p: plass og bredde på plagget det ligger på, i andeler av plagget, så det er det samme om
     // plagget flyttes eller skaleres på arket.
     var v = b.visninger.slice().sort(function (m, n) { return inni(t.bilde, n) - inni(t.bilde, m); })[0], e = t.bilde;
     var andel = function (x) { return Math.round(x * 1000) / 1000; };
     return { s: t.sted, o: omrissTekst(e.omriss), f: andel(e.forhold), c: e.rgb.map(Math.round), p: [andel((e.x + e.w / 2 - v.x) / v.w), andel((e.y + e.h / 2 - v.y) / v.h), andel(e.w / v.w)] };
   }), tekst: b.tekst || '', utseende: b.utseende || '' };
+  if (b.tegnet) ut.tegnet = b.tegnet;
+  return ut;
 }
+// Et avtrykk trykkene kan kjennes igjen på.
+function harTrykkavtrykk(a) { return !!a && !a.raa; }
+// «V1 – Rød» og «V1 - Rød logo» er samme navn skrevet på to måter.
+function navnNokkel(v) { return String(v || '').toLowerCase().replace(/\blogo(en)?\b/g, '').replace(/[^a-z0-9æøå]+/g, ''); }
 function trykkFraAvtrykk(t) { return { id: {}, omriss: omrissTall(t.o), forhold: t.f, rgb: t.c }; }
 function trykkPa(a, steder) { return (a && a.trykk || []).filter(function (t) { return !steder || steder.indexOf(t.s) >= 0; }); }
 // Samme trykk på de oppgitte stedene, med eller uten krav om samme farge.
@@ -989,7 +1153,11 @@ function sammenlign(bokser, rader) {
       if (g) koble(b, g, trykkEndret);
     });
   };
-  var helt = function (b, g) { return likeTrykk(b.avtrykk, g.avtrykk, null, true) && b.avtrykk.tekst === g.avtrykk.tekst; };
+  var sammeNavn = function (b, g, nokkel) { return nokkel(g.logo) === nokkel(b.logo) && nokkel(g.backprint) === nokkel(b.backprint); };
+  var helt = function (b, g) {
+    if (b.avtrykk.raa || g.avtrykk.raa) return !!b.avtrykk.raa && !!g.avtrykk.raa && sammeNavn(b, g, navnNokkel);
+    return likeTrykk(b.avtrykk, g.avtrykk, null, true) && b.avtrykk.tekst === g.avtrykk.tekst;
+  };
   // 1: alt er likt. Ved like trykk (bare teksten skiller) først den som også ser lik ut.
   runde(function (b, g) { return helt(b, g) && !annerledes(b, g); }, false);
   runde(helt, false);
@@ -1005,11 +1173,14 @@ function sammenlign(bokser, rader) {
     var fra = grupper.filter(function (g) { return g.aktiv && lik(b, g); });
     if (samme.length === 1 && fra.length === 1 && !fra[0].boks) { if (b.avtrykk) koble(b, fra[0], !!fra[0].avtrykk); else { b.rad = fra[0]; fra[0].boks = b; } }
   });
-  // 4: en rad uten avtrykk (lagt inn for hånd eller av det gamle verktøyet): på navnet.
-  bokser.forEach(function (b) {
-    if (b.rad) return;
-    var g = ledig(b, true).filter(function (x) { return (!x.avtrykk || !b.avtrykk) && x.logo.toLowerCase() === b.logo.toLowerCase() && x.backprint.toLowerCase() === b.backprint.toLowerCase(); })[0];
-    if (g) { b.rad = g; g.boks = b; }
+  // 4: en rad uten avtrykk (lagt inn for hånd, tegnet for hånd eller av det gamle verktøyet): på navnet,
+  // først skrevet likt, så nesten likt («V1 – Rød» og «V1 - Rød logo»).
+  [function (v) { return String(v || '').toLowerCase(); }, navnNokkel].forEach(function (nokkel) {
+    bokser.forEach(function (b) {
+      if (b.rad) return;
+      var g = ledig(b, true).filter(function (x) { return (!harTrykkavtrykk(x.avtrykk) || !harTrykkavtrykk(b.avtrykk)) && sammeNavn(b, x, nokkel); })[0];
+      if (g) { b.rad = g; g.boks = b; }
+    });
   });
   // 5: et plagg som er skjult, men nå er tilbake i designet.
   runde(helt, false, true);
@@ -1134,6 +1305,61 @@ function filnavn(bokser) {
   });
 }
 
+// ── PDF-en som er lastet opp for hånd (2026-12-26) ───────────────────────────────────────────
+// En Canva-PDF bærer design-ID-en (Keywords) og når den ble laget. Fire like PDF-er på rad gikk inn på
+// Freemason uten at noen så at endringene i Canva ikke var med, så siden sier fra selv. En PDF som
+// hører til en annen gruppes design, kan ikke lagres.
+function pdfOpplysninger(info) {
+  var id = /(?:^|[,\s])(DA[A-Za-z0-9_-]{9})(?=$|[,\s])/.exec(String((info && info.Keywords) || ''));
+  var d = /^D:(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)?(?:Z|([+-])(\d\d)'?(\d\d)?'?)?/.exec(String((info && info.CreationDate) || ''));
+  var laget = d ? Date.UTC(+d[1], d[2] - 1, +d[3], +d[4], +d[5], +(d[6] || 0)) - (d[7] ? (d[7] === '-' ? -1 : 1) * (d[8] * 60 + +(d[9] || 0)) * 60000 : 0) : 0;
+  return { design: id ? id[1] : '', laget: laget };
+}
+// o: { design, laget, gruppe (navnet), gruppeDesign, andre: [{ navn, design }], forrige (forrige import, ms), tittel (i Canva-mappene) }
+function pdfMerknad(o) {
+  var naar = function (ms) { return new Date(ms).toLocaleString('nb-NO', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); };
+  var annen = o.design ? (o.andre || []).filter(function (g) { return g.design === o.design; })[0] : null;
+  if (annen) return { stopp: true, tekst: 'Denne PDF-en er designet til «' + annen.navn + '», ikke «' + o.gruppe + '». Den kan ikke lagres her. Velg riktig gruppe, eller last ned riktig design.' };
+  if (o.design && o.gruppeDesign && o.design !== o.gruppeDesign) return { stopp: true, tekst: 'Denne PDF-en er et annet Canva-design enn det som er låst til «' + o.gruppe + '». Den kan ikke lagres her. Trykk «Hent fra Canva» for gruppens eget design, eller «Bytt design» hvis gruppen skal ha dette.' };
+  if (o.laget && o.forrige && o.laget < o.forrige) return { gammel: true, tekst: 'Denne PDF-en ble laget ' + naar(o.laget) + ', før forrige lagring på gruppen (' + naar(o.forrige) + '). Det som er endret i Canva etter det, er ikke med. '
+    + (o.gruppeDesign ? 'Trykk «Hent fra Canva» for å få designet slik det er nå.' : 'Last ned en ny PDF fra Canva, eller velg designet i «Design» og trykk «Hent fra Canva».') };
+  if (o.design && !o.gruppeDesign && o.tittel) return { tekst: 'PDF-en er designet «' + o.tittel + '» i Canva-mappene. Neste gang noe endres i Canva: velg det i «Design» og trykk «Hent fra Canva», så slipper du å laste ned PDF.' };
+  return null;
+}
+
+// Er to bilder av samme plagg forskjellige? rgba av begge i samme størrelse. En piksel er ulik når den
+// ikke ligner noen av naboene i det andre bildet, så en flytting på et par piksler og støy fra JPEG
+// ikke teller. Nok ulike piksler på ett sted (en rute på 16 x 16) er en endring. Målt på Lættis: samme
+// design gir 0, høyst 17 når arket er flyttet og skalert, og en flekk på 9 piksler i et
+// bilde på 1400 gir 20 eller mer på de fleste plagg.
+function bilderUlike(p, q, w, h) {
+  var ruter = {}, sum = 0, B = Math.ceil(w / 16), N = 2;
+  var en = function (a, c) {
+    for (var y = N; y < h - N; y++) for (var x = N; x < w - N; x++) {
+      var i = (y * w + x) * 4, k, lik = Math.abs(a[i] - c[i]) <= 40 && Math.abs(a[i + 1] - c[i + 1]) <= 40 && Math.abs(a[i + 2] - c[i + 2]) <= 40;
+      if (lik) continue;
+      for (k = 0; k < 3; k++) {
+        var v = a[i + k], lav = 255, hoy = 0;
+        for (var dy = -N; dy <= N; dy++) for (var dx = -N; dx <= N; dx++) { var n = c[i + (dy * w + dx) * 4 + k]; if (n < lav) lav = n; if (n > hoy) hoy = n; }
+        if (v < lav - 40 || v > hoy + 40) { var r = (y >> 4) * B + (x >> 4); ruter[r] = (ruter[r] || 0) + 1; sum++; break; }
+      }
+    }
+  };
+  en(p, q); en(q, p);
+  var mest = 0; Object.keys(ruter).forEach(function (r) { if (ruter[r] > mest) mest = ruter[r]; });
+  return { ulik: mest >= 18 || sum >= w * h * 0.004, mest: mest, sum: sum };
+}
+// Den delen av bildet (rgba) som er mørkere enn grensen.
+function innholdet(d, w, h, grense) {
+  var x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+    var i = (y * w + x) * 4;
+    if (d[i] > grense && d[i + 1] > grense && d[i + 2] > grense) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return x1 < 0 ? { x: 0, y: 0, w: w, h: h } : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
 // ── Canva-mappene (2026-12-18) ───────────────────────────────────────────────────────────────
 // Mathilde: «Everything 2027 is https://www.canva.com/folder/... and everything 2028 is ...».
 // Innstillingen «Canva-mapper»: én mappe per linje, navn og lenke. Samme lesing som lesMapper i
@@ -1219,7 +1445,7 @@ var FtmerchLeser=(()=>{var __defProp=Object.defineProperty;var __getOwnPropDesc=
 // Arket vises og analyseres i denne bredden. Bildene som lagres tegnes rett fra
 // PDF-en for hvert plagg (klippUt), så skarpheten er den samme enten arket har 10 eller 60 plagg.
 var BREDDE_ARK = 3200;
-var MAKS_BILDE = 1400;       // lengste side på et lagret bilde
+var MAKS_BILDE = 1400, JPEG = 0.88;       // lengste side på et lagret bilde
 var S = { bokser: [], valgt: [], tegner: false, hoy: null, vis: 1 };
 var $ = function (id) { return document.getElementById(id); };
 // Supabase-modus (personalsiden, frostlinenorge.no/intern/...-canva): lag-admin.mjs bytter
@@ -1276,7 +1502,7 @@ function lagSbApi(k) {
         sb.from('canva_design_logg').select('epost, tid, til_design').eq('gruppe_id', gruppe).order('tid', { ascending: false }).limit(1).then(function (r) { return r.error ? [] : r.data || []; })
       ]).then(function (r) {
         var k = r[2][0];
-        return { lenke: (r[0] && r[0].canva_lenke) || '', forrigeTittel: (r[1][0] && r[1][0].pdf_tittel) || '', koblet: k && k.til_design ? { av: k.epost || '', tid: k.tid } : null };
+        return { lenke: (r[0] && r[0].canva_lenke) || '', forrigeTittel: (r[1][0] && r[1][0].pdf_tittel) || '', forrigeTid: r[1][0] ? Date.parse(r[1][0].tid) || 0 : 0, koblet: k && k.til_design ? { av: k.epost || '', tid: k.tid } : null };
       });
     },
     // Designet kobles til gruppen bare gjennom koble_canva_design, med gruppens navn slik det står
@@ -1356,7 +1582,7 @@ pdfArbeider.catch(function () { pdfArbeider = null; });
 $('pdf').addEventListener('change', function () {
   var fil = this.files && this.files[0];
   if (!fil) return;
-  S.pdfFil = fil; S.pdfTittel = ''; S.pdfSti = ''; S.canvaArk = null; S.kvalitet = ''; S.canvaMerknad = '';
+  S.pdfFil = fil; S.pdfTittel = ''; S.pdfSti = ''; S.pdfInfo = null; S.canvaArk = null; visPdfVarsel(); S.kvalitet = ''; S.canvaMerknad = '';
   fil.arrayBuffer().then(lesPdf).catch(function (e) { status('Kunne ikke lese PDF-en: ' + e.message, true); });
 });
 
@@ -1370,7 +1596,7 @@ function lesPdf(buf) {
   }).then(function (doc) {
     // Canva setter designets navn som PDF-tittel: brukes til å sjekke at arket hører til gruppen.
     // Hentet fra Canva: tittelen Canva selv ga står.
-    if (!S.pdfSti) doc.getMetadata().then(function (m) { if (S.pdfSti) return; S.pdfTittel = String((m && m.info && m.info.Title) || '').trim(); visCanvaInfo(); }).catch(function () {});
+    if (!S.pdfSti) doc.getMetadata().then(function (m) { if (S.pdfSti) return; S.pdfTittel = String((m && m.info && m.info.Title) || '').trim(); S.pdfInfo = pdfOpplysninger(m && m.info); visCanvaInfo(); }).catch(function () {});
     var sider = [], y = 0, kjede = Promise.resolve();
     for (var i = 1; i <= doc.numPages; i++) (function (n) {
       kjede = kjede.then(function () { return doc.getPage(n); }).then(function (side) {
@@ -1511,6 +1737,14 @@ function malBilde(b, k, y0, z) {
   }
   if (x1 < 0) return null;
   ut.x = r[0] + x0 / sk; ut.y = r[1] + y0 + yy0 / sk; ut.w = (x1 - x0 + 1) / sk; ut.h = (yy1 - yy0 + 1) / sk;
+  // tett: formen på den synlige delen alene, så tomme kanter i fila ikke betyr noe (ermeside).
+  var tw = x1 - x0 + 1, th = yy1 - yy0 + 1, n = new Array(144).fill(0);
+  ut.tett = new Array(144).fill(0);
+  for (yy = 0; yy < th; yy++) for (xx = 0; xx < tw; xx++) {
+    var f = Math.floor(yy * 12 / th) * 12 + Math.floor(xx * 12 / tw), q = ((yy + yy0) * c.width + xx + x0) * 4;
+    n[f]++; ut.tett[f] += k.dekkende ? (d[q] >= 236 && d[q + 1] >= 236 && d[q + 2] >= 236 ? 0 : 1) : d[q + 3] / 255;
+  }
+  ut.tett = ut.tett.map(function (v, i) { return n[i] ? v / n[i] : 0; });
   return ut;
 }
 
@@ -1528,14 +1762,16 @@ function tegnBilde(x, b, fra, sk) {
 }
 
 function visArk(hoy, tekster, bilder) {
-  S.hoy = hoy; S.hoyData = null;
-  var r = lesDesign(bilder || [], tekster, { w: hoy.width, h: S.sider ? S.sider[0].h : hoy.height }, serUlikeUt), merknad = '';
+  S.hoy = hoy; S.hoyData = null; S.bilder = bilder || []; S.tekster = tekster || []; S.angre = []; S.forTegnede = null; S.tegnedeFor = ''; S.lagretPdf = null;
+  S.arkmal = { w: hoy.width, h: S.sider ? S.sider[0].h : hoy.height };
+  var r = lesDesign(S.bilder, tekster, S.arkmal, serUlikeUt), merknad = '';
   if (r.plagg.length) {
     S.bokser = r.plagg.map(function (p) {
       return { x: p.x, y: p.y, w: p.w, h: p.h, produkt: p.produkt, farge: p.farge, logo: p.logo, backprint: p.backprint, logoId: p.logoId, backprintId: p.backprintId,
         visninger: p.visninger, trykk: p.trykk, tekst: p.tekst };
     });
     if (r.like) merknad += ' ' + r.like + (r.like === 1 ? ' plagg var tegnet to ganger og er tatt med én gang.' : ' plagg var tegnet flere ganger og er tatt med én gang.');
+    if (r.losErmer) merknad += ' ' + r.losErmer + (r.losErmer === 1 ? ' erme står' : ' ermer står') + ' ikke ved siden av noen hettegenser i samme farge, og er hoppet over. Skal det være med, tegn en boks rundt plagget og ermet.';
     if (r.hoppet) merknad += ' ' + r.hoppet + (r.hoppet === 1 ? ' bilde' : ' bilder') + ' uten plaggoverskrift er hoppet over. Mangler et plagg, bruk «Tegn ny boks».';
   } else {
     S.bokser = lesArk(arkdata(), tekster);
@@ -1543,16 +1779,31 @@ function visArk(hoy, tekster, bilder) {
   }
   if (S.canvaArk) merknad += brukFtmerch();
   if (S.canvaMerknad) merknad += ' ' + S.canvaMerknad;
-  S.bokser.forEach(function (b) { b.forslag = { logo: b.logo, backprint: b.backprint }; });
+  S.bokser.forEach(function (b) { b.forslag = { logo: b.logo, backprint: b.backprint }; b.auto = [b.produkt, b.farge]; });
   S.valgt = []; S.gjVist = false;
-  var vis = $('ark'), maks = Math.max(600, $('arkfelt').clientWidth - 24);
-  S.vis = Math.min(1, maks / hoy.width);
-  vis.width = Math.round(hoy.width * S.vis); vis.height = Math.round(hoy.height * S.vis);
-  vis.getContext('2d').drawImage(hoy, 0, 0, vis.width, vis.height);
-  $('tegn').disabled = false;
+  S.passer = Math.min(1, Math.max(600, $('arkfelt').clientWidth - 24) / hoy.width);
+  S.vis = S.passer;
+  tegnArk();
+  avbrytTegning();
+  $('tegn').disabled = false; $('zoom').hidden = false;
   S.merknad = merknad;
   hentGrunnlag();
 }
+function tegnArk() {
+  var vis = $('ark');
+  vis.width = Math.round(S.hoy.width * S.vis); vis.height = Math.round(S.hoy.height * S.vis);
+  var x = vis.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(S.hoy, 0, 0, vis.width, vis.height);
+}
+// Større eller mindre ark, med det som er midt i vinduet på samme plass.
+function zoom(gange) {
+  if (!S.hoy) return;
+  var ny = Math.max(S.passer * 0.5, Math.min(1.5, S.vis * gange)), felt = $('arkfelt'), f = ny / S.vis;
+  var mx = (felt.scrollLeft + felt.clientWidth / 2) * f, my = (felt.scrollTop + felt.clientHeight / 2) * f;
+  S.vis = ny; tegnArk(); tegnAlt();
+  felt.scrollLeft = mx - felt.clientWidth / 2; felt.scrollTop = my - felt.clientHeight / 2;
+}
+$('storre').addEventListener('click', function () { zoom(1.4); });
+$('mindre').addEventListener('click', function () { zoom(1 / 1.4); });
 function arkdata() {
   if (!S.hoyData) S.hoyData = S.hoy.getContext('2d').getImageData(0, 0, S.hoy.width, S.hoy.height);
   return S.hoyData;
@@ -1578,6 +1829,7 @@ function tegnAlt() {
   });
   tegnListe();
   tegnRedigering();
+  $('angre').hidden = !(S.angre && S.angre.length) || !!S.lagrer;
   // Mot skjemaet: først gjennom endringene (før og etter), så lagres det som er godkjent.
   var mot = motSkjema(), liste = gjListe(), igjen = liste.filter(uavgjort).length, n = mot ? tellEndringer().godkjent : S.bokser.length;
   $('lagre').textContent = !mot ? 'Lagre bilder' : igjen ? 'Gå gjennom endringene (' + igjen + ')' : n ? 'Lagre det du godkjente (' + n + ')' : 'Ingen endringer';
@@ -1761,18 +2013,22 @@ function komponer(bilder, boks, maks) {
 function spredt(b) {
   if (b.spredt !== undefined) return b.spredt;
   b.spredt = null;
-  if (!b.visninger || b.visninger.length !== 2 || b.tekst) return null;
-  var f = b.visninger[0], r = b.visninger[1], venstre = f.x < r.x ? f : r, hoyre = venstre === f ? r : f;
-  var over = venstre.x + venstre.w - hoyre.x;
-  if (over <= 0) return null;
+  if (!b.visninger || b.visninger.length < 2 || b.tekst) return null;
+  var rekke = b.visninger.slice().sort(function (p, q) { return p.x - q.x || q.w - p.w; }), dytt = [0], dekker = false;
+  for (var i = 1; i < rekke.length; i++) {
+    var v = rekke[i - 1], h = rekke[i], over = v.x + v.w - h.x, sammeRad = Math.min(v.y + v.h, h.y + h.h) - Math.max(v.y, h.y) > 0;
+    if (over > 0 && !sammeRad) return null;
+    if (over > 0) dekker = true;
+    dytt.push(dytt[i - 1] + (over > 0 ? over + Math.min(v.w, h.w) * 0.05 : 0));
+  }
+  if (!dekker) return null;
   var alle = b.visninger.concat(b.trykk.map(function (t) { return t.bilde; })).sort(function (p, q) { return p.z - q.z; });
   var ark = pikselrute(klippFraArket(b, 400)), satt = pikselrute(komponer(alle, b, 400));
   if (andelUlik(ark, satt) > 0.004) return null;
-  var flytt = over + Math.min(f.w, r.w) * 0.05, boks = null;
+  var boks = null;
   var bilder = alle.map(function (e) {
     var t = b.trykk.filter(function (x) { return x.bilde === e; })[0];
-    var tilHoyre = t ? (t.sted === hoyre.visning) : e === hoyre;
-    var dx = tilHoyre ? flytt : 0;
+    var dx = dytt[Math.max(0, rekke.indexOf(t ? t.paa : e))];
     var n = { kilde: e.kilde, z: e.z, x: e.x + dx, y: e.y, w: e.w, h: e.h, ramme: [e.ramme[0] + dx, e.ramme[1], e.ramme[2] + dx, e.ramme[3]], m: [e.m[0], e.m[1], e.m[2], e.m[3], e.m[4] + dx, e.m[5]] };
     boks = boks ? union(boks, n) : n;
     return n;
@@ -1949,11 +2205,118 @@ function hentGrunnlag() {
   return kall('grunnlag', g).then(function (r) {
     if ($('gruppe').value !== g) return;
     S.grunnlag = { gruppe: g, rader: r.rader, utenLogo: r.utenLogo, apen: r.apen };
-    vurder(); tegnAlt(); visSvar();
-    // Ny PDF med endringer: rett til før og etter, én gang per PDF.
-    if (!S.gjVist && gjListe().some(uavgjort)) { S.gjVist = true; apneGjennomgang(); }
+    var ark = S.hoy;
+    gjenskapTegnede(g, r.rader);
+    vurder();
+    return sjekkBilder().then(function () {
+      if ($('gruppe').value !== g || S.hoy !== ark) return;
+      tegnAlt(); visSvar();
+      // Ny PDF med endringer: rett til før og etter, én gang per PDF.
+      if (!S.gjVist && gjListe().some(uavgjort)) { S.gjVist = true; apneGjennomgang(); }
+    });
   }).catch(function (e) { status('Fikk ikke hentet plaggene gruppen har: ' + e.message, true); });
 }
+// Boksene som ble tegnet eller rettet for hånd sist (avtrykkets «tegnet»), laget igjen på det nye arket
+// før sammenligningen. Uten dette måtte de tegnes på nytt hver gang noe ble endret i Canva. Står
+// plagget et annet sted nå, sier siden fra i stedet for å klippe feil.
+function gjenskapTegnede(gruppe, rader) {
+  if (!S.sider || S.tegnedeFor === gruppe) return;
+  if (S.forTegnede) S.bokser = S.forTegnede;
+  S.forTegnede = S.bokser.map(kopiAvBoks); S.tegnedeFor = gruppe; S.tegnetMerknad = '';
+  var sett = {}, flyttet = [], endret = false, W = S.hoy.width;
+  rader.forEach(function (r) {
+    var t = r.aktiv && r.avtrykk && r.avtrykk.tegnet;
+    if (!t || !t.r || !S.sider[t.s]) return;
+    var n = JSON.stringify(t); if (sett[n]) return; sett[n] = 1;
+    var s = S.sider[t.s], ramme = { x: t.r[0] * W, y: s.y + t.r[1] * s.h, w: t.r[2] * W, h: t.r[3] * s.h };
+    var rett = function (b, auto) {
+      // Det som ble rettet for hånd gjelder bare når siden leser plagget likt som sist: har designeren
+      // byttet det ut med en annen farge, er det den nye fargen som er riktig.
+      if (t.a && auto && t.a[0] === auto[0] && t.a[1] === auto[1]) { b.produkt = r.produkt; b.farge = r.farge; }
+      b.auto = auto; b.tegnet = tegnetPlass(b); endret = true;
+    };
+    var o = S.bokser.filter(function (b) { return b.visninger && snittAreal(b, ramme) > 0.9 * (areal(b) + areal(ramme) - snittAreal(b, ramme)); })[0];
+    if (o) { rett(o, o.auto || [o.produkt, o.farge]); return; }
+    var delt = S.bilder.some(function (b) { var d = b.tegning ? inni(b, ramme) : 0; return d > 0.2 && d < 0.7; });
+    var ny = delt ? null : boksFra(ramme, S.bilder, S.tekster, S.arkmal);
+    if (!ny && !delt && r.avtrykk.raa && !erBlankt(ramme)) ny = { x: ramme.x, y: ramme.y, w: ramme.w, h: ramme.h, produkt: r.produkt, farge: fargeFor(arkdata(), ramme), logo: utenParentes(r.logo), backprint: utenParentes(r.backprint) };
+    if (!ny) { flyttet.push(r.produkt + ' ' + r.farge); return; }
+    if (!ny.produkt) ny.produkt = r.produkt;
+    svartTillatt(ny); rett(ny, [ny.produkt, ny.farge]);
+    ny.forslag = { logo: ny.logo || '', backprint: ny.backprint || '' };
+    S.bokser = taOver(S.bokser, ny).igjen.concat([ny]);
+  });
+  if (endret) { S.bokser.sort(lesefolge); navngiPaNytt(S.bokser, serUlikeUt); }
+  if (flyttet.length) S.tegnetMerknad = ' Tegnet for hånd sist, men plagget står et annet sted nå: ' + flyttet.join(', ') + '. Se over det, og tegn en ny boks hvis det mangler.';
+}
+function erBlankt(r) {
+  var d = S.hoy.getContext('2d').getImageData(Math.round(r.x), Math.round(r.y), Math.max(1, Math.round(r.w)), Math.max(1, Math.round(r.h))).data, n = 0;
+  for (var i = 0; i < d.length; i += 4) if (d[i] < 236 || d[i + 1] < 236 || d[i + 2] < 236) n++;
+  return n < d.length / 4 * 0.05;
+}
+// Hvor på arket en boks står, i andeler av siden, og hva siden selv leste der.
+function tegnetPlass(b) {
+  var midt = b.y + b.h / 2, i = 0, rund = function (v) { return Math.round(v * 10000) / 10000; };
+  (S.sider || []).forEach(function (s, k) { if (midt >= s.y) i = k; });
+  var s = S.sider[i], W = S.hoy.width;
+  return { s: i, r: [rund(b.x / W), rund((b.y - s.y) / s.h), rund(b.w / W), rund(b.h / s.h)], a: b.auto || [b.produkt, b.farge] };
+}
+
+// «Uendret» skal bety at bildet er uendret: avtrykket kjenner igjen trykkene, men ser ikke at en liten
+// del av en logo er byttet. Bildet i skjemaet hentes og legges oppå det nye. Bare plagg som ellers
+// ville stått som uendret, og hvert bilde bare én gang.
+function sjekkBilder() {
+  if (!motSkjema()) return Promise.resolve(false);
+  var ark = S.hoy, skal = S.bokser.filter(function (b) { return b.rad && b.rad.aktiv && !b.nyttBilde && b.rad.bilde && !(b.bildeUlikt && b.rad.bilde in b.bildeUlikt); });
+  if (!skal.length) return Promise.resolve(false);
+  status('Sammenligner bildene med dem i bestillingsskjemaet …');
+  var hentet = skal.map(function (b) {
+    return new Promise(function (ok) {
+      var img = new Image(), ferdig = setTimeout(function () { ok(null); }, 20000);
+      img.crossOrigin = 'anonymous';
+      img.onload = function () { clearTimeout(ferdig); ok(img); }; img.onerror = function () { clearTimeout(ferdig); ok(null); };
+      img.src = SBAPI.bildeUrl(b.rad.bilde);
+    });
+  });
+  // Det nye bildet tegnes akkurat som når det lagres, så de to bare er ulike når designet er det.
+  var noe = false, nr = 0;
+  return skal.reduce(function (kjede, b, i) {
+    return kjede.then(function () { return hentet[i]; }).then(function (img) {
+      if (!img || S.hoy !== ark) return;
+      if (++nr % 5 === 0) status('Sammenligner bildene med dem i bestillingsskjemaet … ' + nr + ' av ' + skal.length);
+      return klippUt(b, MAKS_BILDE).then(somLagret).then(function (ny) {
+        var ulik = ulikeBilder(ny, img);
+        b.bildeUlikt = b.bildeUlikt || {}; b.bildeUlikt[b.rad.bilde] = ulik;
+        if (ulik) { b.nyttBilde = true; noe = true; }
+      });
+    });
+  }, Promise.resolve()).then(function () { return noe; }).catch(function () { return noe; });
+}
+// Bildet slik det blir i skjemaet, med samme JPEG-pakking: støyen på skarpe kanter er da lik i begge.
+function somLagret(c) {
+  return new Promise(function (ok) { var img = new Image(); img.onload = function () { ok(img); }; img.onerror = function () { ok(c); }; img.src = c.toDataURL('image/jpeg', JPEG); });
+}
+// To bilder av et plagg lagt oppå hverandre. Først hele bildet, så med den hvite kanten borte (plagget kan
+// ha fått en annen kant når arket er flyttet). Lyse plagg har ingen skarp kant mot hvitt, så grensen
+// prøves på flere steder. Passer de på én av måtene, er de like.
+function ulikeBilder(ny, gammelt) {
+  var hele = function (k, w, h) { var c = lerret(w, h); hvit(c).drawImage(k, 0, 0, w, h); return { c: c, d: c.getContext('2d').getImageData(0, 0, c.width, c.height).data }; };
+  var a = hele(ny, ny.naturalWidth || ny.width, ny.naturalHeight || ny.height), g = hele(gammelt, gammelt.naturalWidth || gammelt.width, gammelt.naturalHeight || gammelt.height), best = null;
+  var prov = function (grense) {
+    var u = grense ? innholdet(a.d, a.c.width, a.c.height, grense) : { x: 0, y: 0, w: a.c.width, h: a.c.height };
+    var v = grense ? innholdet(g.d, g.c.width, g.c.height, grense) : { x: 0, y: 0, w: g.c.width, h: g.c.height };
+    if (Math.abs(Math.log((u.w / u.h) / (v.w / v.h))) > 0.02) return true;
+    var sk = 1000 / Math.max(u.w, u.h), w = Math.round(u.w * sk), h = Math.round(u.h * sk);
+    var ned = function (c, r) { var n = lerret(w, h); hvit(n).drawImage(c, r.x, r.y, r.w, r.h, 0, 0, w, h); return n.getContext('2d').getImageData(0, 0, w, h).data; };
+    var r = bilderUlike(ned(a.c, u), ned(g.c, v), w, h);
+    if (!best || r.mest < best.mest) best = r;
+    return r.ulik;
+  };
+  var ulik = [0, 236, 215, 180].every(prov);
+  ny.maal = best;
+  return ulik;
+}
+
 // Kobler boksene til plaggene i skjemaet på nytt (ny PDF, ny gruppe, boks endret for hånd).
 function vurder() {
   S.bokser.forEach(function (b) {
@@ -1961,11 +2324,12 @@ function vurder() {
     ['logo', 'backprint'].forEach(function (f) { if (!(b.last && b.last[f])) b[f] = b.forslag[f]; });
     b.rad = null; b.nyttBilde = true; b.nyttTrykk = false;
     if (b.med === undefined) b.med = true;
-    if (b.trykk && !b.avtrykk) { b.utseende = utseende(b); b.avtrykk = avtrykkFor(b); }
+    if ((b.trykk || b.tegnet) && !b.avtrykk) { b.utseende = utseende(b); b.avtrykk = avtrykkFor(b); }
   });
   if (!motSkjema()) { S.borte = []; return; }
   var for_ = S.borte || [];
   S.borte = sammenlign(S.bokser, S.grunnlag.rader);
+  S.bokser.forEach(function (b) { if (b.rad && b.bildeUlikt && b.bildeUlikt[b.rad.bilde]) b.nyttBilde = true; });
   // Mot skjemaet er ingenting godkjent på forhånd (2026-12-14): hver endring får ja eller nei for
   // seg, før og etter. Det som er borte fra designet, skjules bare når noen har sagt ja.
   S.bokser.forEach(function (b) { if (!b.avgjort) b.med = false; });
@@ -1988,7 +2352,7 @@ function tellEndringer() {
 }
 function visSvar() {
   if (!S.bokser.length) return;
-  if (!motSkjema()) { status(S.bokser.length + ' plagg funnet. ' + ($('gruppe').value ? 'Sjekk boksene, gi trykkene navn, og trykk «Lagre bilder» øverst.' : 'Velg gruppen øverst, så kan du lagre.') + (S.merknad || '')); return; }
+  if (!motSkjema()) { status(S.bokser.length + ' plagg funnet. ' + ($('gruppe').value ? 'Sjekk boksene, gi trykkene navn, og trykk «Lagre bilder» øverst.' : 'Velg gruppen øverst, så kan du lagre.') + (S.merknad || '') + (S.tegnetMerknad || '')); return; }
   var n = tellEndringer(), deler = [];
   if (n.ny) deler.push(n.ny + (n.ny === 1 ? ' nytt' : ' nye'));
   if (n.endret) deler.push(n.endret + ' endret');
@@ -1996,7 +2360,7 @@ function visSvar() {
   if (n.borte) deler.push(n.borte + ' borte fra designet');
   if (n.uendret) deler.push(n.uendret + (n.uendret === 1 ? ' uendret' : ' uendrede'));
   status((deler.length === 1 && n.uendret ? 'Designet er likt bestillingsskjemaet: ' : 'Mot bestillingsskjemaet: ') + deler.join(', ') + '.'
-    + (n.ny + n.endret + n.tilbake + n.borte ? ' Gå gjennom dem én og én, før og etter. Ingenting endres før du lagrer.' + (S.grunnlag.apen ? '' : ' Obs: gruppen er stengt for bestilling.') : '') + (S.merknad || ''));
+    + (n.ny + n.endret + n.tilbake + n.borte ? ' Gå gjennom dem én og én, før og etter. Ingenting endres før du lagrer.' + (S.grunnlag.apen ? '' : ' Obs: gruppen er stengt for bestilling.') : '') + (S.merknad || '') + (S.tegnetMerknad || ''));
 }
 
 function velg(i, legg) {
@@ -2017,6 +2381,8 @@ function tegnRedigering() {
 }
 
 function endre(felt, verdi) {
+  var plagg = felt === 'produkt' || felt === 'farge';
+  if (plagg) huskAngre();
   S.valgt.forEach(function (i) {
     var b = S.bokser[i], gammel = b[felt], navn = felt === 'logo' || felt === 'backprint';
     // Annet plagg eller annen farge: en ny sammenligning, så valget gjøres på nytt.
@@ -2027,42 +2393,113 @@ function endre(felt, verdi) {
       if (navn) { o.last = o.last || {}; o.last[felt] = true; }
     });
     svartTillatt(b);
+    // Rettet for hånd: huskes til neste gang designet hentes.
+    if (plagg && S.sider) { b.tegnet = tegnetPlass(b); delete b.avtrykk; }
   });
-  if (felt === 'produkt' || felt === 'farge') vurder();
+  if (plagg) { navngiPaNytt(S.bokser, serUlikeUt); vurder(); }
   tegnAlt();
+}
+// Boksene slik de var før siste endring for hånd.
+function kopiAvBoks(b) {
+  return Object.assign({}, b, { last: b.last ? Object.assign({}, b.last) : b.last, forslag: b.forslag ? Object.assign({}, b.forslag) : b.forslag,
+    visninger: b.visninger && b.visninger.slice(), trykk: b.trykk && b.trykk.slice() });
+}
+function huskAngre() { (S.angre = S.angre || []).push(S.bokser.map(kopiAvBoks)); if (S.angre.length > 30) S.angre.shift(); }
+$('angre').addEventListener('click', function () {
+  if (!S.angre || !S.angre.length || S.lagrer) return;
+  S.bokser = S.angre.pop(); S.valgt = []; vurder(); tegnAlt(); status('Angret.');
+});
+// En boks som er laget for hånd (tegnet, slått sammen eller delt) inn på arket: den tar over
+// tegningene fra boksene som sto der, og får logoen og navnet sitt av det som er i den.
+function leggInnBokser(nye, fjern) {
+  var bokser = S.bokser.filter(function (b) { return fjern.indexOf(b) < 0; }), tatt = fjern.slice();
+  nye.forEach(function (ny) {
+    var r = taOver(bokser, ny); bokser = r.igjen; tatt = tatt.concat(r.tatt);
+    if (!ny.produkt) ny.produkt = PRODUKTER[0];
+    svartTillatt(ny); ny.auto = [ny.produkt, ny.farge];
+    // Var det en boks der fra før, følger navnet på den største med.
+    var fra = r.tatt.concat(fjern).sort(function (p, q) { return areal(q) - areal(p); })[0];
+    ny.forslag = fra && fra.forslag ? Object.assign({}, fra.forslag) : { logo: '', backprint: '' };
+    ['logo', 'backprint'].forEach(function (f) { ny[f] = (fra && fra[f]) || ''; if (fra && fra.last && fra.last[f]) { ny.last = ny.last || {}; ny.last[f] = true; } });
+    ny.tegnet = tegnetPlass(ny);
+    bokser.push(ny);
+  });
+  S.bokser = bokser.sort(lesefolge);
+  navngiPaNytt(S.bokser, serUlikeUt);
+  return tatt;
+}
+function ferdigRettet(nye, melding) {
+  S.valgt = nye.map(function (n) { return S.bokser.indexOf(n); }).filter(function (i) { return i >= 0; });
+  vurder(); tegnAlt(); status(melding);
+  // Boksen kan ha funnet plagget sitt i skjemaet: er bildet det samme, er den uendret.
+  var ark = S.hoy; sjekkBilder().then(function (noe) { if (S.hoy !== ark) return; if (noe) tegnAlt(); status(melding); });
+}
+function nyBoks(ramme) {
+  huskAngre();
+  var ny = boksFra(ramme, S.bilder, S.tekster, S.arkmal), egne = !!ny, flere = ny && ny.flere.length > 1 ? ny.flere : null;
+  if (!ny) {
+    var s = overskriftFor(ramme, S.tekster.map(function (t) { return { x: t.x, y: t.y, w: t.w, h: t.h, produkt: produktForTekst(t.tekst) }; }).filter(function (o) { return o.produkt; }), S.hoy.width);
+    ny = { x: ramme.x, y: ramme.y, w: ramme.w, h: ramme.h, produkt: s ? s.produkt : PRODUKTER[0], farge: fargeFor(arkdata(), ramme) };
+  }
+  var tatt = leggInnBokser([ny], []);
+  // Nøyaktig samme plagg finnes allerede: to like kan ikke skilles i skjemaet.
+  var tvilling = egne && S.bokser.filter(function (o) { return o !== ny && o.visninger && (o.lik || ny.lik) && o.produkt === ny.produkt && o.farge === ny.farge && o.L === ny.L && o.Bf === ny.Bf && o.R === ny.R; })[0];
+  if (tvilling) {
+    S.bokser = S.angre.pop(); var der = tvilling.visninger[0];
+    S.valgt = S.bokser.map(function (b, i) { return b.visninger && b.visninger.indexOf(der) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; });
+    vurder(); tegnAlt(); status('Dette plagget er helt likt boks ' + (S.valgt[0] + 1) + ', så det er ikke lagt til en gang til.');
+    return;
+  }
+  ferdigRettet([ny], !egne ? 'Fant ingen plaggtegning i rammen, så bildet blir akkurat det du tegnet. Velg plagg, farge og navn til høyre.'
+    : flere ? 'Boksen dekker flere plagg (' + flere.join(' og ') + '). Skal de være hver for seg, trykk «Angre» og tegn én boks rundt hvert.'
+    : 'Ny boks: ' + ny.produkt + ' ' + ny.farge + (ny.logo || ny.backprint ? ', ' + [ny.logo, ny.backprint].filter(Boolean).join(' · ') : '') + '.' + (tatt.length ? ' Den erstattet ' + (tatt.length === 1 ? 'boksen' : tatt.length + ' bokser') + ' som sto der.' : '') + ' Feil? Trykk «Angre».');
 }
 $('fProdukt').addEventListener('change', function () { endre('produkt', this.value); });
 $('fFarge').addEventListener('change', function () { endre('farge', this.value); });
 $('fLogo').addEventListener('change', function () { endre('logo', this.value.trim()); });
 $('fBackprint').addEventListener('change', function () { endre('backprint', this.value.trim()); });
 $('slett').addEventListener('click', function () {
+  huskAngre();
   S.bokser = S.bokser.filter(function (b, i) { return S.valgt.indexOf(i) < 0; });
   S.valgt = []; vurder(); tegnAlt();
 });
 $('sammen').addEventListener('click', function () {
-  var v = S.valgt.slice().sort(function (a, b) { return a - b; });
-  var forste = S.bokser[v[0]], u = forste;
-  v.slice(1).forEach(function (i) { u = union(u, S.bokser[i]); });
-  var ny = { x: u.x, y: u.y, w: u.w, h: u.h, produkt: forste.produkt, farge: forste.farge, logo: forste.logo, backprint: forste.backprint, logoId: forste.logoId, backprintId: forste.backprintId };
-  if (v.every(function (i) { return S.bokser[i].visninger; })) {
-    ny.visninger = [].concat.apply([], v.map(function (i) { return S.bokser[i].visninger; }));
-    ny.trykk = [].concat.apply([], v.map(function (i) { return S.bokser[i].trykk; }));
-  }
-  S.bokser = S.bokser.filter(function (b, i) { return v.indexOf(i) < 0; });
-  S.bokser.push(ny); S.bokser.sort(lesefolge);
-  S.valgt = [S.bokser.indexOf(ny)]; vurder(); tegnAlt();
+  var v = S.valgt.slice().sort(function (a, b) { return a - b; }).map(function (i) { return S.bokser[i]; });
+  if (v.length < 2) return;
+  huskAngre();
+  var u = v.reduce(function (a, b) { return union(a, b); }), ny = { x: u.x, y: u.y, w: u.w, h: u.h };
+  var hoved = v.slice().sort(function (a, b) { return areal(b) - areal(a); })[0];
+  if (v.every(function (b) { return b.visninger; })) {
+    ny.visninger = [].concat.apply([], v.map(function (b) { return b.visninger; }));
+    ny.trykk = [].concat.apply([], v.map(function (b) { return b.trykk; }));
+    ny.tekst = plaggtekst(S.tekster, ny.visninger);
+  } else ny = boksFra(ny, S.bilder, S.tekster, S.arkmal) || ny;
+  ny.produkt = hoved.produkt; ny.farge = hoved.farge;
+  leggInnBokser([ny], v);
+  ferdigRettet([ny], v.length + ' bokser er slått sammen til ' + ny.produkt + ' ' + ny.farge + '. Feil? Trykk «Angre».');
 });
-// Del en boks i to like halvdeler (to bukser som ble én boks, grå over navy).
+// Del en boks i to. Er det flere tegninger i den, deles den der avstanden mellom dem er størst, så hvert
+// plagg beholder sine egne tegninger og trykk. Er det bare én, deles selve bildet på midten.
+function delTegninger(b, loddrett) {
+  if (!b.visninger || b.visninger.length < 2) return null;
+  var midt = function (v) { return loddrett ? v.x + v.w / 2 : v.y + v.h / 2; }, v = b.visninger.slice().sort(function (p, q) { return midt(p) - midt(q); }), k = 0, stor = 0;
+  for (var i = 1; i < v.length; i++) if (midt(v[i]) - midt(v[i - 1]) > stor) { stor = midt(v[i]) - midt(v[i - 1]); k = i; }
+  if (stor < (loddrett ? b.w : b.h) * 0.1) return null;
+  return [v.slice(0, k), v.slice(k)].map(function (d) {
+    var trykk = b.trykk.filter(function (t) { return d.indexOf(t.paa) >= 0; });
+    var u = d.concat(trykk.map(function (t) { return t.bilde; })).reduce(function (p, q) { return union(p, q); });
+    return { x: u.x, y: u.y, w: u.w, h: u.h, visninger: d, trykk: trykk, tekst: plaggtekst(S.tekster, d), produkt: d[0].produkt, farge: d[0].stoff };
+  });
+}
 function del(loddrett) {
   if (S.valgt.length !== 1) { status('Velg én boks å dele.', true); return; }
-  var b = S.bokser[S.valgt[0]], a, c;
-  if (loddrett) { a = { x: b.x, y: b.y, w: b.w / 2, h: b.h }; c = { x: b.x + b.w / 2, y: b.y, w: b.w / 2, h: b.h }; }
-  else { a = { x: b.x, y: b.y, w: b.w, h: b.h / 2 }; c = { x: b.x, y: b.y + b.h / 2, w: b.w, h: b.h / 2 }; }
-  [a, c].forEach(function (n) { n.produkt = b.produkt; n.farge = b.farge; n.logo = b.logo; n.backprint = b.backprint; });
-  S.bokser.splice(S.valgt[0], 1, a, c);
-  S.bokser.sort(lesefolge);
-  S.valgt = [S.bokser.indexOf(a)];
-  vurder(); tegnAlt();
+  huskAngre();
+  var b = S.bokser[S.valgt[0]], nye = delTegninger(b, loddrett) || (loddrett
+    ? [{ x: b.x, y: b.y, w: b.w / 2, h: b.h }, { x: b.x + b.w / 2, y: b.y, w: b.w / 2, h: b.h }]
+    : [{ x: b.x, y: b.y, w: b.w, h: b.h / 2 }, { x: b.x, y: b.y + b.h / 2, w: b.w, h: b.h / 2 }]);
+  nye.forEach(function (n) { n.produkt = n.produkt || b.produkt; n.farge = n.farge || b.farge; });
+  leggInnBokser(nye, [b]);
+  ferdigRettet(nye, 'Boksen er delt i to. Feil? Trykk «Angre».');
 }
 $('delLodd').addEventListener('click', function () { del(true); });
 $('delVann').addEventListener('click', function () { del(false); });
@@ -2157,7 +2594,7 @@ function hentDesign(g) {
     return kall('hentPdf', r.sti);
   }).then(function (buf) {
     if ($('gruppe').value !== g) throw new Error('gruppen ble byttet underveis. Trykk «Hent fra Canva» igjen.');
-    S.pdfFil = null; S.pdfSti = svar.sti; S.pdfTittel = svar.tittel || ''; S.canvaArk = svar.ark || null; S.kvalitet = svar.kvalitet || '';
+    S.pdfFil = null; S.pdfInfo = null; S.pdfSti = svar.sti; S.pdfTittel = svar.tittel || ''; S.canvaArk = svar.ark || null; S.kvalitet = svar.kvalitet || '';
     $('pdf').value = '';
     S.canvaMerknad = svar.merknad || '';
     visCanvaInfo();
@@ -2405,7 +2842,13 @@ function brukFtmerch() {
     var a = Lr.analyseSheet(stablet.fills, stablet.richtexts, stablet.page, farge);
     var enheter = (a.units || []).map(function (u) { var r = tilLerret(u.box, ark, S.sider); return { x: r.x, y: r.y, w: r.w, h: r.h, garment: u.garment, color: u.color }; });
     var res = ftmerchPaBokser(S.bokser, enheter);
-    res.nye.forEach(function (b) { S.bokser.push(b); });
+    res.nye.forEach(function (b) {
+      // Med tegningene og trykkene som ligger der, så plagget kjennes igjen neste gang.
+      var e = boksFra(b, S.bilder, S.tekster, S.arkmal);
+      if (e && !S.bokser.some(function (o) { return o.visninger && o.visninger.some(function (v) { return e.visninger.indexOf(v) >= 0; }); })) { e.produkt = b.produkt; e.farge = b.farge; e.ftmerch = b.ftmerch; e.forslag = { logo: '', backprint: '' }; b = e; }
+      S.bokser.push(b);
+    });
+    if (res.nye.length || res.rettet.length) navngiPaNytt(S.bokser.map(function (b) { b.forslag = b.forslag || { logo: b.logo, backprint: b.backprint }; return b; }), serUlikeUt);
     S.bokser.sort(lesefolge);
     var t = ' Plagg og farger er lest fra Canva med ftmerch-leseren (' + enheter.length + ' plagg).';
     if (res.rettet.length) t += ' Rettet: ' + res.rettet.map(function (r) { return r.fra + ' til ' + r.til; }).join(', ') + '.';
@@ -2422,9 +2865,24 @@ function hentCanvaInfo() {
   if (API !== 'sb' || !g) return;
   kall('canvaInfo', g).then(function (info) { if ($('gruppe').value === g) { S.canva = info; $('canvaLenke').value = info.lenke || ''; visCanvaInfo(); visHentKnapp(); fyllDesignvalg(); } }).catch(function () {});
 }
+// Hører den opplastede PDF-en til gruppen, og er den ny nok? Stopper lagringen når den ikke gjør det.
+function pdfSjekk() {
+  var g = $('gruppe').value;
+  if (API !== 'sb' || !g || !S.canva || !S.pdfInfo || S.pdfSti) return null;
+  var d = finnDesign(S.pdfInfo.design);
+  return pdfMerknad({ design: S.pdfInfo.design, laget: S.pdfInfo.laget, gruppe: gruppensNavn(g), gruppeDesign: lenkensDesign(S.canva.lenke), forrige: S.canva.forrigeTid || 0, tittel: d ? d.tittel : '',
+    andre: (S.grupper || []).filter(function (x) { return x.id !== g && x.design; }).map(function (x) { return { navn: x.navn || x.id, design: x.design }; }) });
+}
+function visPdfVarsel() {
+  // Etter en lagring er denne PDF-en alltid eldre enn «forrige lagring»: da er det ikke noe å varsle om.
+  var m = pdfSjekk(), p = $('pdfVarsel');
+  if (m && m.gammel && S.lagretPdf && S.lagretPdf === S.pdfFil) m = null;
+  p.hidden = !m; p.className = m && m.stopp ? 'stopp' : ''; p.textContent = m ? m.tekst : '';
+}
 function visCanvaInfo() {
   var p = $('canvaInfo');
   if (!p) return;
+  visPdfVarsel();
   p.textContent = '';
   if (API !== 'sb' || !S.canva) { p.hidden = true; return; }
   p.hidden = false;
@@ -2442,40 +2900,45 @@ function visCanvaInfo() {
     : ' · Denne PDF-en: «' + S.pdfTittel + '»'));
 }
 
-// Tegn ny boks: dra over arket.
+// Tegn ny boks: dra over arket, også oppå bokser som står der fra før.
+function avbrytTegning() {
+  S.tegner = false; $('tegn').textContent = 'Tegn ny boks'; $('arkinnhold').classList.remove('tegner');
+  if (S.ramme) { S.ramme.el.remove(); S.ramme = null; }
+}
 $('tegn').addEventListener('click', function () {
-  S.tegner = !S.tegner;
-  this.textContent = S.tegner ? 'Avbryt tegning' : 'Tegn ny boks';
-  $('arkinnhold').classList.toggle('tegner', S.tegner);
+  if (S.tegner) { avbrytTegning(); visSvar(); return; }
+  S.tegner = true; this.textContent = 'Avbryt tegning'; $('arkinnhold').classList.add('tegner');
+  status('Dra en ramme rundt hele plagget: forsiden, baksiden og ermet. Den trenger ikke være nøyaktig, og kan gå oppå bokser som står der. Esc avbryter.');
 });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.tegner && $('gjennom').hidden) { avbrytTegning(); visSvar(); } });
 (function () {
-  var start = null, ramme = null;
   var inn = $('arkinnhold');
-  var pos = function (e) { var r = inn.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  var pos = function (e) { var r = $('ark').getBoundingClientRect(); return { x: Math.max(0, Math.min(r.width, e.clientX - r.left)), y: Math.max(0, Math.min(r.height, e.clientY - r.top)) }; };
   inn.addEventListener('mousedown', function (e) {
-    if (!S.tegner || !S.hoy) return;
-    start = pos(e); ramme = document.createElement('div'); ramme.id = 'tegning'; inn.appendChild(ramme);
+    if (!S.tegner || !S.hoy || e.button) return;
+    // Uten dette markerer nettleseren tekst, eller drar arket, i stedet for å tegne.
+    e.preventDefault();
+    if (S.ramme) S.ramme.el.remove();
+    var el = document.createElement('div'); el.id = 'tegning'; inn.appendChild(el);
+    S.ramme = { start: pos(e), el: el };
   });
   window.addEventListener('mousemove', function (e) {
-    if (!start) return;
-    var p = pos(e);
-    ramme.style.left = Math.min(p.x, start.x) + 'px'; ramme.style.top = Math.min(p.y, start.y) + 'px';
-    ramme.style.width = Math.abs(p.x - start.x) + 'px'; ramme.style.height = Math.abs(p.y - start.y) + 'px';
+    if (!S.ramme) return;
+    var p = pos(e), s = S.ramme.start, el = S.ramme.el;
+    el.style.left = Math.min(p.x, s.x) + 'px'; el.style.top = Math.min(p.y, s.y) + 'px';
+    el.style.width = Math.abs(p.x - s.x) + 'px'; el.style.height = Math.abs(p.y - s.y) + 'px';
+    // Dras rammen mot kanten, følger arket med.
+    var f = $('arkfelt'), r = f.getBoundingClientRect();
+    if (e.clientY > r.bottom - 30) f.scrollTop += 14; else if (e.clientY < r.top + 30) f.scrollTop -= 14;
+    if (e.clientX > r.right - 30) f.scrollLeft += 14; else if (e.clientX < r.left + 30) f.scrollLeft -= 14;
   });
   window.addEventListener('mouseup', function (e) {
-    if (!start) return;
-    var p = pos(e), x = Math.min(p.x, start.x) / S.vis, y = Math.min(p.y, start.y) / S.vis;
-    var w = Math.abs(p.x - start.x) / S.vis, h = Math.abs(p.y - start.y) / S.vis;
-    ramme.remove(); start = null;
-    if (w < 20 || h < 20) return;
-    var ny = { x: x, y: y, w: w, h: h, produkt: PRODUKTER[0], farge: 'Grey', logo: '', backprint: '' };
-    var img = $('ark').getContext('2d').getImageData(0, 0, $('ark').width, $('ark').height);
-    ny.farge = fargeFor(img, { x: x * S.vis, y: y * S.vis, w: w * S.vis, h: h * S.vis });
-    svartTillatt(ny);
-    S.bokser.push(ny); S.bokser.sort(lesefolge);
-    S.valgt = [S.bokser.indexOf(ny)];
-    S.tegner = false; $('tegn').textContent = 'Tegn ny boks'; inn.classList.remove('tegner');
-    vurder(); tegnAlt();
+    if (!S.ramme) return;
+    var p = pos(e), s = S.ramme.start, w = Math.abs(p.x - s.x), h = Math.abs(p.y - s.y);
+    S.ramme.el.remove(); S.ramme = null;
+    if (w < 8 || h < 8) return; // et klikk, ikke en ramme: tegningen står på
+    avbrytTegning();
+    nyBoks({ x: Math.min(p.x, s.x) / S.vis, y: Math.min(p.y, s.y) / S.vis, w: w / S.vis, h: h / S.vis });
   });
 })();
 
@@ -2484,6 +2947,8 @@ $('tegn').addEventListener('click', function () {
 $('lagre').addEventListener('click', function () {
   var gruppe = $('gruppe').value;
   if (!gruppe) { status('Velg gruppe først.', true); return; }
+  var feilPdf = pdfSjekk();
+  if (feilPdf && feilPdf.stopp) { visPdfVarsel(); status(feilPdf.tekst, true); window.scrollTo(0, 0); return; }
   // Mot skjemaet lagres ingenting før hver endring har fått ja eller nei.
   if (API === 'sb' && gjListe().some(uavgjort)) { apneGjennomgang(); return; }
   var to = API === 'sb' && dobbelt(S.bokser.filter(function (b) { return b.med || b.rad; }));
@@ -2500,8 +2965,8 @@ $('lagre').addEventListener('click', function () {
     kjede = kjede.then(function () {
       status('Lagrer bilde ' + (++nr) + ' av ' + antall + ' …');
       return klippUt(b, MAKS_BILDE).then(function (c) {
-        return kall('lagreBilde', gruppe, navn[i], c.toDataURL('image/jpeg', 0.88).split(',')[1]);
-      }).then(function (r) { lagret[i] = r || navn[i]; });
+        return kall('lagreBilde', gruppe, navn[i], c.toDataURL('image/jpeg', JPEG).split(',')[1]);
+      }).then(function (r) { lagret[i] = r || navn[i]; b.bildeUlikt = b.bildeUlikt || {}; b.bildeUlikt[lagret[i]] = false; });
     });
   });
   kjede.then(function () {
@@ -2514,7 +2979,7 @@ $('lagre').addEventListener('click', function () {
     }
     // Det som ble lagret er nå skjemaet: hent det igjen, så knappen viser hva som gjenstår.
     S.bokser.forEach(function (b) { b.last = null; });
-    S.lagrer = false;
+    S.lagrer = false; S.angre = []; S.lagretPdf = S.pdfFil;
     return hentGrunnlag().then(function () {
       hentCanvaInfo();
       status((mot ? 'Endringene er i bestillingsskjemaet: ' : 'Lagt i bestillingsskjemaet: ') + r.nye + (r.nye === 1 ? ' ny rad' : ' nye rader') + ', ' + r.endret + ' endret, ' + r.skjult + ' skjult.'
