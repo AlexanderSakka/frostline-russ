@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Gratis klær på konsept | Frostline</title>
-<meta name="description" content="Meld på gruppen din med Vipps.">
+<title>Alle klærne gratis til gruppen deres | Frostline</title>
+<meta name="description" content="Maks 5 000 kr per person. Meld på gruppen din med Vipps.">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://frostlinenorge.no/konsept">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Frostline">
-<meta property="og:title" content="Gratis klær på konsept">
-<meta property="og:description" content="Meld på gruppen din med Vipps.">
+<meta property="og:title" content="Alle klærne gratis til gruppen deres">
+<meta property="og:description" content="Maks 5 000 kr per person. Meld på gruppen din med Vipps.">
 <meta property="og:image" content="https://frostlinenorge.no/assets/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -32,7 +32,8 @@
 <style>
 .ko-bg{position:absolute;top:0;left:0;width:100%;height:min(620px,86vh);object-fit:cover;opacity:.42;-webkit-mask-image:linear-gradient(#000 25%,transparent);mask-image:linear-gradient(#000 25%,transparent)}
 .ko{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:100vh;min-height:100svh;max-width:512px;margin:0 auto;padding:calc(var(--bar) + 28px) 16px 40px}
-.ko h1{margin:0 0 30px;font-family:var(--varsity);font-weight:400;font-size:clamp(38px,11.6vw,62px);line-height:1.02;text-align:center;text-transform:uppercase;text-shadow:0 2px 30px rgba(9,9,11,.8)}
+.ko h1{margin:0 0 14px;font-family:var(--varsity);font-weight:400;font-size:clamp(30px,9.8vw,54px);line-height:1.05;text-align:center;text-wrap:balance;text-transform:uppercase;text-shadow:0 2px 30px rgba(9,9,11,.8)}
+.ko-max{margin:0 0 28px;font-weight:700;font-size:17px;text-align:center;text-shadow:0 1px 14px #09090b}
 .ko-card{padding:26px 20px 22px;border-radius:var(--r);background:#141418;box-shadow:inset 0 0 0 1px #2a2a32,0 30px 80px rgba(0,0,0,.55)}
 @media(min-width:560px){.ko-card{padding:32px 30px 26px}}
 .ko-card[hidden]{display:none}
@@ -58,6 +59,10 @@
 .ko-msg:empty{display:none}
 .ko-pv{margin:16px 0 0;font-size:13px;line-height:1.5;text-align:center;color:#a5a5ae;text-wrap:balance}
 .ko-pv a{color:#fff;text-underline-offset:3px}
+.ko-v{margin:18px 0 0;font-size:15px;color:var(--soft);scroll-margin-top:calc(var(--bar) + 12px)}
+.ko-v summary{width:max-content;margin:0 auto;padding:8px 12px;font-weight:700;color:#fff;cursor:pointer}
+.ko-v ul{margin:8px 0 0;padding:0 8px 0 26px}
+.ko-v li{margin:0 0 9px}
 .ko-done{text-align:center}
 .ko-done:focus{outline:0}
 .ko-done h2{margin:6px 0 18px;font-family:var(--varsity);font-weight:400;font-size:32px;line-height:1.1;text-transform:uppercase}
@@ -74,7 +79,8 @@
 <a class="dm" href="https://ig.me/m/frostlineno" target="_blank" rel="noopener" aria-label="Send oss en DM på Instagram"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg><span>DM</span></a>
 </div></header>
 <main class="ko" id="ko">
-<h1>Gratis klær på konsept</h1>
+<h1>Alle klærne gratis til gruppen deres</h1>
+<p class="ko-max">Maks 5&nbsp;000 kr per person</p>
 
 <form class="ko-card" id="ko-form" novalidate>
 <div class="ko-f" id="ko-f-group">
@@ -93,7 +99,7 @@
 </fieldset>
 <button class="ko-go" id="ko-go" type="submit">Meld på med <b>Vipps</b></button>
 <p class="ko-msg" id="ko-msg" role="alert"></p>
-<p class="ko-pv">Vi får navnet og nummeret ditt fra Vipps. <a href="personvern#konsept">Personvern</a></p>
+<p class="ko-pv">Når du melder deg på, godtar du <a id="ko-vl" href="#vilkar">vilkårene</a>. Vi får navnet og nummeret ditt fra Vipps. <a href="personvern#konsept">Personvern</a></p>
 </form>
 
 <section class="ko-card ko-done" id="ko-wait" hidden><p role="status">Melder på…</p></section>
@@ -107,6 +113,18 @@
 </section>
 
 <section class="ko-card ko-done" id="ko-closed" hidden><p>Påmeldingen er stengt.</p></section>
+
+<details class="ko-v" id="vilkar">
+<summary>Vilkår</summary>
+<ul>
+<li>Én gruppe vinner. Alle i gruppen får klærne sine gratis, på gruppens konsept.</li>
+<li>Hver person kan bestille klær for maks 5&nbsp;000 kr.</li>
+<li>Det er gratis å være med, og du trenger ikke å kjøpe noe. Du melder deg på med Vipps, én gang per person.</li>
+<li>Vi kontakter vinneren på telefonnummeret fra Vipps.</li>
+<li>Premien gjelder klær fra Frostline og kan ikke byttes i penger.</li>
+<li>Arrangør er Frostline, Frostec AS, org.nr. 930&nbsp;093&nbsp;777. Giveawayen er ikke sponset av eller knyttet til Instagram eller Vipps.</li>
+</ul>
+</details>
 </main>
 <script>
 (function(){
@@ -158,6 +176,7 @@ form.addEventListener('submit',function(e){
     ready('Noe gikk galt. Prøv igjen om litt.');
   }).catch(function(){ready(LOST)});
 });
+$('ko-vl').addEventListener('click',function(){$('vilkar').open=true});
 $('ko-again').addEventListener('click',function(){keep('me',null);ready();group.focus()});
 addEventListener('pageshow',function(e){if(e.persisted)go.disabled=false});   // back from Vipps with the back button
 
@@ -176,6 +195,7 @@ function back(q){ // Vipps sent the person back with ?code&state, or ?error
   }).catch(function(){ready(LOST)});
 }
 
+if(location.hash==='#vilkar')$('vilkar').open=true;
 var q=new URLSearchParams(location.search),me=kept('me');
 fill(me||kept('draft'));
 if(q.has('code')||q.has('error'))back(q);
