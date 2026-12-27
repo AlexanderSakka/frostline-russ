@@ -150,6 +150,18 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .runde-start h2 { font-size: 28px; font-weight: 800; margin: 0; }
 .runde-start p { margin: 0; font-size: 17px; }
 .runde-start .knapp.stor { max-width: 360px; }
+/* Mobil og nettbrett (2026-12-27, Mathilde: «fyller ut navn og nr først og deretter blir tatt videre til
+   bestilling»): navn og mobil er en egen side først. Se tegnSteg. */
+#bestill.steg-navn #seksjon-plagg, #bestill.steg-navn #kurv-seksjon, #bestill.steg-navn #trykkvalg-banner, #bestill.steg-plagg #seksjon-deg { display: none; }
+.deg-videre { display: grid; gap: 10px; margin-top: 16px; }
+.steg-navn .endre-del { margin-top: 20px; }
+.steg-navn .endre-del .knapp { justify-self: stretch; }
+.steg-navn #hent-min.hoved { background: var(--bg); color: var(--tekst); border-color: var(--linje); }
+.deg-linje { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--linje); border-radius: 8px; padding: 6px 6px 6px 14px; margin-bottom: -8px; }
+.deg-linje > span { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.deg-linje b { display: block; }
+.deg-linje .lenkeknapp { min-height: 44px; padding-inline: 12px; flex: none; color: var(--tekst); }
+h2[tabindex="-1"]:focus { outline: none; }
 .lenkeknapp { background: none; border: 0; padding: 4px; font: inherit; font-size: 14px; color: var(--dempet); text-decoration: underline; cursor: pointer; }
 .kjonn-merke {
   justify-self: center; align-self: start; margin-top: -8px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
@@ -191,6 +203,7 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .pris-merke { text-align: center; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
 #kl-antall .kl-sum { display: block; font-weight: 400; font-variant-numeric: tabular-nums; }
 .send-del { display: grid; gap: 12px; margin-top: 14px; }
+#kurv-seksjon > #endrer { margin-bottom: 14px; }
 
 .kurvlinje {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
@@ -370,7 +383,6 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   #kurv-seksjon .endre-del { margin-top: 10px; justify-items: center; }
   #kurv-seksjon #hent-min { justify-self: center; border: 0; padding: 4px; min-height: 0; font-size: 14px; font-weight: 400; color: var(--dempet); text-decoration: underline; }
   #kurv-seksjon .varsel.navnsjekk { margin-top: 0; }
-  #kurv-seksjon > #endrer { margin-bottom: 14px; }
   #kurvlinje { display: none !important; }
   body.har-kurv { padding-bottom: 0; }
   .toast { bottom: 24px; }
@@ -491,13 +503,22 @@ body.zoom-apen { overflow: hidden; }
         <input type="tel" id="mobil" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="912 34 567">
       </div>
     </div>
+    <div class="deg-videre" id="deg-videre" hidden>
+      <p class="feil" id="deg-feil" role="alert"></p>
+      <button type="button" class="knapp hoved stor" id="deg-knapp">Videre til bestilling</button>
+    </div>
     <div class="endre-del">
       <button type="button" class="knapp" id="hent-min">Har du bestilt før? Hent bestillingen din og endre den</button>
       <p class="feil" id="hent-min-feil" role="alert"></p>
-      <div class="varsel" id="endrer" hidden></div>
     </div>
     <div class="varsel" id="trykkvalg-banner" hidden></div>
   </section>
+
+  <!-- Mobil: hvem bestillingen gjelder, når navn og mobil er fylt ut. -->
+  <div class="deg-linje" id="deg-linje" hidden>
+    <span><b id="deg-linje-navn"></b><span id="deg-linje-mobil"></span></span>
+    <button type="button" class="lenkeknapp" id="deg-endre" aria-label="Endre navn og mobilnummer">Endre</button>
+  </div>
 
   <section aria-labelledby="t-trykkvalg" id="trykkvalg-seksjon" hidden>
     <h2 id="t-trykkvalg">Velg trykk</h2>
@@ -519,6 +540,7 @@ body.zoom-apen { overflow: hidden; }
   <section aria-labelledby="t-kurv" id="kurv-seksjon">
     <h2 id="t-kurv"><span class="steg">3. </span>Din bestilling</h2>
     <button type="button" class="kurv-lukk" id="kurv-lukk" aria-label="Lukk handlekurven">×</button>
+    <div class="varsel" id="endrer" hidden></div>
     <div class="kurv"><ul id="kurv"></ul><div class="kurv-sum" id="kurv-sum" hidden><span id="kurv-sum-tekst">Totalt</span><span id="kurv-sum-belop"></span></div></div>
     <div class="varsel navnsjekk" id="kurv-navnsjekk" hidden></div>
     <div class="send-del">
@@ -957,10 +979,10 @@ body.zoom-apen { overflow: hidden; }
   }
 
   /* ---------------- Tilstand ---------------- */
-  const S = { gruppeId: '', kode: '', passord: '', gruppe: null, produkter: [], plagg: [], bilder: {}, kurv: [], erstatt: false, sisteBestilling: null, cr: null, filter: 'alle' };
+  const S = { gruppeId: '', kode: '', passord: '', gruppe: null, produkter: [], plagg: [], bilder: {}, kurv: [], erstatt: false, sisteBestilling: null, cr: null, filter: 'alle', steg: 'navn' };
 
   /* PC: handlekurven (2026-12-27). Bestillingen åpnes fra ikonet øverst til høyre, og navn og
-     mobil flyttes nederst i den. Mobil og nettbrett er som før. */
+     mobil flyttes nederst i den. Mobil og nettbrett: se tegnSteg. */
   const PC = window.matchMedia('(min-width: 1000px)');
   let bobleTid = 0;
   const iHandlekurv = () => PC.matches && !$('bestill').hidden && !$('kurv-seksjon').hidden;
@@ -968,11 +990,9 @@ body.zoom-apen { overflow: hidden; }
     const deg = $('seksjon-deg'), sjekk = $('kurv-navnsjekk'), del = $('kurv-seksjon').querySelector('.send-del');
     if (PC.matches && !$('kurv-seksjon').hidden) {
       del.insertBefore(deg, $('skjema-feil')); del.insertBefore(sjekk, $('skjema-feil'));
-      $('kurv-seksjon').insertBefore($('endrer'), $('kurv-seksjon').querySelector('.kurv'));
     } else {
       lukkKurv();
-      $('bestill').insertBefore(deg, $('trykkvalg-seksjon')); $('kurv-seksjon').insertBefore(sjekk, del);
-      deg.querySelector('.endre-del').append($('endrer'));
+      $('bestill').insertBefore(deg, $('deg-linje')); $('kurv-seksjon').insertBefore(sjekk, del);
     }
     oppdaterKurvikon();
   }
@@ -1021,7 +1041,7 @@ body.zoom-apen { overflow: hidden; }
     $('kurvboble').replaceChildren(el('b', { text: navn + ' lagt i handlekurven' }), 'Åpne den når du er ferdig, og ' + (S.tv || S.crEndrer ? 'lagre.' : 'send bestillingen.'));
     $('kurvboble').hidden = false; clearTimeout(bobleTid); bobleTid = setTimeout(() => { $('kurvboble').hidden = true; }, 4500);
   }
-  PC.addEventListener('change', () => { if (S.plagg) { byggPlagg(); tegnVarer(); } plasserNavn(); (S.plagg || []).forEach(pl => oppdaterLagtTil(pl, false)); });
+  PC.addEventListener('change', () => { if (!PC.matches) S.steg = degGyldig() ? 'plagg' : 'navn'; if (S.plagg) { byggPlagg(); tegnVarer(); } plasserNavn(); oppdaterKurvlinje(); (S.plagg || []).forEach(pl => oppdaterLagtTil(pl, false)); });
   $('kurvikon').addEventListener('click', () => apneKurv());
   $('kurv-lukk').addEventListener('click', lukkKurv);
   $('kurv-slor').addEventListener('click', lukkKurv);
@@ -1029,6 +1049,48 @@ body.zoom-apen { overflow: hidden; }
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && document.body.classList.contains('kurv-apen') && $('dialog').hidden && $('zoom').hidden) lukkKurv();
   }, true);
+
+  /* Mobil og nettbrett (2026-12-27): navn og mobil på en egen side først, så plaggene og bestillingen.
+     S.steg er 'navn' eller 'plagg'. Gjelder ikke PC, trykkvalget eller når klesansvarlig endrer: der
+     er navnet låst eller står et annet sted. Telefonens tilbakeknapp går fra plaggene til navnet. */
+  const degGyldig = () => $('navn').value.trim().length >= 2 && !!normMobil($('mobil').value);
+  const medSteg = () => !PC.matches && !S.tv && !S.crEndrer && !$('bestill').classList.contains('bare-hent');
+  function tegnSteg() {
+    const paa = medSteg(), plagg = paa && S.steg === 'plagg';
+    $('bestill').classList.toggle('steg-navn', paa && !plagg);
+    $('bestill').classList.toggle('steg-plagg', plagg);
+    $('deg-videre').hidden = !paa || plagg;
+    $('deg-linje').hidden = !plagg;
+    if (plagg) { $('deg-linje-navn').textContent = $('navn').value.trim(); $('deg-linje-mobil').textContent = mobilTekst(normMobil($('mobil').value) || $('mobil').value); }
+  }
+  function tilSteg(steg, fraTilbake) {
+    S.steg = steg; $('deg-feil').textContent = ''; $('hent-min-feil').textContent = ''; $('skjema-feil').textContent = '';
+    if (steg === 'plagg' && !fraTilbake && medSteg()) try { if (!(history.state && history.state.steg)) history.pushState({ steg: 'plagg' }, ''); } catch (e) {}
+    oppdaterKurvlinje(); navnsjekkKurv();
+    window.scrollTo(0, 0);
+  }
+  // Sier fra om det som mangler av navn og mobil. Gir null når noe mangler.
+  function lesDeg(feil) {
+    const navn = $('navn').value.trim(), mobil = normMobil($('mobil').value);
+    if (navn.length < 2) { feil.textContent = 'Skriv inn fullt navn.'; $('navn').focus(); return null; }
+    if (!mobil) { feil.textContent = 'Skriv inn mobilnummeret ditt (8 siffer).'; $('mobil').focus(); return null; }
+    return { navn, mobil };
+  }
+  $('deg-knapp').addEventListener('click', () => {
+    if (!lesDeg($('deg-feil'))) return;
+    lagreUtkast(); tilSteg('plagg');
+    const h = $('t-plagg'); h.tabIndex = -1; h.focus({ preventScroll: true }); // tastaturet på mobilen lukkes, og skjermlesere får beskjed
+  });
+  $('deg-endre').addEventListener('click', () => { tilSteg('navn'); $('navn').focus({ preventScroll: true }); });
+  ['navn', 'mobil'].forEach(id => $(id).addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || $('deg-videre').hidden) return;
+    e.preventDefault(); if (id === 'navn' && !normMobil($('mobil').value)) $('mobil').focus(); else $('deg-knapp').click();
+  }));
+  window.addEventListener('popstate', e => {
+    if ($('bestill').hidden || !medSteg()) return;
+    const plagg = !!(e.state && e.state.steg === 'plagg') && degGyldig();
+    if ((S.steg === 'plagg') !== plagg) tilSteg(plagg ? 'plagg' : 'navn', true);
+  });
 
   function visKun(id) {
     ['laster', 'feilside', 'passord', 'bestill', 'takk', 'cr'].forEach(v => { $(v).hidden = v !== id; });
@@ -1116,6 +1178,8 @@ body.zoom-apen { overflow: hidden; }
       $('mobil').value = utkast.mobil || '';
       $('kommentar').value = utkast.kommentar || '';
     }
+    // Midt i en bestilling (siden ble lastet på nytt): rett tilbake til plaggene.
+    S.steg = S.kurv.length && degGyldig() ? 'plagg' : 'navn';
     tegnVarer(); tegnKurv(); visKun('bestill'); hentBilder();
   }
 
@@ -1484,11 +1548,12 @@ body.zoom-apen { overflow: hidden; }
     else if (navn.length >= 2 && s.status === 'uten-etternavn') tekst = 'Skriv fullt navn med etternavn. Navnelisten bruker egennavnet som er likt etternavnet ditt.';
     else if (navn.length >= 2 && s.status === 'utenfor') tekst = 'Ingen av egennavnene er likt etternavnet ditt, så du kommer ikke på navnelisten. Det er greit hvis det er meningen.';
     boks.textContent = tekst; boks.hidden = !tekst;
+    if (tekst && s.status === 'uten-etternavn' && $('bestill').classList.contains('steg-plagg')) boks.append(' ', el('button', { type: 'button', class: 'lenkeknapp', onclick: () => $('deg-endre').click() }, 'Endre navnet'));
   }
 
   function oppdaterKurvlinje() {
-    oppdaterKurvikon();
-    const vis = !$('bestill').hidden && S.kurv.length > 0;
+    tegnSteg(); oppdaterKurvikon();
+    const vis = !$('bestill').hidden && S.kurv.length > 0 && !$('bestill').classList.contains('steg-navn');
     $('kurvlinje').hidden = !vis;
     document.body.classList.toggle('har-kurv', vis);
     if (vis) {
@@ -1500,7 +1565,7 @@ body.zoom-apen { overflow: hidden; }
   $('kl-knapp').addEventListener('click', () => visBestillingen({ behavior: 'smooth', block: 'start' }));
   ['navn', 'mobil', 'kommentar'].forEach(id => $(id).addEventListener('input', lagreUtkast));
   $('navn').addEventListener('input', navnsjekkKurv);
-  ['navn', 'mobil'].forEach(id => $(id).addEventListener('input', () => { $('skjema-feil').textContent = ''; }));
+  ['navn', 'mobil'].forEach(id => $(id).addEventListener('input', () => { $('skjema-feil').textContent = ''; $('deg-feil').textContent = ''; }));
   $('send-knapp').addEventListener('click', () => sendInn(S.erstatt));
   $('trykkvalg-lagre').addEventListener('click', () => lagreTrykkvalg());
 
@@ -1508,10 +1573,11 @@ body.zoom-apen { overflow: hidden; }
     if (S.crEndrer) return lagreCrEndring();
     if (S.tv) return lagreTrykkvalg();
     const feil = $('skjema-feil'); feil.textContent = '';
-    const navn = $('navn').value.trim();
-    const mobil = normMobil($('mobil').value);
-    if (navn.length < 2) { feil.textContent = 'Skriv inn fullt navn.'; $('navn').focus(); return; }
-    if (!mobil) { feil.textContent = 'Skriv inn mobilnummeret ditt (8 siffer).'; $('mobil').focus(); return; }
+    const tilNavn = medSteg() && !degGyldig();
+    if (tilNavn) tilSteg('navn');
+    const deg = lesDeg(tilNavn ? $('deg-feil') : feil);
+    if (!deg) return;
+    const { navn, mobil } = deg;
     if (!S.kurv.length) { feil.textContent = 'Legg til minst ett plagg først.'; return; }
     const knapp = $('send-knapp'); knapp.disabled = true; knapp.textContent = 'Sender …';
     let svar;
@@ -1564,7 +1630,10 @@ body.zoom-apen { overflow: hidden; }
     try { svar = await api.min(S.gruppeId, S.passord, mobil, navn); } catch (e) { svar = { ok: false, feil: 'Får ikke kontakt. Prøv igjen.' }; }
     knapp.disabled = false;
     if (svar.krevPassord) { visPassord(svar.feil || 'Skriv inn passordet på nytt.'); return; }
-    if (!svar.ok) { f.textContent = svar.feil || 'Fant ikke bestillingen.'; return; }
+    if (!svar.ok) {
+      if (medSteg() && S.steg === 'plagg') tilSteg('navn'); // feilen står ved navnet
+      f.textContent = svar.feil || 'Fant ikke bestillingen.'; return;
+    }
     const kjente = svar.linjer.filter(l => produktFor(l.key));
     const borte = svar.linjer.length - kjente.length;
     S.kurv = kjente.map(l => ({ key: l.key, storrelse: l.storrelse, egennavn: l.egennavn || '', antall: l.antall }));
@@ -1573,7 +1642,7 @@ body.zoom-apen { overflow: hidden; }
     const e = $('endrer'); e.hidden = false;
     e.textContent = 'Du endrer bestilling nr. ' + svar.ordreId + '. Legg til, fjern eller bytt plagg, og trykk «Send endret bestilling». Da erstattes den gamle.' +
       (borte ? ' ' + borte + ' plagg finnes ikke lenger og er tatt ut. Velg dem på nytt.' : '');
-    tegnKurv(); lagreUtkast();
+    tilSteg('plagg'); tegnKurv(); lagreUtkast();
     visBestillingen({ behavior: 'smooth', block: 'start' });
   }
   $('hent-min').addEventListener('click', hentMin);
@@ -1581,7 +1650,7 @@ body.zoom-apen { overflow: hidden; }
   // Forsiden under runden: Fortsett = hent bestillingen; den som ikke bestilte sist, bestiller som vanlig.
   $('runde-fortsett').addEventListener('click', () => { settRundeVisning('hent'); $('navn').focus(); });
   $('runde-ny').addEventListener('click', () => {
-    settRundeVisning(true); tegnVarer(); tegnKurv(); hentBilder();
+    S.steg = 'navn'; settRundeVisning(true); tegnVarer(); tegnKurv(); hentBilder();
     (iHandlekurv() ? $('seksjon-plagg') : $('seksjon-deg')).scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
@@ -1591,13 +1660,13 @@ body.zoom-apen { overflow: hidden; }
       $('navn').value = b.navn; $('mobil').value = mobilTekst(b.mobil); S.kurv = []; tegnKurv(); visKun('bestill');
       hentTrykkvalg(); return;
     }
-    S.kurv = b.kurv.slice(); S.erstatt = true; settRundeVisning(true);
+    S.kurv = b.kurv.slice(); S.erstatt = true; S.steg = 'plagg'; settRundeVisning(true);
     $('navn').value = b.navn; $('mobil').value = mobilTekst(b.mobil); $('kommentar').value = b.kommentar || '';
     tegnKurv(); lagreUtkast(); visKun('bestill');
     visBestillingen({ block: 'start' });
   });
   $('ny-knapp').addEventListener('click', () => {
-    S.kurv = []; S.erstatt = false; $('endrer').hidden = true; $('hent-min-feil').textContent = '';
+    S.kurv = []; S.erstatt = false; S.steg = 'navn'; $('endrer').hidden = true; $('hent-min-feil').textContent = '';
     avsluttTrykkvalg();
     settRundeVisning(false);
     $('navn').value = ''; $('mobil').value = ''; $('kommentar').value = '';
@@ -1653,7 +1722,7 @@ body.zoom-apen { overflow: hidden; }
       $('navn').value = svar.navn; $('mobil').value = mobilTekst(svar.mobil);
       const e = $('endrer'); e.hidden = false;
       e.textContent = 'Du endrer bestilling nr. ' + svar.ordreId + '. Plaggene har nå logo. Legg til, fjern eller bytt plagg, og trykk «Send endret bestilling». Da erstattes den gamle.';
-      tegnVarer(); tegnKurv(); lagreUtkast(); hentBilder();
+      tilSteg('plagg'); tegnVarer(); tegnKurv(); lagreUtkast(); hentBilder();
       visBestillingen({ behavior: 'smooth', block: 'start' });
       return;
     }
