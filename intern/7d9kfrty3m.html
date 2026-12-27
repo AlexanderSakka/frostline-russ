@@ -29,7 +29,8 @@ a { color: inherit; }
 .logo { height: 24px; width: auto; display: block; }
 .topp .meg { margin-left: auto; color: var(--dempet); font-size: 14px; display: flex; gap: 10px; align-items: center; }
 /* Tettere enn før (2026-12-11, Mathilde: «very spacious and very long»). */
-main { padding-block: 14px 40px; display: grid; gap: 12px; }
+main { display: grid; gap: 12px; }
+main.indre { padding-block: 20px 40px; }
 .kort { border: 1px solid var(--linje); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
 .kort > h2, .kort h2 { font-size: 15px; }
 details.kort > summary { cursor: pointer; }
@@ -74,6 +75,11 @@ th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: v
 .merke { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; background: var(--tekst); color: var(--bg); margin-left: 6px; vertical-align: 1px; }
 .etikett-tekst { font-size: 13px; color: var(--dempet); display: block; margin-bottom: 4px; }
 .tabell td input[type="text"], .tabell td input[type="number"], .tabell td select { padding: 3px 6px; min-width: 64px; }
+/* Plagglisten: 13 kolonner uten å rulle sidelengs på PC (2026-12-27). */
+.plagg-tabell th, .plagg-tabell td { padding-inline: 3px; }
+.plagg-tabell td input[type="text"], .plagg-tabell td input[type="number"], .plagg-tabell td select { padding-inline: 5px; font-size: 13px; min-width: 66px; }
+.plagg-tabell td input.bred { min-width: 142px; }
+.plagg-tabell td input.nr { min-width: 46px; width: 46px; }
 .klikkbar { cursor: pointer; }
 .klikkbar:hover td { background: var(--flate); }
 .pill { display: inline-block; border-radius: 99px; padding: 1px 9px; font-size: 12px; font-weight: 600; border: 1px solid var(--linje); }
@@ -214,7 +220,7 @@ body.ansatt .kun-admin { display: none !important; }
     </details>
   </div>
   <div class="tabell"><table>
-    <thead><tr><th>Gruppe</th><th id="opprettet-hode" hidden>Opprettet av</th><th>Kjønn</th><th>Status</th><th>Frist</th><th>Bestillinger</th><th>Betalt</th><th>Plagg</th><th>Neste melding</th></tr></thead>
+    <thead><tr><th>Gruppe</th><th id="opprettet-hode" hidden>Opprettet av</th><th>Status</th><th>Frist</th><th>Bestillinger</th></tr></thead>
     <tbody id="gruppe-rader"></tbody>
   </table></div>
   <p class="status" id="oversikt-status"></p>
@@ -245,19 +251,18 @@ body.ansatt .kun-admin { display: none !important; }
     <p class="status" id="gprod-status"></p>
   </details>
 
-  <div class="kort">
-    <h2>Prislister</h2>
+  <details class="kort" id="pl-kort">
+    <summary><strong>Prislister</strong> <span class="hint">pris per plagg, og reservepriser</span></summary>
     <p class="hint">Skriv en pris og gå ut av ruten, så er den lagret; tom rute: plagget er ikke i listen. «Zip» gjelder Zip-hoodie, «Bukse» og «Shorts» både herre og dame, og damebuksa i begge lengder. Standardlisten velges for nye grupper.</p>
     <div class="tabell"><table class="prismatrise" id="pl-matrise"></table></div>
     <div class="rad"><button class="knapp" id="pl-ny" type="button">Ny prisliste</button><button class="knapp" id="pl-ny-plagg" type="button">Nytt plagg</button></div>
     <p class="status" id="pl-status"></p>
-  </div>
-
-  <details class="kort">
-    <summary><strong>Reservepriser</strong> <span class="hint">(sjelden brukt)</span></summary>
-    <p class="hint">Gjelder bare plagg som verken har egen pris for gruppen eller står i gruppens prisliste. Pris per plagg (f.eks. «Hoodie»), ikke per variant.</p>
-    <div class="tabell"><table><thead><tr><th>Plagg</th><th>Pris</th><th></th></tr></thead><tbody id="std-priser"></tbody></table></div>
-    <div class="rad"><button class="knapp" id="ny-std-pris">Legg til pris</button></div>
+    <details>
+      <summary><strong>Reservepriser</strong> <span class="hint">(sjelden brukt)</span></summary>
+      <p class="hint">Gjelder bare plagg som verken har egen pris for gruppen eller står i gruppens prisliste. Pris per plagg (f.eks. «Hoodie»), ikke per variant.</p>
+      <div class="tabell"><table><thead><tr><th>Plagg</th><th>Pris</th><th></th></tr></thead><tbody id="std-priser"></tbody></table></div>
+      <div class="rad"><button class="knapp" id="ny-std-pris">Legg til pris</button></div>
+    </details>
   </details>
 
   <details class="kort kun-admin" id="pers-kort">
@@ -317,9 +322,9 @@ body.ansatt .kun-admin { display: none !important; }
   <section class="fane" data-fane="plagg" role="tabpanel" hidden>
     <div class="kort">
       <h2>Plagg</h2>
-      <p class="hint">Én rad per variant, i fast rekkefølge (zip-hoodie, hoodie, crewneck, longsleeve, bukse, singlet, T-skjorte, pannebånd, bokser, truse, shorts). Rekkefølge-tallet ordner variantene av samme plagg. Farge, backprint og logo blir valgknapper på bestillingssiden; «(Med finger)» i parentes legger til et valg uten nytt variantnavn. Størrelser med komma. Endringer lagres med en gang.</p>
-      <div class="tabell"><table>
-        <thead><tr><th>Bilde</th><th>Plagg</th><th>Kjønn</th><th>Vis for</th><th>Farge</th><th>Backprint</th><th>Logo</th><th>Pris</th><th>Størrelser</th><th>Egennavn</th><th>Aktiv</th><th>Rekkefølge</th><th></th></tr></thead>
+      <p class="hint">Én rad per variant, i fast rekkefølge (zip-hoodie, hoodie, crewneck, longsleeve, bukse, singlet, T-skjorte, pannebånd, bokser, truse, shorts). Tallet under Nr. ordner variantene av samme plagg. Farge, backprint og logo blir valgknapper på bestillingssiden; «(Med finger)» i parentes legger til et valg uten nytt variantnavn. Størrelser med komma. Endringer lagres med en gang.</p>
+      <div class="tabell"><table class="plagg-tabell">
+        <thead><tr><th>Bilde</th><th>Plagg</th><th>Kjønn</th><th>Vis for</th><th>Farge</th><th>Backprint</th><th>Logo</th><th>Pris</th><th>Størrelser</th><th>Egennavn</th><th>Aktiv</th><th title="Rekkefølge">Nr.</th><th></th></tr></thead>
         <tbody id="g-plagg"></tbody>
       </table></div>
       <div class="rad">
@@ -340,7 +345,7 @@ body.ansatt .kun-admin { display: none !important; }
       <div class="rad"><button class="knapp" id="g-ny-pris">Legg til pris</button></div>
     </div>
     <div class="kort" id="g-canva-kort">
-      <div class="rad mellom"><h2>Canva</h2><a class="knapp liten" id="g-canva-apne" target="_blank" rel="noopener">Åpne designet i Canva</a><a class="knapp liten" id="g-canva-import">Importer fra Canva</a></div>
+      <div class="rad mellom"><h2>Canva</h2><a class="knapp liten" id="g-canva-apne" target="_blank" rel="noopener">Åpne designet i Canva</a></div>
       <p class="hint" id="g-canva-hint"></p>
       <div class="tabell"><table><thead><tr><th>Når</th><th>Av</th><th>PDF</th><th>Bilder</th><th>Nye</th><th>Endret</th><th>Skjult</th><th></th></tr></thead><tbody id="g-canva-logg"></tbody></table></div>
     </div>
@@ -1612,7 +1617,6 @@ const navnelisteRekke_ = (function () {
   }
   function status(id, tekst, type) { const s = $(id); s.textContent = tekst || ''; s.className = 'status' + (type ? ' ' + type : ''); }
   function sjekk(svar) { if (svar.error) throw new Error(svar.error.message || 'Noe gikk galt.'); return svar.data; }
-  const kjonnNavn = k => ({ dame: 'Jenter', herre: 'Gutter' })[k] || '';
   // En full adresse (standardplaggene på frostlinenorge.no/plagg/) brukes som den er.
   const bildeUrl = sti => /^https?:\/\//i.test(sti || '') ? sti : sti ? SUPABASE.url + '/storage/v1/object/public/' + BOTTE + '/' + sti.split('/').map(encodeURIComponent).join('/') : '';
   const lenke = g => (S.sideUrl || 'https://frostlinenorge.no/bestilling') + '?' + g.lenkekode;
@@ -1737,13 +1741,6 @@ const navnelisteRekke_ = (function () {
   /* ---------------- Meldinger til gruppene (meldinger/maler.js) ---------------- */
   const M = window.FrostlineMeldinger;
   const kortDato = iso => iso ? new Date(String(iso).length === 10 ? iso + 'T12:00' : iso).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' }) : '';
-  function nesteCelle(g, sendt) {
-    if (g.anonymisert) return el('td', { class: 'hint', text: '' });
-    const n = M.nesteSteg(g, sendt);
-    if (!n) return el('td', { class: 'hint', text: 'Alt sendt' });
-    return el('td', {}, el('div', { text: n.steg.tittel }),
-      n.naar ? el('div', { class: 'status' + (n.forfalt ? ' feil' : ''), text: (n.forfalt ? 'Nå (' : 'Fra ') + kortDato(n.naar.toISOString()) + (n.forfalt ? ')' : '') }) : null);
-  }
   async function kopierTekst(tekst, knapp) {
     try { await navigator.clipboard.writeText(tekst); const t = knapp.textContent; knapp.textContent = 'Kopiert'; setTimeout(() => { knapp.textContent = t; }, 1500); }
     catch (e) { prompt('Kopier:', tekst); }
@@ -1816,35 +1813,27 @@ const navnelisteRekke_ = (function () {
     vis('oversikt');
     status('oversikt-status', 'Henter …');
     try {
-      const [grupper, best, plagg, meld, oppr] = await Promise.all([
+      const [grupper, best, oppr] = await Promise.all([
         sb.from('grupper').select('*').order('opprettet', { ascending: false }).then(sjekk),
-        sb.from('bestillinger').select('gruppe_id, betalt').eq('status', 'AKTIV').then(sjekk),
-        sb.from('produkter').select('gruppe_id').then(sjekk),
-        sb.from('gruppe_meldinger').select('gruppe_id, steg, sendt').then(sjekk),
+        sb.from('bestillinger').select('gruppe_id').eq('status', 'AKTIV').then(sjekk),
         sb.from('gruppe_opprettet').select('gruppe_id, epost, navn').then(r => r.data || [])
       ]);
-      const sendtFor = id => Object.fromEntries(meld.filter(m => m.gruppe_id === id).map(m => [m.steg, m.sendt]));
       S.grupper = grupper;
       S.opprettet = Object.fromEntries(oppr.map(o => [o.gruppe_id, o]));
       $('opprettet-hode').hidden = !oppr.length;
       await hentPrislister();
-      const tell = (liste, f) => liste.reduce((a, x) => { if (f(x)) a[x.gruppe_id] = (a[x.gruppe_id] || 0) + 1; return a; }, {});
-      const antB = tell(best, () => true), antBetalt = tell(best, x => x.betalt), antP = tell(plagg, () => true);
+      const antall = {}; best.forEach(x => { antall[x.gruppe_id] = (antall[x.gruppe_id] || 0) + 1; });
       const rot = $('gruppe-rader'); rot.textContent = '';
       grupper.forEach(g => rot.append(el('tr', { class: 'klikkbar', onclick: () => visGruppe(g.id) },
         el('td', {}, el('strong', { text: g.navn }), el('div', {}, el('span', { class: 'hint', text: g.id + ' · ' }),
           el('span', { class: g.prisliste_id ? 'hint' : 'status feil', text: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt' }))),
         oppr.length ? el('td', {}, el('div', opprettetAv(g) ? { text: opprettetAv(g) } : { class: 'hint', text: 'Ukjent' }), el('div', { class: 'hint', text: kortDato(g.opprettet) })) : null,
-        el('td', { text: kjonnNavn(g.kjonn) }),
         el('td', {}, el('span', { class: 'pill' + (tarImot(g) ? ' apen' : ''), text: gruppeStatus(g) }),
           borAnonymiseres(g) ? el('div', { class: 'status feil', text: 'Bør anonymiseres' }) : null),
         el('td', { text: g.frist ? new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') : '' }),
-        el('td', { text: antB[g.id] || 0 }),
-        el('td', { text: antBetalt[g.id] || 0 }),
-        el('td', { text: antP[g.id] || 0 }),
-        nesteCelle(g, sendtFor(g.id))
+        el('td', { text: antall[g.id] || 0 })
       )));
-      if (!grupper.length) rot.append(el('tr', {}, el('td', { colspan: 9, class: 'hint', text: 'Ingen grupper ennå. Trykk «Ny gruppe».' })));
+      if (!grupper.length) rot.append(el('tr', {}, el('td', { colspan: 5, class: 'hint', text: 'Ingen grupper ennå. Trykk «Ny gruppe».' })));
       status('oversikt-status', '');
       await Promise.all([visPriser(null, $('std-priser')), visProduksjon(), S.admin ? visPersonale() : null]);
     } catch (e) { status('oversikt-status', e.message, 'feil'); }
@@ -2178,7 +2167,6 @@ const navnelisteRekke_ = (function () {
     $('g-navn').value = g.navn; $('g-kjonn').value = g.kjonn; $('g-cr').value = g.cr_navn;
     $('g-frist').value = g.frist || ''; $('g-faktura2').value = g.faktura2_dato || ''; $('g-design').value = g.uten_logo ? 'uten' : 'logo'; visDesign('g'); $('g-canva-lenke').value = g.canva_lenke || ''; $('g-disk-lenke').value = g.disk_lenke || ''; $('g-min-trykk').value = g.min_per_trykk == null ? 5 : g.min_per_trykk;
     $('g-canva-apne').hidden = !g.canva_lenke; $('g-canva-apne').href = g.canva_lenke || '#';
-    $('g-canva-import').href = $('g-canva').href;
     $('g-canva-hint').textContent = g.canva_lenke
       ? 'Trykk «Importer fra Canva» og så «Hent fra Canva»: designet hentes rett fra lenken (eller velg en PDF du har lastet ned fra Canva). Er designet endret, f.eks. med et nytt slagord, gjør du det samme igjen: du ser hva som er nytt, endret eller borte, og bestillingsskjemaet endres først når du godkjenner.'
       : 'Trykk «Importer fra Canva», velg gruppens design og bekreft at det hører til denne gruppen. Da er designet låst til gruppen.';
@@ -2820,17 +2808,17 @@ const navnelisteRekke_ = (function () {
   }
   function plaggRad(p) {
     const f = {
-      produkt: el('input', { type: 'text', value: p.produkt, style: 'min-width:150px' }),
+      produkt: el('input', { type: 'text', value: p.produkt, class: 'bred' }),
       kjonn: kjonnValg(p.kjonn, 'Unisex'),
       vis_for: kjonnValg(p.vis_for, 'Alle'),
       farge: el('input', { type: 'text', value: p.farge }),
       backprint: el('input', { type: 'text', value: p.backprint }),
       logo: el('input', { type: 'text', value: p.logo }),
-      pris: el('input', { type: 'number', min: 1, value: p.pris == null ? '' : p.pris, placeholder: 'fra priser', style: 'width:90px' }),
-      storrelser: el('input', { type: 'text', value: (p.storrelser || []).join(', '), style: 'min-width:140px' }),
+      pris: el('input', { type: 'number', min: 1, value: p.pris == null ? '' : p.pris, placeholder: 'fra priser' }),
+      storrelser: el('input', { type: 'text', value: (p.storrelser || []).join(', '), class: 'bred' }),
       egennavn: el('input', { type: 'checkbox', checked: p.egennavn }),
       aktiv: el('input', { type: 'checkbox', checked: p.aktiv }),
-      sortering: el('input', { type: 'number', value: p.sortering, style: 'width:70px' })
+      sortering: el('input', { type: 'number', value: p.sortering, class: 'nr' })
     };
     const verdi = k => {
       const e = f[k];
