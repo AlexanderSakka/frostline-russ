@@ -1,7 +1,7 @@
 """Gratis klær på konsept: the backend behind frostlinenorge.no/konsept (built 2026-12-27).
 
-One form, one button: a person types their group, picks the year the group has its release party and
-presses the Vipps button. Vipps gives the name and phone (verified), so nobody types those. Group and
+One form, one button: a person types their group and presses the Vipps button. Only groups with their
+release party in 2027 (YEARS; Alexander, 2026-12-27), so the page sends that year itself. Vipps gives the name and phone (verified), so nobody types those. Group and
 year ride through the login in the signed state, and the entry is saved when Vipps sends the person back.
 
 An entry is a JSON file in S3: BUCKET, key p/<id>.json, where id is a hash of the person's Vipps id, so
@@ -44,7 +44,7 @@ ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
 SITE = os.environ.get("SITE", "https://frostlinenorge.no")
 CLOSES_AT = os.environ.get("CLOSES_AT", "")   # ISO 8601, e.g. 2027-01-31T23:59:00+01:00
 CLOSED = os.environ.get("CLOSED", "") == "1"
-YEARS = (2027, 2028, 2029)                    # the buttons in konsept.html; change both together
+YEARS = (2027,)                               # YEAR in konsept.html; change both together
 
 VIPPS_PARAM = os.environ.get("VIPPS_PARAM", "/frostline/vipps-login")
 VIPPS_BASE = os.environ.get("VIPPS_BASE", "https://api.vipps.no")

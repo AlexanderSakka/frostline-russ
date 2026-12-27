@@ -1,10 +1,10 @@
 # Gratis klær på konsept
 
-frostlinenorge.no/konsept (`konsept.html`): a person types their group, picks the year it has its release
-party ("Når slipper dere?") and presses "Meld på med Vipps". Name and phone come from Vipps. One entry per
+frostlinenorge.no/konsept (`konsept.html`): a person types their group and presses "Meld på med Vipps". Name and phone come from Vipps. One entry per
 Vipps person; entering again ("Endre") changes it. Asked for by Alexander on 2026-12-27.
 
-The title is "Alle klærne deres gratis" since the same evening (he found "... til gruppen deres" too long). The limit, max 5 000 kr
+The title is "Vinn gratis konseptklær" since the same evening. It is for groups with their release party in 2027 only:
+there is no year to pick, the page sends 2027 and the backend takes nothing else. The limit, max 5 000 kr
 per person, is his too and is in three places in `konsept.html`, change them together: in "Vilkår" and in
 the two descriptions at the top (not under the title: he took it off). It is all "Vilkår" says, on his word (2026-12-27):
 no other terms on the page.
@@ -31,8 +31,8 @@ Frostline sees the entries at /konsept-liste, with search and CSV. It opens with
 ## Settings (Lambda environment)
 
 `CLOSES_AT` (ISO time, `2027-01-31T23:59:00+01:00`) or `CLOSED=1` closes the sign-up. The call replaces the
-whole environment, so read it first and send `ADMIN_KEY` back with it. The years are in `YEARS` in
-`lambda_function.py` and the buttons in `konsept.html`; change both.
+whole environment, so read it first and send `ADMIN_KEY` back with it. The year is `YEARS` in
+`lambda_function.py` and `YEAR` in `konsept.html`; change both.
 
 ## When it is over
 
