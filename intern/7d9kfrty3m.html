@@ -214,7 +214,7 @@ body.ansatt .kun-admin { display: none !important; }
     </details>
   </div>
   <div class="tabell"><table>
-    <thead><tr><th>Gruppe</th><th>Kjønn</th><th>Status</th><th>Frist</th><th>Bestillinger</th><th>Betalt</th><th>Plagg</th><th>Neste melding</th></tr></thead>
+    <thead><tr><th>Gruppe</th><th>Opprettet av</th><th>Kjønn</th><th>Status</th><th>Frist</th><th>Bestillinger</th><th>Betalt</th><th>Plagg</th><th>Neste melding</th></tr></thead>
     <tbody id="gruppe-rader"></tbody>
   </table></div>
   <p class="status" id="oversikt-status"></p>
@@ -1730,6 +1730,9 @@ const navnelisteRekke_ = (function () {
   const borAnonymiseres = g => !g.anonymisert && (g.frist
     ? Date.now() - new Date(g.frist + 'T12:00').getTime() > 182 * 864e5
     : Date.now() - new Date(g.opprettet).getTime() > 365 * 864e5);
+  // Hvem som opprettet gruppen (2026-12-27, Mathilde: «så jeg vet om det er marte eller meg»). Databasen
+  // noterer det fra innloggingen; tomt for grupper der ingen vet det.
+  const opprettetAv = g => g.opprettet_navn || String(g.opprettet_av || '').split('@')[0];
 
   /* ---------------- Meldinger til gruppene (meldinger/maler.js) ---------------- */
   const M = window.FrostlineMeldinger;
@@ -1828,6 +1831,7 @@ const navnelisteRekke_ = (function () {
       grupper.forEach(g => rot.append(el('tr', { class: 'klikkbar', onclick: () => visGruppe(g.id) },
         el('td', {}, el('strong', { text: g.navn }), el('div', {}, el('span', { class: 'hint', text: g.id + ' · ' }),
           el('span', { class: g.prisliste_id ? 'hint' : 'status feil', text: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt' }))),
+        el('td', { 'data-opprettet-av': g.opprettet_av || '' }, el('div', opprettetAv(g) ? { text: opprettetAv(g) } : { class: 'hint', text: 'Ukjent' }), el('div', { class: 'hint', text: kortDato(g.opprettet) })),
         el('td', { text: kjonnNavn(g.kjonn) }),
         el('td', {}, el('span', { class: 'pill' + (tarImot(g) ? ' apen' : ''), text: gruppeStatus(g) }),
           borAnonymiseres(g) ? el('div', { class: 'status feil', text: 'Bør anonymiseres' }) : null),
@@ -1837,7 +1841,7 @@ const navnelisteRekke_ = (function () {
         el('td', { text: antP[g.id] || 0 }),
         nesteCelle(g, sendtFor(g.id))
       )));
-      if (!grupper.length) rot.append(el('tr', {}, el('td', { colspan: 8, class: 'hint', text: 'Ingen grupper ennå. Trykk «Ny gruppe».' })));
+      if (!grupper.length) rot.append(el('tr', {}, el('td', { colspan: 9, class: 'hint', text: 'Ingen grupper ennå. Trykk «Ny gruppe».' })));
       status('oversikt-status', '');
       await Promise.all([visPriser(null, $('std-priser')), visProduksjon(), S.admin ? visPersonale() : null]);
     } catch (e) { status('oversikt-status', e.message, 'feil'); }
@@ -2190,7 +2194,8 @@ const navnelisteRekke_ = (function () {
     const sum = best.reduce((a, b) => a + b.sum, 0);
     $('g-teller-best').textContent = best.length ? String(best.length) : '';
     $('g-info').textContent = [g.frist ? 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') : '',
-      best.length ? best.length + ' bestillinger, ' + best.filter(b => b.betalt).length + ' betalt, ' + sum.toLocaleString('nb-NO') + ' kr' : 'Ingen bestillinger ennå'].filter(Boolean).join(' · ');
+      best.length ? best.length + ' bestillinger, ' + best.filter(b => b.betalt).length + ' betalt, ' + sum.toLocaleString('nb-NO') + ' kr' : 'Ingen bestillinger ennå',
+      opprettetAv(g) ? 'Opprettet av ' + opprettetAv(g) + ' ' + kortDato(g.opprettet) : ''].filter(Boolean).join(' · ');
     $('g-best-tekst').textContent = best.length
       ? best.length + ' bestillinger, ' + best.filter(b => b.betalt).length + ' betalt, til sammen ' + sum.toLocaleString('nb-NO') + ' kr.'
       : 'Ingen bestillinger ennå.';
