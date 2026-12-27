@@ -1139,6 +1139,12 @@ function ulikt(a, b) {
   return sum / x.length > 0.01 || mest > 0.15;
 }
 function utenParentes(v) { var m = /^\((.+)\)$/.exec(String(v || '').trim()); return m ? m[1].trim() : String(v || '').trim(); }
+// Damebuksa er tegnet én gang, men bestilles i to lengder (Mathilde, 2026-12-23). På arket heter den
+// «Bukse dame»; plaggnavn gir navnene den får i skjemaet. En gruppe som har damebukser fra før,
+// får nye trykk på de utgavene den har (eldre grupper har bare «Bukse dame»), ellers begge lengder.
+var DAMEBUKSER = ['Bukse dame (short/regular)', 'Bukse dame (long)'];
+function utenLengde(p) { return DAMEBUKSER.indexOf(p) >= 0 ? 'Bukse dame' : p; }
+function plaggnavn(b, p) { return p !== 'Bukse dame' ? [p] : b.damebukser && b.damebukser.length ? b.damebukser : DAMEBUKSER; }
 var TVILLING = { 'Bukse dame': 'Bukse herre', 'Bukse herre': 'Bukse dame', 'Shorts dame': 'Shorts herre', 'Shorts herre': 'Shorts dame' };
 
 // bokser: fra lesDesign, med avtrykk, forslag { logo, backprint } og last (felt skrevet for
@@ -1146,10 +1152,11 @@ var TVILLING = { 'Bukse dame': 'Bukse herre', 'Bukse herre': 'Bukse dame', 'Shor
 // med dame- og herreutgaven samlet), nyttBilde, nyttTrykk og navnet. Gir radene som ikke
 // finnes i designet lenger.
 function sammenlign(bokser, rader) {
-  var tegnet = {};
-  bokser.forEach(function (b) { tegnet[b.produkt] = 1; b.rad = null; b.nyttBilde = true; b.nyttTrykk = false; });
+  var tegnet = {}, damebukser = [];
+  rader.forEach(function (r) { if (r.aktiv && utenLengde(r.produkt) === 'Bukse dame' && damebukser.indexOf(r.produkt) < 0) damebukser.push(r.produkt); });
+  bokser.forEach(function (b) { tegnet[b.produkt] = 1; b.rad = null; b.nyttBilde = true; b.nyttTrykk = false; b.damebukser = damebukser; });
   // Bukse og shorts er tegnet én gang, men står som dame og herre i skjemaet.
-  var sort = function (p) { var t = TVILLING[p]; return t && !(tegnet[p] && tegnet[t]) ? [p, t].sort()[0] : p; };
+  var sort = function (p) { p = utenLengde(p); var t = TVILLING[p]; return t && !(tegnet[p] && tegnet[t]) ? [p, t].sort()[0] : p; };
   var grupper = [];
   rader.forEach(function (r) {
     var n = [sort(r.produkt), r.farge, utenParentes(r.logo), utenParentes(r.backprint)].join('|').toLowerCase();
@@ -1259,7 +1266,7 @@ function uavgjort(e) { return e.t !== 'navn' && !e.o.avgjort; }
 // og shorts bestilles som dame eller herre i alle grupper, så den andre utgaven lages med
 // samme bilde når bare én er tegnet. Longsleeve dame finnes ikke i XS.
 function plaggrad(b, p) {
-  return { produkt: p, kjonn: /herre$|^bokser$/i.test(p) ? 'herre' : /dame$|^truse$/i.test(p) ? 'dame' : '', farge: b.farge, logo: b.logo, backprint: b.backprint,
+  return { produkt: p, kjonn: /herre$|^bokser$/i.test(p) ? 'herre' : /dame( \(.*\))?$|^truse$/i.test(p) ? 'dame' : '', farge: b.farge, logo: b.logo, backprint: b.backprint,
     storrelser: p === 'Pannebånd' ? ['One size'] : p === 'Longsleeve dame' ? ['S', 'M', 'L', 'XL', 'XXL'] : p === 'Truse' ? ['XS', 'S', 'M', 'L', 'XL'] : ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
     egennavn: p === 'Zip-hoodie' || p === 'Hoodie' };
 }
@@ -1276,7 +1283,7 @@ function lagEndringer(bokser, borte, bilder) {
       if (!b.med) return;
       var tegnet = bokser.some(function (o) { return o.produkt === tvilling; });
       [b.produkt].concat(tvilling && !tegnet ? [tvilling] : []).forEach(function (p) {
-        var r = plaggrad(b, p); r.bilde = bilder[i] || ''; r.canva_avtrykk = b.avtrykk || null; ut.nye.push(r);
+        plaggnavn(b, p).forEach(function (navn) { var r = plaggrad(b, navn); r.bilde = bilder[i] || ''; r.canva_avtrykk = b.avtrykk || null; ut.nye.push(r); });
       });
       return;
     }
@@ -1928,7 +1935,8 @@ function gjForklaring(e) {
   var o = e.o, rad = e.t === 'borte' ? o : o.rad, n = rad ? Number(rad.bestilt) || 0 : 0, t;
   if (e.t === 'ny') {
     var tv = TVILLING[o.produkt] && !S.bokser.some(function (x) { return x.produkt === TVILLING[o.produkt]; });
-    t = 'Godkjenner du, kommer plagget i bestillingsskjemaet' + (tv ? ' (som dame og herre)' : '') + '. Sjekk prisen under «Plagg og priser» etterpå.';
+    var som = plaggnavn(o, o.produkt).concat(tv ? plaggnavn(o, TVILLING[o.produkt]) : []);
+    t = 'Godkjenner du, kommer plagget i bestillingsskjemaet' + (som.length > 1 ? ' (som ' + som.slice(0, -1).join(', ') + ' og ' + som[som.length - 1] + ')' : '') + '. Sjekk prisen under «Plagg og priser» etterpå.';
   } else if (e.t === 'tilbake') t = 'Plagget er skjult i skjemaet nå. Godkjenner du, vises det igjen med bildet fra designet.';
   else if (e.t === 'borte') t = 'Plagget er ikke i designet lenger. Godkjenner du, skjules det i skjemaet, så ingen nye kan bestille det. Det slettes ikke.';
   else if (e.t === 'navn') t = (o.last && (o.last.logo || o.last.backprint) ? 'Du har gitt trykket et nytt navn.' : 'Plagget har nå flere trykk å velge mellom, så dette trykket får et navn.') + ' Navnet følger med når du lagrer.';
@@ -2267,16 +2275,16 @@ function gjenskapTegnede(gruppe, rader) {
     var rett = function (b, auto) {
       // Det som ble rettet for hånd gjelder bare når siden leser plagget likt som sist: har designeren
       // byttet det ut med en annen farge, er det den nye fargen som er riktig.
-      if (t.a && auto && t.a[0] === auto[0] && t.a[1] === auto[1]) { b.produkt = r.produkt; b.farge = r.farge; }
+      if (t.a && auto && t.a[0] === auto[0] && t.a[1] === auto[1]) { b.produkt = utenLengde(r.produkt); b.farge = r.farge; }
       b.auto = auto; b.tegnet = tegnetPlass(b); endret = true;
     };
     var o = S.bokser.filter(function (b) { return b.visninger && snittAreal(b, ramme) > 0.9 * (areal(b) + areal(ramme) - snittAreal(b, ramme)); })[0];
     if (o) { rett(o, o.auto || [o.produkt, o.farge]); return; }
     var delt = S.bilder.some(function (b) { var d = b.tegning ? inni(b, ramme) : 0; return d > 0.2 && d < 0.7; });
     var ny = delt ? null : boksFra(ramme, S.bilder, S.tekster, S.arkmal);
-    if (!ny && !delt && r.avtrykk.raa && !erBlankt(ramme)) ny = { x: ramme.x, y: ramme.y, w: ramme.w, h: ramme.h, produkt: r.produkt, farge: fargeFor(arkdata(), ramme), logo: utenParentes(r.logo), backprint: utenParentes(r.backprint) };
+    if (!ny && !delt && r.avtrykk.raa && !erBlankt(ramme)) ny = { x: ramme.x, y: ramme.y, w: ramme.w, h: ramme.h, produkt: utenLengde(r.produkt), farge: fargeFor(arkdata(), ramme), logo: utenParentes(r.logo), backprint: utenParentes(r.backprint) };
     if (!ny) { flyttet.push(r.produkt + ' ' + r.farge); return; }
-    if (!ny.produkt) ny.produkt = r.produkt;
+    if (!ny.produkt) ny.produkt = utenLengde(r.produkt);
     svartTillatt(ny); rett(ny, [ny.produkt, ny.farge]);
     ny.forslag = { logo: ny.logo || '', backprint: ny.backprint || '' };
     S.bokser = taOver(S.bokser, ny).igjen.concat([ny]);
@@ -2357,7 +2365,7 @@ function vurder() {
   S.bokser.forEach(function (b) {
     if (!b.forslag) b.forslag = { logo: b.logo || '', backprint: b.backprint || '' };
     ['logo', 'backprint'].forEach(function (f) { if (!(b.last && b.last[f])) b[f] = b.forslag[f]; });
-    b.rad = null; b.nyttBilde = true; b.nyttTrykk = false;
+    b.rad = null; b.nyttBilde = true; b.nyttTrykk = false; b.damebukser = null;
     if (b.med === undefined) b.med = true;
     if ((b.trykk || b.tegnet) && !b.avtrykk) { b.utseende = utseende(b); b.avtrykk = avtrykkFor(b); }
   });

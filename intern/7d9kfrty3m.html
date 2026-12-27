@@ -247,7 +247,7 @@ body.ansatt .kun-admin { display: none !important; }
 
   <div class="kort">
     <h2>Prislister</h2>
-    <p class="hint">Skriv en pris og gå ut av ruten, så er den lagret; tom rute: plagget er ikke i listen. «Zip» gjelder Zip-hoodie, «Bukse» og «Shorts» både herre og dame. Standardlisten velges for nye grupper.</p>
+    <p class="hint">Skriv en pris og gå ut av ruten, så er den lagret; tom rute: plagget er ikke i listen. «Zip» gjelder Zip-hoodie, «Bukse» og «Shorts» både herre og dame, og damebuksa i begge lengder. Standardlisten velges for nye grupper.</p>
     <div class="tabell"><table class="prismatrise" id="pl-matrise"></table></div>
     <div class="rad"><button class="knapp" id="pl-ny" type="button">Ny prisliste</button><button class="knapp" id="pl-ny-plagg" type="button">Nytt plagg</button></div>
     <p class="status" id="pl-status"></p>
@@ -454,7 +454,7 @@ body.ansatt .kun-admin { display: none !important; }
 (function (rot) {
   const SKJEMA_PRODUKTER = [
     ['Zip-hoodie', 'Zip - hoodie'], ['Hoodie', 'Hoodie'], ['Crewneck', 'Crew'],
-    ['Bukse herre', 'Bukse unisex'], ['Bukse dame', 'Bukse dame'], ['Shorts herre', 'Shorts unisex'],
+    ['Bukse herre', 'Bukse unisex'], ['Bukse dame', 'Bukse dame'], ['Bukse dame (short/regular)', 'Bukse dame'], ['Bukse dame (long)', 'Bukse dame (long)'], ['Shorts herre', 'Shorts unisex'],
     ['Shorts dame', 'Shorts dame'], ['Bokser', 'Bokser'], ['Truse', 'Truse dame'],
     ['Longsleeve', 'Longsleeve'], ['T-skjorte', 'Tskjorte'], ['Singlet', 'Singlet'], ['Pannebånd', 'Pannebånd']
   ];
@@ -1873,19 +1873,20 @@ const navnelisteRekke_ = (function () {
   });
 
   /* ---------------- Prislister (én per gjeng) ---------------- */
-  // Samme navnesammenligning som _prisnavn i databasen (migrasjonen prislister).
-  const prisnavn = s => { const n = String(s || '').trim().toLowerCase().replace(/\s+(herre|dame|unisex)$/, '').replace(/[^a-zæøå]/g, ''); return ({ ziphoodie: 'zip', zipper: 'zip', tskjorter: 'tskjorte' })[n] || n; };
+  // Samme navnesammenligning som _prisnavn i databasen (migrasjonen damebukse_lengder).
+  const prisnavn = s => { const n = String(s || '').trim().toLowerCase().replace(/\s*\([^()]*\)$/, '').replace(/\s+(herre|dame|unisex)$/, '').replace(/[^a-zæøå]/g, ''); return ({ ziphoodie: 'zip', zipper: 'zip', tskjorter: 'tskjorte' })[n] || n; };
   // Fast rekkefølge på plaggene i tabellen; andre plagg kommer til slutt.
   // Standardplaggene (2026-12-02, Mathilde): unisex, grå og navy; bukse og shorts i dame og herre;
   // longsleeve, T-skjorte og singlet bare i hvit; bokser og truse bare i svart; pannebånd i hvit,
   // grå, navy og svart; truse bare XS til XL (longsleeve unisex og dame, dame uten XS); svart
-  // bare for pannebånd; egennavn på zip-hoodie og hoodie som i Canva-importen.
+  // bare for pannebånd; egennavn på zip-hoodie og hoodie som i Canva-importen. Damebuksa i to
+  // lengder, short/regular og long (2026-12-23, Mathilde).
   const STR = ['XS', 'S', 'M', 'L', 'XL', 'XXL'], GN = ['Grey', 'Navy'], HVIT = ['Hvit'];
   const STANDARDPLAGG = [
     ['Zip-hoodie', '', GN, STR, true], ['Hoodie', '', GN, STR, true], ['Crewneck', '', GN, STR, false],
     ['Longsleeve', '', HVIT, STR, false], ['Longsleeve dame', 'dame', HVIT, STR.slice(1), false],
     ['T-skjorte', '', HVIT, STR, false], ['Singlet', '', HVIT, STR, false],
-    ['Bukse dame', 'dame', GN, STR, false], ['Bukse herre', 'herre', GN, STR, false],
+    ['Bukse dame (short/regular)', 'dame', GN, STR, false], ['Bukse dame (long)', 'dame', GN, STR, false], ['Bukse herre', 'herre', GN, STR, false],
     ['Shorts dame', 'dame', GN, STR, false], ['Shorts herre', 'herre', GN, STR, false],
     ['Bokser', 'herre', ['Svart'], STR, false], ['Truse', 'dame', ['Svart'], STR.slice(0, 5), false],
     ['Pannebånd', '', ['Hvit', 'Grey', 'Navy', 'Svart'], ['One size'], false]
@@ -1895,7 +1896,7 @@ const navnelisteRekke_ = (function () {
   const PLAGGBILDE = (() => {
     // ?v=: nytt nummer når bildene byttes ut, så nettlesere ikke viser de gamle fra hurtigbufferen.
     const b = n => 'https://frostlinenorge.no/plagg/' + n + '.jpg?v=6', m = {};
-    [['Zip-hoodie', 'zip-hoodie'], ['Hoodie', 'hoodie'], ['Crewneck', 'crewneck'], ['Bukse dame', 'bukse'], ['Bukse herre', 'bukse'], ['Pannebånd', 'pannebaand']]
+    [['Zip-hoodie', 'zip-hoodie'], ['Hoodie', 'hoodie'], ['Crewneck', 'crewneck'], ['Bukse dame', 'bukse'], ['Bukse dame (short/regular)', 'bukse'], ['Bukse dame (long)', 'bukse'], ['Bukse herre', 'bukse'], ['Pannebånd', 'pannebaand']]
       .forEach(([p, fil]) => { m[(p + '|Grey').toLowerCase()] = b(fil + '-grey'); m[(p + '|Navy').toLowerCase()] = b(fil + '-navy'); });
     [['Longsleeve', 'longsleeve'], ['Longsleeve dame', 'longsleeve'], ['T-skjorte', 'tskjorte'], ['Singlet', 'singlet']]
       .forEach(([p, fil]) => { m[(p + '|Hvit').toLowerCase()] = b(fil + '-hvit'); });
@@ -1903,17 +1904,35 @@ const navnelisteRekke_ = (function () {
     return m;
   })();
   // Legger inn standardplaggene gruppen ikke har (plagg + farge uten trykk), og gir bilde til
-  // standardrader som mangler det; gir antall nye rader.
+  // standardrader som mangler det; gir antall nye rader. Grupper fra før 2026-12-23 har «Bukse
+  // dame»: den er short/regular og beholder navnet, for bestillingene peker på det. Long blir en
+  // kopi av gruppens aktive damebukser, med samme farge, trykk, pris og bilde.
+  const KORT_DAMEBUKSE = /^bukse dame( \(short\/regular\))?$/i, LANG_DAMEBUKSE = 'Bukse dame (long)';
   async function leggInnStandardplagg(gruppeId) {
-    const rader = sjekk(await sb.from('produkter').select('id, produkt, farge, logo, bilde, sortering').eq('gruppe_id', gruppeId));
+    const rader = sjekk(await sb.from('produkter').select('id, produkt, kjonn, farge, logo, backprint, storrelser, egennavn, pris, bilde, canva_avtrykk, aktiv, sortering').eq('gruppe_id', gruppeId));
     const nakne = rader.filter(r => !String(r.logo || '').trim());
     const finnes = new Set(nakne.map(r => (r.produkt + '|' + r.farge).toLowerCase()));
     let n = rader.reduce((a, r) => Math.max(a, r.sortering || 0), 0);
-    const nye = [];
-    STANDARDPLAGG.forEach(([produkt, kjonn, farger, storrelser, egennavn]) => farger.forEach(farge => {
-      if (finnes.has((produkt + '|' + farge).toLowerCase())) return;
-      nye.push({ gruppe_id: gruppeId, produkt, kjonn, farge, storrelser, egennavn, bilde: PLAGGBILDE[(produkt + '|' + farge).toLowerCase()] || '', sortering: ++n });
-    }));
+    // Alle nye rader har de samme feltene: i ett innskudd blir et felt noen rader mangler, null.
+    const nye = [], legg = r => nye.push({ gruppe_id: gruppeId, logo: '', backprint: '', pris: null, canva_avtrykk: null, ...r, sortering: ++n });
+    const gammeltNavn = rader.some(r => /^bukse dame$/i.test(r.produkt));
+    const nokkel = r => [r.farge, r.logo, r.backprint].map(s => String(s || '').trim().toLowerCase()).join('|');
+    const lange = new Set(rader.filter(r => r.produkt.toLowerCase() === LANG_DAMEBUKSE.toLowerCase()).map(nokkel));
+    STANDARDPLAGG.forEach(([navn, kjonn, farger, storrelser, egennavn]) => {
+      if (navn === LANG_DAMEBUKSE) {
+        rader.concat(nye).filter(r => KORT_DAMEBUKSE.test(r.produkt) && r.aktiv !== false && !lange.has(nokkel(r))).forEach(r => {
+          lange.add(nokkel(r));
+          legg({ produkt: navn, kjonn, farge: r.farge, logo: r.logo || '', backprint: r.backprint || '', storrelser: r.storrelser, egennavn: r.egennavn,
+            pris: r.pris == null ? null : r.pris, bilde: r.bilde || '', canva_avtrykk: r.canva_avtrykk || null });
+        });
+        return;
+      }
+      const produkt = gammeltNavn && KORT_DAMEBUKSE.test(navn) ? 'Bukse dame' : navn;
+      farger.forEach(farge => {
+        if (finnes.has((produkt + '|' + farge).toLowerCase())) return;
+        legg({ produkt, kjonn, farge, storrelser, egennavn, bilde: PLAGGBILDE[(produkt + '|' + farge).toLowerCase()] || '' });
+      });
+    });
     if (nye.length) sjekk(await sb.from('produkter').insert(nye));
     for (const r of nakne) {
       const bilde = PLAGGBILDE[(r.produkt + '|' + r.farge).toLowerCase()];
