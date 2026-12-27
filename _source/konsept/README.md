@@ -1,0 +1,34 @@
+# Gratis klær på konsept
+
+frostlinenorge.no/konsept (`konsept.html`): a person types their group, picks the year it has its release
+party ("Når slipper dere?") and presses "Meld på med Vipps". Name and phone come from Vipps. One entry per
+Vipps person; entering again ("Endre") changes it. Asked for by Alexander on 2026-12-27.
+
+Frostline sees the entries at /konsept-liste, with search and CSV. It opens with the same key as
+/julebord-liste, so a browser that has opened that one is already in. Otherwise:
+
+    open "https://frostlinenorge.no/konsept-liste#$(security find-generic-password -s frostline-pulebord-admin -a admin -w)"
+
+## Pieces
+
+- `konsept.html`, `konsept-liste.html` at the repo root, hand-written, noindex, in no menu.
+- `julebord.html`: the only redirect URI registered with Vipps. A login whose state starts with `konsept.` is
+  passed on to /konsept, any other to /julefest. Keep it.
+- `personvern.html#konsept`: what is stored and why. It says the entries are deleted when the giveaway is over.
+- `lambda_function.py`: the Lambda **frostline-konsept** (eu-north-1), its own role and the private, versioned
+  bucket **frostline-konsept** (`p/<id>.json`). It shares the Vipps keys with the julefest sign-up
+  (SSM `/frostline/vipps-login`) and nothing else.
+- `deploy.sh`: makes all of that on the first run and writes the Function URL into the two pages, then ships
+  code only. The pages go live with a push to main.
+- `dev.py`: the whole flow on this Mac with a stand-in for Vipps, nothing saved:
+  `python3.14 _source/konsept/dev.py`, then http://127.0.0.1:8766/konsept and /konsept-liste#dev.
+
+## Settings (Lambda environment)
+
+`CLOSES_AT` (ISO time, `2027-01-31T23:59:00+01:00`) or `CLOSED=1` closes the sign-up. The call replaces the
+whole environment, so read it first and send `ADMIN_KEY` back with it. The years are in `YEARS` in
+`lambda_function.py` and the buttons in `konsept.html`; change both.
+
+## When it is over
+
+Close it, pick the winner, then delete the entries, every version of them (the bucket is versioned).

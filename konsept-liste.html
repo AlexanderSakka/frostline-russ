@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gratis klær på konsept, påmeldte | Frostline</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#09090b">
+<link rel="icon" href="assets/favicon.png?v=6e506e83" type="image/png" sizes="96x96">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,700;9..40,800&family=Graduate&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=649c0059">
+<!-- The entries from konsept.html, for Frostline only. Hand-written; in no menu, noindex. Opens with the same
+     key as /julebord-liste (Keychain item "frostline-pulebord-admin"), kept in this browser's localStorage, so
+     a browser that has opened that list opens this one. The data comes from the Lambda in _source/konsept/. -->
+<style>
+.kl{max-width:1000px;margin:0 auto;padding:40px 16px 72px}
+.kl h1{margin:0 0 6px;font-family:var(--varsity);font-weight:400;font-size:clamp(26px,6vw,42px);line-height:1.05;text-transform:uppercase}
+.kl-sum{margin:0 0 20px;color:var(--soft);font-weight:700}
+.kl-bar,.kl-key{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.kl-key{max-width:420px}
+.kl [hidden]{display:none}
+.kl-in{flex:1 1 220px;min-width:0;height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px #3a3a44;color:#fff;font:600 16px "DM Sans",system-ui,sans-serif}
+.kl-b{height:44px;padding:0 18px;border-radius:999px;box-shadow:inset 0 0 0 1px #4a4a55;font-size:15px;font-weight:700}
+.kl-b:hover{box-shadow:inset 0 0 0 1px #fff}
+.kl-t{overflow-x:auto}
+.kl table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.kl th{padding:0 14px 8px 0;text-align:left;font-size:13px;color:#a5a5ae}
+.kl td{padding:11px 14px 11px 0;border-top:1px solid var(--line);white-space:nowrap}
+.kl td:first-child{font-weight:800;white-space:normal;min-width:8em}
+.kl-err{color:#ff8a8a;font-weight:700}
+</style>
+</head>
+<body>
+<main class="kl">
+<h1>Gratis klær på konsept</h1>
+<form class="kl-key" id="kl-key" hidden>
+<label class="sr" for="kl-k">Nøkkel</label>
+<input class="kl-in" id="kl-k" type="password" placeholder="Nøkkel" autocomplete="off">
+<button class="kl-b" type="submit">Åpne</button>
+</form>
+<p class="kl-err" id="kl-err" role="alert"></p>
+<div id="kl-main" hidden>
+<p class="kl-sum" id="kl-sum"></p>
+<div class="kl-bar">
+<label class="sr" for="kl-q">Søk</label>
+<input class="kl-in" id="kl-q" type="search" placeholder="Søk" autocomplete="off">
+<button class="kl-b" id="kl-reload" type="button">Oppdater</button>
+<button class="kl-b" id="kl-csv" type="button">Last ned CSV</button>
+</div>
+<div class="kl-t"><table><thead><tr><th>Gruppe</th><th>Slipper</th><th>Navn</th><th>Telefon</th><th>Påmeldt</th></tr></thead><tbody id="kl-rows"></tbody></table></div>
+</div>
+</main>
+<script>
+(function(){
+var API='https://jp7r3b7f7exv33bmcbfmcw2kki0cohto.lambda-url.eu-north-1.on.aws';   // the Function URL of the Lambda frostline-konsept; deploy.sh fills it in
+var KEY='pulebord-admin';   // shared with julebord-liste.html
+var $=function(id){return document.getElementById(id)};
+var people=[];
+
+var h=location.hash.slice(1);
+if(h){localStorage.setItem(KEY,decodeURIComponent(h));history.replaceState(null,'',location.pathname)}
+
+function when(iso){return new Date(iso).toLocaleString('nb-NO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+function count(n,one,many){return n+' '+(n===1?one:many)}
+function ask(text){$('kl-key').hidden=false;$('kl-main').hidden=true;$('kl-err').textContent=text||''}
+function load(){
+  var k=localStorage.getItem(KEY);
+  if(!k){ask();return}
+  $('kl-err').textContent='';
+  fetch(API+'/liste',{headers:{Authorization:'Bearer '+k}}).then(function(r){
+    if(r.status===401){ask('Feil nøkkel.');return}
+    if(!r.ok)throw 0;
+    return r.json().then(function(j){
+      people=j.people.sort(function(a,b){return a.group_slug.localeCompare(b.group_slug)||a.created.localeCompare(b.created)});
+      var groups=new Set(people.map(function(p){return p.group_slug})).size;
+      $('kl-sum').textContent=count(groups,'gruppe','grupper')+' · '+count(people.length,'person','personer')+(j.open?'':' · stengt');
+      $('kl-key').hidden=true;$('kl-main').hidden=false;render();
+    });
+  }).catch(function(){$('kl-err').textContent='Fikk ikke hentet listen.'});
+}
+function render(){
+  var q=$('kl-q').value.trim().toLowerCase();
+  var rows=people.filter(function(p){return !q||[p.group,p.year,p.name,p.phone,p.phone.replace(/\s/g,'')].join(' ').toLowerCase().indexOf(q)>=0});
+  $('kl-rows').replaceChildren.apply($('kl-rows'),rows.map(function(p){
+    var tr=document.createElement('tr');
+    [p.group,p.year,p.name,p.phone,when(p.created)].forEach(function(v,i){
+      var td=tr.insertCell();
+      if(i!==3){td.textContent=v;return}
+      var a=document.createElement('a');a.href='tel:'+v.replace(/\s/g,'');a.textContent=v;td.appendChild(a);
+    });
+    return tr;
+  }));
+}
+function csv(){
+  var rows=[['Gruppe','Slipper','Navn','Telefon','Påmeldt','Sist endret']].concat(people.map(function(p){return [p.group,p.year,p.name,p.phone,p.created,p.updated]}));
+  // a group name is free text: a leading = + - or @ would run as a formula in Excel, so it gets a ' in front
+  var cell=function(v,i){v=String(v);if(i!==3&&/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(function(r){return r.map(cell).join(';')}).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download='gratis-klaer-'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+}
+$('kl-key').addEventListener('submit',function(e){e.preventDefault();var v=$('kl-k').value.trim();if(v){localStorage.setItem(KEY,v);$('kl-k').value='';load()}});
+$('kl-q').addEventListener('input',render);
+$('kl-reload').addEventListener('click',load);
+$('kl-csv').addEventListener('click',csv);
+load();
+})();
+</script>
+</body>
+</html>

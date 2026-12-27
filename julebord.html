@@ -20,7 +20,8 @@
      registered with Vipps (https://frostlinenorge.no/julebord), so after the Vipps login people land
      here with ?code=...&state=..., and this passes them on to /julefest with the query intact.
      Links sent out before the move land here too. -->
-<script>location.replace('/julefest'+location.search+location.hash)</script>
+<!-- Since 2026-12-27 the giveaway at /konsept logs in through here too: its state starts with "konsept.". -->
+<script>location.replace((/[?&]state=konsept\./.test(location.search)?'/konsept':'/julefest')+location.search+location.hash)</script>
 <noscript><meta http-equiv="refresh" content="0; url=/julefest"></noscript>
 </head>
 <body></body>
