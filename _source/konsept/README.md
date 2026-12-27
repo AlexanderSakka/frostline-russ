@@ -6,7 +6,8 @@ Vipps person; entering again ("Endre") changes it. Asked for by Alexander on 202
 
 The title is "Alle klærne gratis til gruppen deres" since the same evening (his words). The limit, max 5 000 kr
 per person, is his too and is in four places in `konsept.html`, change them together: under the title, in
-"Vilkår" and in the two descriptions at the top. The rest of the terms were drafted by Claude.
+"Vilkår" and in the two descriptions at the top. It is all "Vilkår" says, on his word (2026-12-27):
+no other terms on the page.
 
 Frostline sees the entries at /konsept-liste, with search and CSV. It opens with the same key as
 /julebord-liste, so a browser that has opened that one is already in. Otherwise:
