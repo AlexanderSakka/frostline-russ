@@ -59,7 +59,7 @@ a { color: inherit; }
 .topp h1 { font-size: 22px; font-weight: 700; letter-spacing: .02em; }
 .topp p { margin: 0; color: var(--dempet); font-size: 15px; }
 
-main { padding-block: 20px 40px; display: grid; gap: 28px; }
+main { padding-block: 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; } /* minmax: en bred tabell skal rulle i boksen sin, ikke gjøre siden bredere enn mobilen (2026-12-16) */
 section > h2 { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
 .hint { color: var(--dempet); font-size: 14px; margin: -4px 0 12px; }
 
@@ -186,6 +186,10 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .kurv .fjern { border: 0; background: transparent; color: var(--dempet); cursor: pointer; font-size: 22px; width: 34px; height: 34px; border-radius: 6px; }
 .kurv .fjern:hover { color: var(--fare); background: var(--flate); }
 .kurv .tom { color: var(--dempet); display: block; }
+.kurv .linje-pris { font-size: 14px; font-variant-numeric: tabular-nums; }
+.kurv-sum { display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--linje); font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
+.pris-merke { text-align: center; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
+#kl-antall .kl-sum { display: block; font-weight: 400; font-variant-numeric: tabular-nums; }
 .send-del { display: grid; gap: 12px; margin-top: 14px; }
 
 .kurvlinje {
@@ -300,30 +304,82 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
   #bestill, #takk { max-width: 760px; }
 }
 
-/* PC/Mac: plaggene til venstre, navn og bestilling som et panel til høyre som følger med når man scroller. */
+/* PC/Mac (2026-12-27, Mathilde: «navn og nr kommer til sist og det kun er et handlekurv ikon
+   øverst til høyre», og grå og navy i bredden): bestillingen ligger bak handlekurven. Mobil og
+   nettbrett er som før. */
+.kurvikon-rad, .kurv-lukk, .hent-lenke, .kurv-slor, .trykkvalg-lagre { display: none; }
 @media (min-width: 1000px) {
-  #bestill {
-    max-width: 1360px; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto 1fr;
-    column-gap: 32px; row-gap: 20px; align-items: start;
+  .steg { display: none; }
+  #bestill { max-width: min(1040px, calc(100vw - 176px)); padding-inline: 0; }
+  #seksjon-plagg > h2 { font-size: 22px; margin-bottom: 2px; }
+  .trykkvalg-lagre { display: grid; gap: 10px; max-width: 460px; width: 100%; margin: 18px auto 0; }
+  #trykkvalg-seksjon .trykkvalg-liste { max-width: 760px; margin-inline: auto; }
+  .hent-lenke { display: block; text-align: center; margin: 0 0 18px; }
+  .fliser-bilde { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  /* Grå og navy ved siden av hverandre, hver farge med egne valg. */
+  .varer { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .vare { display: flex; flex-direction: column; }
+  .vare.alene { grid-column: 1 / -1; justify-self: center; width: calc(50% - 10px); }
+  .vare-tekst { flex: 1; display: flex; flex-direction: column; }
+  .vare.med-farge .flis-ramme:only-child .bilde-flis > span { display: none; } /* fargen står i tittelen */
+  .vare-tekst > .kjonn-merke { align-self: center; }
+  .vare-tekst > .kort-feil, .vare-tekst > .lagt-til { order: 1; }
+  .vare-tekst > .legg-rad { order: 2; margin-top: auto; }
+  .vare-tekst > .lagt-til { background: transparent; color: var(--tekst); padding: 0; }
+  .flyt { display: none; }
+  .vare .flis-ramme:only-child .bilde-flis { border-color: transparent; }
+  #bestill.bare-hent { max-width: 460px; }
+
+  .kurvikon-rad { display: block; position: sticky; top: 0; height: 0; z-index: 12; }
+  .kurvikon {
+    position: absolute; top: 20px; right: 24px; width: 54px; height: 54px; border-radius: 50%; padding: 0; cursor: pointer;
+    display: grid; place-items: center; background: var(--bg); color: var(--tekst); border: 1px solid var(--linje);
   }
-  #seksjon-plagg { grid-column: 1; grid-row: 1 / span 2; }
-  #seksjon-deg, #kurv-seksjon {
-    grid-column: 2; border: 1px solid var(--linje); border-radius: 8px; padding: 16px; background: var(--bg);
+  .kurvikon:hover { border-color: var(--tekst); }
+  .kurvikon svg { width: 25px; height: 25px; display: block; margin-left: -2px; }
+  .kurvikon.har { background: var(--valgt-bg); color: var(--valgt-fg); border-color: var(--valgt-bg); }
+  .kurvikon-tall {
+    position: absolute; top: -5px; right: -5px; min-width: 25px; height: 25px; border-radius: 999px; padding: 0 6px; display: grid; place-items: center;
+    background: var(--bg); color: var(--tekst); border: 2px solid var(--valgt-bg); font-size: 13px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
   }
-  #seksjon-deg { grid-row: 1; }
-  #kurv-seksjon { grid-row: 2; position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; }
-  #kurv-seksjon .send-del { max-width: none; }
-  /* Trykkvalg: bare navn og mobil før bestillingen er hentet, sentrert; etterpå trykkvalget øverst til venstre. */
-  #bestill.bare-hent { grid-template-columns: minmax(0, 460px); justify-content: center; }
-  #bestill.bare-hent #seksjon-deg, #bestill.bare-hent #runde-start { grid-column: 1; grid-row: 1; }
-  #bestill.med-trykkvalg #trykkvalg-seksjon { grid-column: 1; grid-row: 1; }
-  #bestill.med-trykkvalg #seksjon-plagg { grid-row: 2 / span 2; }
-  .vare { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
-  .vare.uten-bilde { grid-template-columns: minmax(0, 1fr); }
-  .vare-bilde { align-self: stretch; }
+  .kurvboble {
+    position: absolute; top: 86px; right: 24px; width: 236px; background: var(--bg); color: var(--tekst); border: 1px solid var(--tekst); border-radius: 8px;
+    padding: 10px 14px; font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none;
+  }
+  .kurvboble b { display: block; }
+  .kurvboble::before {
+    content: ""; position: absolute; top: -7px; right: 20px; width: 12px; height: 12px; background: var(--bg);
+    border: solid var(--tekst); border-width: 1px 0 0 1px; transform: rotate(45deg);
+  }
+
+  .kurv-slor { display: block; position: fixed; inset: 0; z-index: 14; background: rgba(0, 0, 0, .45); }
+  #kurv-seksjon {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 15; width: 440px; background: var(--bg); padding: 22px 24px 28px;
+    overflow-y: auto; overscroll-behavior: contain; visibility: hidden; transform: translateX(100%);
+  }
+  body.kurv-apen #kurv-seksjon { visibility: visible; transform: none; }
+  #kurv-seksjon > h2 { font-size: 20px; line-height: 40px; margin-bottom: 14px; }
+  .kurv-lukk {
+    display: block; position: absolute; top: 22px; right: 18px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent;
+    color: var(--tekst); font-size: 28px; line-height: 1; cursor: pointer;
+  }
+  .kurv-lukk:hover { background: var(--flate); }
+  .send-del { gap: 18px; margin-top: 18px; }
+  #kurv-seksjon #seksjon-deg { border-top: 1px solid var(--linje); padding-top: 18px; }
+  #kurv-seksjon #seksjon-deg h2 { font-size: 17px; }
+  #kurv-seksjon .endre-del { margin-top: 10px; justify-items: center; }
+  #kurv-seksjon #hent-min { justify-self: center; border: 0; padding: 4px; min-height: 0; font-size: 14px; font-weight: 400; color: var(--dempet); text-decoration: underline; }
+  #kurv-seksjon .varsel.navnsjekk { margin-top: 0; }
+  #kurv-seksjon > #endrer { margin-bottom: 14px; }
   #kurvlinje { display: none !important; }
   body.har-kurv { padding-bottom: 0; }
   .toast { bottom: 24px; }
+}
+@media (min-width: 1000px) and (prefers-reduced-motion: no-preference) {
+  #kurv-seksjon { transition: transform .22s ease-out, visibility 0s .22s; }
+  body.kurv-apen #kurv-seksjon { transition: transform .22s ease-out; }
+  .kurvikon.puls { animation: kurvpuls .45s ease-out; }
+  @keyframes kurvpuls { 40% { transform: scale(1.14); } }
 }
 /* Lupe på bildene og bildet i full skjerm (2026-12-11). Flisen velger varianten; lupen forstørrer. */
 .flis-ramme { position: relative; display: grid; min-width: 0; }
@@ -383,6 +439,11 @@ body.zoom-apen { overflow: hidden; }
   </div>
 </div>
 
+<!-- PC: handlekurven øverst til høyre (2026-12-27). Den følger med når man ruller. -->
+<div class="kurvikon-rad" id="kurvikon-rad" hidden>
+  <button type="button" class="kurvikon" id="kurvikon" aria-label="Handlekurv, tom" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20.5" r="1.4"/><circle cx="18.5" cy="20.5" r="1.4"/><path d="M1.5 2.5h3.6l2.6 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.8 7H6.1"/></svg><span class="kurvikon-tall" id="kurvikon-tall" hidden></span></button>
+  <div class="kurvboble" id="kurvboble" role="status" hidden></div>
+</div>
 <header class="topp">
   <div class="indre">
     <img class="logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAtAAAABnCAMAAAAe2YVKAAADAFBMVEVMaXEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEDAwMAAAAAAAABAQEBAQEBAQEYGBgAAAABAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAHBwcAAAAAAAAAAAAAAAAAAAAAAAAaGhoAAAACAgIAAAAAAAAAAAAAAAAzMzMAAAAAAAAAAABra2sAAAAAAAAAAAAREREDAwMAAAAAAAAAAAADAwMAAAAAAAABAQENDQ0AAAAAAAABAQEFBQUAAAAAAAAuLi4ICAgAAAACAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkJCQAAAAAAAAWFhYTExMAAAAMDAwAAAC0tLSKior///9nZ2eioqL7+/vw8PBKSkri4uI7OzvR0dHc3NzMzMyDg4NUVFTExMRZWVmsrKzp6el5eXlgYGBaWlqurq5WVlaGhoYYGBiSkpKcnJz///8AAAABAQEDAwMEBAQCAgL///+7u7uQkJD9/f38/Pzp6ekUFBTJycn4+Pjn5+f6+vr7+/v39/ccHBwiIiL5+fknJycwMDCDg4NKSkoXFxcLCwvGxsaNjY2Tk5Pq6uppaWnQ0NCXl5dQUFBeXl6ampqcnJxycnJXV1dSUlISEhLU1NTu7u4uLi7Nzc0FBQXg4OCEhIQKCgrR0dGRkZEICAgyMjIPDw9+fn52dnZ9fX309PR1dXU1NTWHh4ewsLDV1dXPz88kJCQ3NzdISEjExMTBwcHw8PBPT08xMTHc3NyFhYX19fVmZmZwcHDLy8u6uro9PT3AwMDy8vKUlJTs7OxVVVXl5eV4eHizs7NGRkZjY2Pa2trm5ubh4eGdnZ1MTEwfHx9NTU2CgoLS0tIVFRWenp6Pj4/Hx8e2trb09PSgoKDt7e2jo6Pj4+OZmZkrKyumpqbo6OiKioqrq6tAQECSkpIzMzPi4uKurq5aWlpZWVlCQkJtbW3Y2Ni+vr57e3uvr69cXFxDCRQ1AAABAHRSTlMAxvxd/QL8AQP+7/wEu/b+4v5x7PkMISlVyT79E94sDrI5/tiBCM0GHPwKZ0P9USCb/XrBitP+pBrl/b+388Ppnfz9HtYy9NwmqcSRSH3DhpfQF9pNW76ObO88H+73Y/J27+n6393v9ePy4vnm6vfc4Ozi+tTz5s7P4dvw8P/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+3OUq+QAAAAlwSFlzAAALEwAACxMBAJqcGAAAIABJREFUeNrtnXl8FUX26Ju287m5SUzC5AriEjCIQQV1RAKM5OEomxuIiI67s/1mfjPvt7z9vX+q+3bLvcAlF0gYCCESNolA2ELQD5vBgEDY921YwyZEZBEUBPWdqr5Ld3X1cpewxRo+jCTdp6tPfe+5p6pOncO1SE5r04dL4TgX98qgF+KX0bM7FuKspXADHT+qzT1chq1AV2osEjuxJLq4FxN4fbNHvd4dBLu47ne2cXD1C4PecKTDFO4l664O6Poel8rBn8cGDbB84EPPd4De0dJf7jrAycu98NAz6vX3PJQUxbXpySEkehNuWQjdg/WYwg1AvBSvlALU4j6nRKdyD6ICh3LTxR65eHDsJL6Mspz2VOzVhyHRxb2ewOuzmxv1bUWAbpWG3LZXSzzq6UiFqdwdiLeSxKOXVaAfRbxofeGjBlWkcs8gXrZ/OVlAbfCnAT42SJCToawcTnAnoQnuMNAwoihuMemoi0OiM7hfofQsp3J5Mbu1HdGpILHAscR0pkQXdyfi3cltAioMAZ3jRLE8auccaGtBT0aARtYXZnenTXQq94QjRYDoFmGgk6A4QUC9OAG9e27i0KFDFwxV/1qg/lfkX+FfDaV/Gv3dsYo3kRwC+mmx8E8VZXo5mjv1/7FA+7tjFeuldPH1tk7GIwPUnO6+UlE21PQZkXZs4trhvNz+bWuiwxKPMd99gV4/366tBImPGyQC0GLfP1UcY76faQe1v1ug+/+hx7b+oYcG6B5/2HpsqEUrq/hTpugc6F+f+/YYq3f4LctGR4AW3X+rGKpXh+a/J9by8iu0JgBo2fMfjOGhuvt/M8Uw0LLwMLl+gSUmVu3Y1n//DQCdhc7UKz4lkeZXZiApDDR69u9xivMpxxAQfZf9gGTAaBS4L2xx9iCfsrGUlwd1tyJalXhllVOJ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" alt="Frostline" width="720" height="103">
@@ -419,7 +480,7 @@ body.zoom-apen { overflow: hidden; }
   </section>
 
   <section aria-labelledby="t-deg" id="seksjon-deg">
-    <h2 id="t-deg">1. Navn og mobil</h2>
+    <h2 id="t-deg"><span class="steg">1. </span>Navn og mobil</h2>
     <div class="felter">
       <div class="felt">
         <label for="navn">Fullt navn</label>
@@ -442,16 +503,23 @@ body.zoom-apen { overflow: hidden; }
     <h2 id="t-trykkvalg">Velg trykk</h2>
     <p class="hint" id="trykkvalg-hint"></p>
     <div class="trykkvalg-liste" id="trykkvalg-liste"></div>
+    <div class="trykkvalg-lagre">
+      <p class="feil" id="trykkvalg-feil" role="alert"></p>
+      <button type="button" class="knapp hoved stor" id="trykkvalg-lagre">Lagre trykkvalg</button>
+    </div>
   </section>
 
   <section aria-labelledby="t-plagg" id="seksjon-plagg">
-    <h2 id="t-plagg">2. Velg plagg</h2>
+    <h2 id="t-plagg"><span class="steg">2. </span>Velg plagg</h2>
+    <p class="hent-lenke"><button type="button" class="lenkeknapp" id="hent-lenke">Har du bestilt før? Hent bestillingen din</button></p>
     <div class="varer" id="varer"></div>
   </section>
 
+  <div class="kurv-slor" id="kurv-slor" hidden></div>
   <section aria-labelledby="t-kurv" id="kurv-seksjon">
-    <h2 id="t-kurv">3. Din bestilling</h2>
-    <div class="kurv"><ul id="kurv"></ul></div>
+    <h2 id="t-kurv"><span class="steg">3. </span>Din bestilling</h2>
+    <button type="button" class="kurv-lukk" id="kurv-lukk" aria-label="Lukk handlekurven">×</button>
+    <div class="kurv"><ul id="kurv"></ul><div class="kurv-sum" id="kurv-sum" hidden><span id="kurv-sum-tekst">Totalt</span><span id="kurv-sum-belop"></span></div></div>
     <div class="varsel navnsjekk" id="kurv-navnsjekk" hidden></div>
     <div class="send-del">
       <div class="felt">
@@ -468,7 +536,7 @@ body.zoom-apen { overflow: hidden; }
   <div class="takk">
     <h2 id="takk-tittel">Takk!</h2>
     <p id="takk-tekst" style="margin:0"></p>
-    <div class="kurv"><ul id="takk-linjer"></ul></div>
+    <div class="kurv"><ul id="takk-linjer"></ul><div class="kurv-sum" id="takk-sum" hidden><span>Totalt</span><span id="takk-sum-belop"></span></div></div>
     <p id="takk-betaling" style="margin:0"></p>
     <div class="knapperad">
       <button type="button" class="knapp" id="endre-knapp">Endre bestillingen</button>
@@ -664,12 +732,15 @@ body.zoom-apen { overflow: hidden; }
      2. Bare Supabase: SUPABASE har adresse og offentlig nøkkel (lag-nettside.mjs --supabase).
      3. Bare Apps Script: API_URL er web-appens /exec-adresse (lag-nettside.mjs --api).
      4. Åpnet direkte fra Apps Script: google.script.run.
-     5. Ingen av dem (forhåndsvisning): demo med oppdiktede data. */
+     5. Ingen av dem (forhåndsvisning): demo med oppdiktede data.
+     EKSEMPEL (lag-nettside.mjs --eksempel, frostlinenorge.no/eksempel) går foran alt: eksempelet
+     kundene får se, se eksempelApi. */
   const SUPABASE = { url: "https://qgkjmbhqcxdppxnzehti.supabase.co", nokkel: "sb_publishable_yuqEq50eErg7tW5tjwWn3A_TcMNDU5M" };
   const API_URL = "https://script.google.com/macros/s/AKfycbwm148jNpLfmUWGaFp22zspT_Y_d4cDUUTJi8vSRL-mhRIJRvocZkDNnI0QJWY5JPDohQ/exec";
   const GOOGLE_KODER = ["861e7b53db6ff5d260a593f0a7e7ea4680e8d4fdf2a845ca080fbaa7b8f1384e","2e33fc7a876846e293aa42a817fe41fa950f34dbc41497916f8c4a07e46b03bb"];
+  const EKSEMPEL = false;
   const harGas = typeof google !== 'undefined' && google.script && google.script.run;
-  const api = SUPABASE.url && API_URL ? delteApi() : SUPABASE.url ? supabaseApi() : API_URL ? fetchApi() : harGas ? gasApi() : demoApi();
+  const api = EKSEMPEL ? eksempelApi() : SUPABASE.url && API_URL ? delteApi() : SUPABASE.url ? supabaseApi() : API_URL ? fetchApi() : harGas ? gasApi() : demoApi();
 
   function delteApi() {
     const sb = supabaseApi(), gas = fetchApi();
@@ -778,61 +849,74 @@ body.zoom-apen { overflow: hidden; }
     };
   }
 
-  function demoApi() {
-    const STR = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-    const alle = [];
-    const GN = ['Grey', 'Navy'], BP = ['Motiv', 'Slagord'], LOGO = ['V1 – Gull logo', 'V2 – Rød logo'], INGEN = [''];
-    const fk = f => f === 'Grey' ? 'gra' : 'navy';
-    const v12 = l => l.startsWith('V1') ? 'v1' : 'v2';
-    const gr = l => l.startsWith('V1') ? 'gull' : 'rod';
-    const legg = (produkt, kjonn, pris, farger, bps, logoer, egennavn, bilde, str) =>
-      farger.forEach(farge => bps.forEach(backprint => logoer.forEach(logo => {
-        const variant = [farge, backprint, logo].filter(Boolean).join(' · ');
-        alle.push({ key: produkt + ' | ' + variant, produkt, kjonn: ({ dame: 'Dame', herre: 'Herre' })[kjonn] || 'Unisex', visFor: produkt === 'Shorts dame' ? 'dame' : '', variant, farge, backprint, logo, pris, storrelser: str || STR, egennavn, bilde: bilde ? bilde(farge, backprint, logo) : '', lenke: '' });
-      })));
-    legg('Zip-hoodie', '', 649, GN, INGEN, LOGO, true, (f, b, l) => 'zip-' + v12(l) + '-' + fk(f) + '.png');
-    legg('Hoodie', '', 599, GN, INGEN, LOGO, true, (f, b, l) => 'hoodie-' + v12(l) + '-' + fk(f) + '.png');
-    legg('Crewneck', '', 449, GN, BP, LOGO, false, (f, b, l) => 'crew-' + b.toLowerCase() + '-' + gr(l) + '-' + fk(f) + '.png');
-    legg('Longsleeve', '', 299, INGEN, BP, LOGO, false);
-    legg('T-skjorte', '', 249, INGEN, BP, LOGO, false);
-    legg('Singlet', '', 199, INGEN, INGEN, LOGO, false);
-    legg('Bukse herre', 'herre', 449, GN, INGEN, LOGO, false);
-    legg('Bukse dame', 'dame', 449, GN, INGEN, LOGO, false);
-    legg('Shorts herre', 'herre', 349, GN, INGEN, LOGO, false);
-    legg('Shorts dame', 'dame', 349, GN, INGEN, LOGO, false);
-    legg('Bokser', 'herre', 149, GN, INGEN, LOGO, false);
-    legg('Truse', 'dame', 149, GN, INGEN, LOGO, false);
-    legg('Pannebånd', '', 99, ['Hvit', 'Svart', 'Grey', 'Navy'], INGEN, LOGO, false, null, ['One size']);
+  function demoApi() { return null; } // ikke med her
 
-    const pk = {}; alle.forEach(p => { pk[p.key] = p; });
-    const frist = new Date(Date.now() + 14 * 864e5); frist.setHours(0, 0, 0, 0);
-    let demoRekkefolge = '';
-    const lagGruppe = kjonn => ({ id: 'bavaria', navn: kjonn === 'dame' ? 'Eksempelgruppe' : 'Bavaria', kjonn, crNavn: 'Ingrid Moe', crMobil: '98765432', apen: true, fristUte: false, frist: frist.toISOString() });
-    const produkterFor = kjonn => alle.filter(p => !p.visFor || p.visFor === kjonn);
-    const l = (key, storrelse, egennavn, antall) => { const p = pk[key]; return { produkt: p.produkt, variant: p.variant, storrelse, egennavn: egennavn || '', antall: antall || 1, pris: p.pris, sum: p.pris * (antall || 1) }; };
-    const o = (ordreId, navn, mobil, betalt, linjer, kommentar) => ({ ordreId, tid: new Date().toISOString(), navn, mobil, betalt, kommentar: kommentar || '', linjer, sum: linjer.reduce((a, x) => a + x.sum, 0), status: 'AKTIV' });
-    const startOrdre = () => [
-      o('D-101', 'Ola Nordmann', '91234567', true, [l('Zip-hoodie | Navy · V1 – Gull logo', 'M', 'NORDMANN'), l('Pannebånd | Navy · V1 – Gull logo', 'One size')]),
-      o('D-102', 'Kari Nordmann', '48123456', false, [l('Hoodie | Grey · V2 – Rød logo', 'S', 'KARI'), l('Crewneck | Navy · Motiv · V1 – Gull logo', 'M')]),
-      o('D-103', 'Per Hansen', '92345678', false, [l('Zip-hoodie | Grey · V1 – Gull logo', 'L', 'PERRO'), l('Bukse herre | Navy · V1 – Gull logo', 'L'), l('Singlet | V1 – Gull logo', 'M')], 'Kan jeg bytte bukse til M senere?'),
-      o('D-104', 'Sofie Berg', '46789012', true, [l('Hoodie | Navy · V1 – Gull logo', 'M', 'SOFFI'), l('T-skjorte | Motiv · V1 – Gull logo', 'S')]),
-      o('D-105', 'Jonas Lie', '93456789', false, [l('Zip-hoodie | Navy · V2 – Rød logo', 'XL', 'LIE-MAN'), l('Shorts herre | Navy · V1 – Gull logo', 'L'), l('Pannebånd | Hvit · V2 – Rød logo', 'One size', '', 2)])
+  /* Eksempelet kundene får se (Mathilde, 2026-12-16: «lag en preview av hvordan individuelt
+     bestillingsskjema er som jeg kan sende kunder»). En oppdiktet gruppe med standardplaggene og
+     bildene av de blanke plaggene, slik en gruppe uten logo ser skjemaet: uten passord og uten
+     priser, som deltakerne ser det i dag. #klesansvarlig viser klesansvarligs oversikt med oppdiktede
+     personer og prisliste E (2026-12-16: «både av oversikt klesansvarlig og hver enkelt»). Ingenting
+     sendes noe sted: bestillingene lagres bare i nettleseren til den som prøver. Plaggene er STANDARDPLAGG og PLAGGBILDE i admin/Admin.html
+     (russeklaer/test.mjs sjekker at listene er like). Ingen ekte gruppe, logo eller person. */
+  function eksempelApi() {
+    const STR = ['XS', 'S', 'M', 'L', 'XL', 'XXL'], GN = ['Grey', 'Navy'], HVIT = ['Hvit'];
+    // [plagg, kjønn, farger, størrelser, egennavn, bildefil uten farge]
+    const STANDARDPLAGG = [
+      ['Zip-hoodie', '', GN, STR, true, 'zip-hoodie'], ['Hoodie', '', GN, STR, true, 'hoodie'], ['Crewneck', '', GN, STR, false, 'crewneck'],
+      ['Longsleeve', '', HVIT, STR, false, 'longsleeve'], ['Longsleeve dame', 'dame', HVIT, STR.slice(1), false, 'longsleeve'],
+      ['T-skjorte', '', HVIT, STR, false, 'tskjorte'], ['Singlet', '', HVIT, STR, false, 'singlet'],
+      ['Bukse dame (short/regular)', 'dame', GN, STR, false, 'bukse'], ['Bukse dame (long)', 'dame', GN, STR, false, 'bukse'], ['Bukse herre', 'herre', GN, STR, false, 'bukse'],
+      ['Shorts dame', 'dame', GN, STR, false, ''], ['Shorts herre', 'herre', GN, STR, false, ''],
+      ['Bokser', 'herre', ['Svart'], STR, false, 'bokser'], ['Truse', 'dame', ['Svart'], STR.slice(0, 5), false, 'truse'],
+      ['Pannebånd', '', ['Hvit', 'Grey', 'Navy', 'Svart'], ['One size'], false, 'pannebaand']
     ];
-    const NOKKEL = 'frostline-demo-v5';
-    const DEMO_PASSORD = 'frostline';
-    let ordre = lager.les(NOKKEL) || startOrdre();
+    // Prisene klesansvarlig ser: prisliste E, den de fleste gruppene har (2026-12-16). Deltakerne ser
+    // ingen priser, som i dag. Samme navnesammenligning som _prisnavn i databasen.
+    const PRIS = { zip: 879, hoodie: 699, crewneck: 549, longsleeve: 429, tskjorte: 349, singlet: 379, bukse: 419, shorts: 379, bokser: 229, truse: 229, pannebånd: 79 };
+    const prisFor = produkt => { const n = String(produkt).toLowerCase().replace(/\s*\([^()]*\)$/, '').replace(/\s+(herre|dame|unisex)$/, '').replace(/[^a-zæøå]/g, ''); return PRIS[({ ziphoodie: 'zip' })[n] || n] || 0; };
+    const produkter = [];
+    STANDARDPLAGG.forEach(([produkt, kjonn, farger, storrelser, egennavn, fil]) => farger.forEach(farge => produkter.push({
+      key: produkt + ' | ' + farge, produkt, kjonn: ({ dame: 'Dame', herre: 'Herre' })[kjonn] || 'Unisex', variant: farge, farge, backprint: '', logo: '',
+      pris: 0, storrelser, egennavn, lenke: '',
+      bilde: fil ? 'https://frostlinenorge.no/plagg/' + fil + '-' + farge.toLowerCase() + '.jpg?v=6' : ''
+    })));
+    const frist = new Date(Date.now() + 14 * 864e5); frist.setHours(0, 0, 0, 0);
+    const faktura2 = new Date(frist.getTime() + 45 * 864e5);
+    const gruppe = { id: 'eksempel', navn: 'Eksempelgruppe 2027', kjonn: '', crNavn: '', crMobil: '', apen: true, fristUte: false, frist: frist.toISOString() };
+    // Oppdiktede personer, så klesansvarligs oversikt har noe å vise: Nordmann-familien med numre som
+    // ikke er mobilnumre (Mathilde, 2026-12-16: «enda mer fake navn og fake tlf nr», «Ola normann, kari
+    // normann»). Egennavnet er etternavnet.
+    const l = (key, storrelse, egennavn, antall) => ({ key, storrelse, egennavn: egennavn || '', antall: antall || 1 });
+    const N = 'NORDMANN';
+    const START = [
+      ['Ola Nordmann', '11111111', true, [l('Zip-hoodie | Navy', 'L', N), l('Bukse herre | Navy', 'L'), l('Pannebånd | Hvit', 'One size')]],
+      ['Per Nordmann', '22222222', true, [l('Hoodie | Grey', 'L', N), l('Shorts herre | Navy', 'L'), l('Bokser | Svart', 'M', '', 2)]],
+      ['Lise Nordmann', '33333333', false, [l('Zip-hoodie | Grey', 'M', N), l('Crewneck | Navy', 'M'), l('Truse | Svart', 'S')]],
+      ['Pål Nordmann', '44444444', false, [l('Zip-hoodie | Navy', 'XL', N), l('T-skjorte | Hvit', 'XL'), l('Singlet | Hvit', 'L')]],
+      ['Ida Nordmann', '55555555', true, [l('Hoodie | Navy', 'M', N), l('Longsleeve dame | Hvit', 'M'), l('Shorts dame | Grey', 'S')]],
+      ['Espen Nordmann', '66666666', false, [l('Zip-hoodie | Grey', 'L', N), l('Bukse herre | Grey', 'L')]],
+      ['Nora Nordmann', '77777777', true, [l('Zip-hoodie | Navy', 'XS', N), l('Crewneck | Grey', 'S'), l('Pannebånd | Navy', 'One size')]],
+      ['Jens Nordmann', '88888888', false, [l('Hoodie | Grey', 'M', N), l('Longsleeve | Hvit', 'M'), l('Pannebånd | Svart', 'One size')]]
+    ].map(([navn, mobil, betalt, linjer], i) => ({ ordreId: 'EKS-00' + (i + 1), tid: new Date(Date.now() - (8 - i) * 36e5).toISOString(), navn, mobil, betalt, kommentar: '', status: 'AKTIV', eksempel: true, linjer }));
+    const NOKKEL = 'frostline-eksempel-v3';
+    let ordre = lager.les(NOKKEL) || START;
+    let rekkefolge = '';
     const lagre = () => lager.skriv(NOKKEL, ordre);
-    const vent = v => new Promise(ok => setTimeout(() => ok(v), 200));
-    const demoKjonn = () => (location.hash === '#dame' || location.hash === '#klesansvarlig-dame') ? 'dame' : 'herre';
-
+    const vent = v => new Promise(ok => setTimeout(() => ok(v), 150));
+    const lik = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const nyId = () => 'EKS-' + (101 + ordre.filter(x => !x.eksempel).length);
+    const medPris = x => {
+      const linjer = x.linjer.map(y => { const p = produkter.find(z => z.key === y.key) || { produkt: y.key, variant: '' }, pris = prisFor(p.produkt); return { produkt: p.produkt, variant: p.variant, storrelse: y.storrelse, egennavn: y.egennavn, antall: y.antall, pris, sum: pris * y.antall }; });
+      return Object.assign({}, x, { linjer, sum: linjer.reduce((a, y) => a + y.sum, 0) });
+    };
+    const somNye = linjer => linjer.map(y => ({ key: y.key, storrelse: y.storrelse, egennavn: String(y.egennavn || '').toUpperCase(), antall: y.antall || 1 }));
     return {
       demo: true,
-      demoKjonn,
-      parametre: async () => ({ gruppe: 'bavaria', cr: location.hash.startsWith('#klesansvarlig') ? 'demo' : '' }),
-      side: (g, pw) => String(pw || '').trim().toLowerCase() !== DEMO_PASSORD
-        ? vent({ ok: false, krevPassord: true, feil: pw ? 'Feil passord. Spør klesansvarlig.' : undefined })
-        : vent({ ok: true, gruppe: lagGruppe(demoKjonn()), produkter: produkterFor(demoKjonn()).map(p => { const k = Object.assign({}, p); delete k.pris; return k; }) }),
-      bilde: (g, ref) => Promise.resolve('bilder/' + ref),
+      eksempel: true,
+      NOKLER: [NOKKEL, 'frostline-eksempel-v1', 'frostline-eksempel-v2', 'frostline-utkast:eksempel', 'frostline-pw:eksempel'],
+      parametre: async () => ({ gruppe: 'eksempel', cr: location.hash === '#klesansvarlig' ? 'eksempel' : '' }),
+      side: () => vent({ ok: true, gruppe, produkter }),
+      bilde: (g, ref) => Promise.resolve(ref),
       send: data => {
         const mobil = normMobil(data.mobil);
         if (!mobil) return vent({ ok: false, feil: 'Skriv inn et gyldig mobilnummer med 8 siffer.' });
@@ -840,42 +924,115 @@ body.zoom-apen { overflow: hidden; }
         if (tidligere.some(x => x.betalt)) return vent({ ok: false, feil: 'Bestillingen på dette nummeret er allerede betalt. Ta kontakt med klesansvarlig hvis du vil endre den.' });
         if (tidligere.length && !data.erstatt) return vent({ ok: false, finnes: true });
         tidligere.forEach(x => { x.status = 'ERSTATTET'; });
-        const linjer = data.linjer.map(x => l(x.key, x.storrelse, (x.egennavn || '').toUpperCase(), x.antall));
-        const ny = o('D-' + (200 + ordre.length), data.navn.trim(), mobil, false, linjer, data.kommentar);
-        ordre.push(ny); lagre();
-        return vent({ ok: true, ordreId: ny.ordreId, erstattet: tidligere.length > 0, gruppe: lagGruppe(demoKjonn()) });
+        const ordreId = nyId();
+        ordre.push({ ordreId, tid: new Date().toISOString(), navn: String(data.navn || '').trim(), mobil, betalt: false, kommentar: data.kommentar || '', status: 'AKTIV', linjer: somNye(data.linjer) });
+        lagre();
+        return vent({ ok: true, ordreId, erstattet: tidligere.length > 0, sum: 0, gruppe });
       },
-      cr: () => vent({ ok: true, navnerekkefolge: demoRekkefolge, gruppe: lagGruppe(demoKjonn()), apenFlagg: true, deltakerlenke: 'https://frostlinenorge.no/bestilling?g=3f9a1c7e02bd', passord: DEMO_PASSORD, produkter: produkterFor(demoKjonn()), bestillinger: ordre.filter(x => x.status === 'AKTIV') }),
-      betalt: (g, k, id, b) => { const x = ordre.find(y => y.ordreId === id); if (x) { x.betalt = b; x.betaltBelop = b ? x.sum : 0; } lagre(); return vent({ ok: true }); },
-      crEndre: (g, k, id, inn) => {
-        const x = ordre.find(y => y.ordreId === id && y.status === 'AKTIV');
-        if (!x) return vent({ ok: false, feil: 'Fant ikke bestillingen. Trykk «Oppdater».' });
-        const belop = x.betalt ? (x.betaltBelop || x.sum) : 0;
-        x.status = 'ERSTATTET';
-        const ny = o('D-' + (200 + ordre.length), x.navn, x.mobil, x.betalt, inn.linjer.map(y => l(y.key, y.storrelse, (y.egennavn || '').toUpperCase(), y.antall)), inn.kommentar);
-        ny.betaltBelop = belop; ny.endret = new Date().toISOString();
-        ordre.push(ny); lagre();
-        return vent({ ok: true, ordreId: ny.ordreId, sum: ny.sum, betalt: ny.betalt, betaltBelop: belop, differanse: ny.betalt ? ny.sum - belop : 0 });
-      },
-      slett: (g, k, id) => { const x = ordre.find(y => y.ordreId === id); if (x) x.status = 'SLETTET'; lagre(); return vent({ ok: true }); },
-      apen: () => vent({ ok: true }),
-      rekkefolge: (g, k, t) => { demoRekkefolge = String(t || ''); return vent({ ok: true, navnerekkefolge: demoRekkefolge }); },
       min: (g, pw, mobil, navn) => {
-        const lik = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
         const x = ordre.find(y => y.status === 'AKTIV' && y.mobil === normMobil(mobil) && lik(y.navn) === lik(navn));
         if (!x) return vent({ ok: false, feil: 'Fant ingen bestilling med det navnet og mobilnummeret. Skriv navnet slik du skrev det da du bestilte.' });
         if (x.betalt) return vent({ ok: false, feil: 'Bestillingen din er allerede betalt. Ta kontakt med klesansvarlig hvis du vil endre den.' });
-        return vent({ ok: true, ordreId: x.ordreId, navn: x.navn, mobil: x.mobil, kommentar: x.kommentar || '', linjer: x.linjer.map(l => ({ key: l.produkt + ' | ' + l.variant, storrelse: l.storrelse, egennavn: l.egennavn, antall: l.antall })) });
+        return vent({ ok: true, ordreId: x.ordreId, navn: x.navn, mobil: x.mobil, kommentar: x.kommentar, linjer: x.linjer });
       },
+      // Klesansvarligs oversikt (#klesansvarlig), med prisene.
+      cr: () => vent({ ok: true, gruppe, apenFlagg: gruppe.apen, deltakerlenke: 'https://frostlinenorge.no/eksempel', passord: 'russ2027', navnerekkefolge: rekkefolge,
+        produkter: produkter.map(p => Object.assign({}, p, { pris: prisFor(p.produkt) })), bestillinger: ordre.filter(x => x.status === 'AKTIV').map(medPris),
+        faktura2: faktura2.toISOString(), minimumPerTrykk: 0, trykk: [] }),
+      betalt: (g, k, id, b) => { const x = ordre.find(y => y.ordreId === id); if (x) { x.betalt = b; x.betaltBelop = b ? medPris(x).sum : 0; } lagre(); return vent({ ok: true }); },
+      slett: (g, k, id) => { const x = ordre.find(y => y.ordreId === id); if (x) x.status = 'SLETTET'; lagre(); return vent({ ok: true }); },
+      apen: (g, k, a) => { gruppe.apen = !!a; return vent({ ok: true }); },
+      rekkefolge: (g, k, t) => { rekkefolge = String(t || ''); return vent({ ok: true, navnerekkefolge: rekkefolge }); },
+      crEndre: (g, k, id, inn) => {
+        const x = ordre.find(y => y.ordreId === id && y.status === 'AKTIV');
+        if (!x) return vent({ ok: false, feil: 'Fant ikke bestillingen. Trykk «Oppdater».' });
+        const belop = x.betalt ? (x.betaltBelop || medPris(x).sum) : 0;
+        x.status = 'ERSTATTET';
+        const ny = Object.assign({}, x, { ordreId: nyId(), status: 'AKTIV', eksempel: false, kommentar: inn.kommentar || '', linjer: somNye(inn.linjer), betaltBelop: belop, endret: new Date().toISOString() });
+        ordre.push(ny); lagre();
+        const sum = medPris(ny).sum;
+        return vent({ ok: true, ordreId: ny.ordreId, sum, betalt: ny.betalt, betaltBelop: belop, differanse: ny.betalt ? sum - belop : 0 });
+      }
     };
   }
 
   /* ---------------- Tilstand ---------------- */
   const S = { gruppeId: '', kode: '', passord: '', gruppe: null, produkter: [], plagg: [], bilder: {}, kurv: [], erstatt: false, sisteBestilling: null, cr: null, filter: 'alle' };
 
+  /* PC: handlekurven (2026-12-27). Bestillingen åpnes fra ikonet øverst til høyre, og navn og
+     mobil flyttes nederst i den. Mobil og nettbrett er som før. */
+  const PC = window.matchMedia('(min-width: 1000px)');
+  let bobleTid = 0;
+  const iHandlekurv = () => PC.matches && !$('bestill').hidden && !$('kurv-seksjon').hidden;
+  function plasserNavn() {
+    const deg = $('seksjon-deg'), sjekk = $('kurv-navnsjekk'), del = $('kurv-seksjon').querySelector('.send-del');
+    if (PC.matches && !$('kurv-seksjon').hidden) {
+      del.insertBefore(deg, $('skjema-feil')); del.insertBefore(sjekk, $('skjema-feil'));
+      $('kurv-seksjon').insertBefore($('endrer'), $('kurv-seksjon').querySelector('.kurv'));
+    } else {
+      lukkKurv();
+      $('bestill').insertBefore(deg, $('trykkvalg-seksjon')); $('kurv-seksjon').insertBefore(sjekk, del);
+      deg.querySelector('.endre-del').append($('endrer'));
+    }
+    oppdaterKurvikon();
+  }
+  function oppdaterKurvikon() {
+    const n = S.kurv ? kurvAntall() : 0, vis = iHandlekurv();
+    $('kurvikon-rad').hidden = !vis;
+    $('hent-lenke').parentElement.hidden = !!(S.tv || S.crEndrer || S.erstatt);
+    $('kurvikon').classList.toggle('har', n > 0);
+    $('kurvikon').setAttribute('aria-label', n ? 'Handlekurv, ' + n + ' plagg' : 'Handlekurv, tom');
+    $('kurvikon-tall').hidden = !n; $('kurvikon-tall').textContent = n || '';
+    if (!vis || !n) $('kurvboble').hidden = true;
+  }
+  // Det som ligger bak den åpne kurven: kan ikke nås med tastaturet.
+  const bakKurven = () => [...$('bestill').children].filter(x => x !== $('kurv-seksjon') && x !== $('kurv-slor'))
+    .concat($('kurvikon-rad'), $('demo'), document.querySelector('.topp'));
+  function apneKurv(felt) {
+    if (!iHandlekurv()) return;
+    if (!document.body.classList.contains('kurv-apen')) {
+      // Rullefeltet forsvinner når bakgrunnen låses; samme bredde som luft, så siden ikke hopper.
+      const rot = document.documentElement, bredde = window.innerWidth - rot.clientWidth;
+      rot.style.overflow = 'hidden'; rot.style.paddingRight = bredde > 0 ? bredde + 'px' : '';
+    }
+    $('kurvboble').hidden = true; $('kurv-slor').hidden = false; document.body.classList.add('kurv-apen');
+    $('kurvikon').setAttribute('aria-expanded', 'true');
+    $('kurv-seksjon').setAttribute('role', 'dialog'); $('kurv-seksjon').setAttribute('aria-modal', 'true');
+    bakKurven().forEach(x => { x.inert = true; });
+    $('kurv-seksjon').scrollTop = 0;
+    (felt || $('kurv-lukk')).focus({ preventScroll: !felt });
+  }
+  function lukkKurv() {
+    const varApen = document.body.classList.contains('kurv-apen');
+    document.body.classList.remove('kurv-apen'); $('kurv-slor').hidden = true;
+    $('kurvikon').setAttribute('aria-expanded', 'false');
+    $('kurv-seksjon').removeAttribute('role'); $('kurv-seksjon').removeAttribute('aria-modal');
+    bakKurven().forEach(x => { x.inert = false; });
+    document.documentElement.style.overflow = ''; document.documentElement.style.paddingRight = '';
+    if (varApen && iHandlekurv()) $('kurvikon').focus({ preventScroll: true });
+  }
+  // Til bestillingen: handlekurven på PC, rulling på mobil.
+  function visBestillingen(valg) { if (iHandlekurv()) apneKurv(); else $('kurv-seksjon').scrollIntoView(valg); }
+  function visBoble(navn) {
+    if (!iHandlekurv()) return;
+    const ikon = $('kurvikon'); ikon.classList.remove('puls'); void ikon.offsetWidth; ikon.classList.add('puls');
+    // Boblen forklarer ikonet første gang. Etterpå holder tallet på ikonet og linjen på plagget.
+    if (S.kurv.length > 1) { $('kurvboble').hidden = true; return; }
+    $('kurvboble').replaceChildren(el('b', { text: navn + ' lagt i handlekurven' }), 'Åpne den når du er ferdig, og ' + (S.tv || S.crEndrer ? 'lagre.' : 'send bestillingen.'));
+    $('kurvboble').hidden = false; clearTimeout(bobleTid); bobleTid = setTimeout(() => { $('kurvboble').hidden = true; }, 4500);
+  }
+  PC.addEventListener('change', () => { if (S.plagg) { byggPlagg(); tegnVarer(); } plasserNavn(); (S.plagg || []).forEach(pl => oppdaterLagtTil(pl, false)); });
+  $('kurvikon').addEventListener('click', () => apneKurv());
+  $('kurv-lukk').addEventListener('click', lukkKurv);
+  $('kurv-slor').addEventListener('click', lukkKurv);
+  $('hent-lenke').addEventListener('click', () => apneKurv($('navn')));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('kurv-apen') && $('dialog').hidden && $('zoom').hidden) lukkKurv();
+  }, true);
+
   function visKun(id) {
     ['laster', 'feilside', 'passord', 'bestill', 'takk', 'cr'].forEach(v => { $(v).hidden = v !== id; });
-    oppdaterKurvlinje();
+    oppdaterKurvlinje(); lukkKurv(); plasserNavn();
     window.scrollTo(0, 0);
   }
   function visFeil(tekst) { $('feilside').textContent = tekst; visKun('feilside'); }
@@ -889,7 +1046,15 @@ body.zoom-apen { overflow: hidden; }
     const kort = Object.keys(p).find(k => /^[a-z0-9]{4,16}$/i.test(k) && !p[k] && !['g', 'gruppe', 'cr'].includes(k));
     S.gruppeId = String(p.g || p.gruppe || kort || '').trim();
     S.kode = String(p.cr || '').trim();
-    if (api.demo) {
+    if (api.eksempel) {
+      $('demo').hidden = false;
+      const seSom = (tekst, cr) => el('button', { type: 'button', 'aria-pressed': String(!!S.kode === cr),
+        onclick: () => { if (cr) location.hash = 'klesansvarlig'; else { history.replaceState(null, '', location.pathname + location.search); start(); } } }, tekst);
+      $('demo').querySelector('.indre').replaceChildren(
+        el('span', { text: 'Eksempel på bestillingsskjemaet. Prøv gjerne: ingenting du gjør her blir sendt.' }),
+        el('span', { class: 'bytt', 'aria-label': 'Se som' }, seSom('Deltaker', false), seSom('Klesansvarlig', true)),
+        el('button', { type: 'button', text: 'Start på nytt', onclick: () => { api.NOKLER.forEach(k => lager.slett(k)); history.replaceState(null, '', location.pathname + location.search); location.reload(); } }));
+    } else if (api.demo) {
       $('demo').hidden = false;
       $('demo-deltaker').setAttribute('aria-pressed', String(!S.kode));
       $('demo-cr').setAttribute('aria-pressed', String(!!S.kode));
@@ -965,16 +1130,25 @@ body.zoom-apen { overflow: hidden; }
   function byggPlagg() {
     const per = new Map();
     S.produkter.forEach(p => { if (!per.has(p.produkt)) per.set(p.produkt, []); per.get(p.produkt).push(p); });
-    S.plagg = [...per.entries()].map(([navn, varianter], i) => {
+    // PC: ett kort per farge, grå først, så navy, og de andre i katalogens rekkefølge.
+    const FARGE_FORST = ['Grey', 'Navy', 'Hvit', 'Svart'], rf = f => { const i = FARGE_FORST.indexOf(f); return i < 0 ? 9 : i; };
+    const kort = [];
+    per.forEach((varianter, navn) => {
+      const farger = PC.matches ? [...new Set(varianter.map(v => v.farge || ''))].sort((a, b) => rf(a) - rf(b)) : [];
+      if (farger.length > 1) farger.forEach(f => kort.push([navn, varianter.filter(v => (v.farge || '') === f), f]));
+      else kort.push([navn, varianter, '']);
+    });
+    S.plagg = kort.map(([navn, varianter, farge], i) => {
       const dims = DIMS.map(([k, etikett, tom]) => ({ k, etikett, tom, verdier: [...new Set(varianter.map(v => v[k]).filter(Boolean))] }))
         .filter(d => d.verdier.length > 0);
-      const pl = { i, navn, varianter, dims, valg: {}, valgt: null, str: '', antall: 1, egennavn: '' };
+      const pl = { i, navn, farge, varianter, dims, valg: {}, valgt: null, str: '', antall: 1, egennavn: '' };
       nullstillValg(pl);
       return pl;
     });
     // Dame- og herreutgaven av samme plagg (bukse, shorts, longsleeve) står sammen, med gruppens
-    // eget kjønn først, så unisex, så det andre (2026-12-02).
-    const grunn = n => String(n).replace(/\s+(dame|herre)$/i, '').toLowerCase();
+    // eget kjønn først, så unisex, så det andre (2026-12-02). Lengden i parentes teller ikke, så
+    // «Bukse dame (long)» står sammen med de andre buksene (2026-12-23).
+    const grunn = n => String(n).replace(/\s*\([^()]*\)$/, '').replace(/\s+(dame|herre)$/i, '').toLowerCase();
     const forst = new Map(); S.plagg.forEach((pl, i) => { if (!forst.has(grunn(pl.navn))) forst.set(grunn(pl.navn), i); });
     const eget = String((S.gruppe && S.gruppe.kjonn) || '').toLowerCase();
     const rang = pl => { const k = String(pl.varianter[0].kjonn || '').toLowerCase(); return k === eget ? 0 : k === 'dame' || k === 'herre' ? 2 : 1; };
@@ -1030,7 +1204,7 @@ body.zoom-apen { overflow: hidden; }
   }
 
   function tegnVarer() {
-    const rot = $('varer'); rot.textContent = '';
+    const rot = $('varer'); rot.textContent = ''; let ledig = null;
     S.plagg.forEach(pl => {
       const bilde = el('div', { class: 'vare-bilde' });
       const valgtTekst = el('p', { class: 'valgt-tekst' });
@@ -1041,7 +1215,8 @@ body.zoom-apen { overflow: hidden; }
       // Gruppe uten logo: et plagg uten bilde får ingen bildeboks («Bilde kommer» kommer aldri).
       pl.utenBilde = !!(S.gruppe && S.gruppe.utenLogo) && !pl.varianter.some(v => v.bilde);
 
-      const deler = [el('h3', { text: pl.navn }), el('span', { class: 'kjonn-merke', text: pl.varianter[0].kjonn || 'Unisex' })];
+      const deler = [el('h3', { text: pl.navn + (pl.farge ? ' · ' + pl.farge : '') }), el('span', { class: 'kjonn-merke', text: pl.varianter[0].kjonn || 'Unisex' })];
+      if (plaggPris(pl)) deler.push(el('span', { class: 'pris-merke', text: plaggPris(pl) }));
       // Hva gjengen har bestilt av hvert trykk på dette plagget (alle farger telles sammen), mot
       // minimumet per trykk, rett på kortet. Bare antall, ingen navn (2026-12-03).
       pl.dom.gjeng = el('div', { class: 'gjeng-antall' });
@@ -1087,10 +1262,20 @@ body.zoom-apen { overflow: hidden; }
       deler.push(feil, pl.dom.lagtTil);
 
       const tekst = el('div', { class: 'vare-tekst' }, deler);
-      rot.append(pl.utenBilde ? el('article', { class: 'vare uten-bilde', 'aria-label': pl.navn }, tekst)
-        : el('article', { class: 'vare', 'aria-label': pl.navn }, bilde, tekst));
+      const navn = pl.navn + (pl.farge ? ', ' + pl.farge : '');
+      const kort = pl.utenBilde ? el('article', { class: 'vare uten-bilde', 'aria-label': navn }, tekst)
+        : el('article', { class: 'vare', 'aria-label': navn }, bilde, tekst);
+      kort.classList.toggle('med-farge', !!pl.farge);
+      // To i bredden: et par står alltid på samme rad. Et plagg uten nabo står midt på raden.
+      if (PC.matches) {
+        const forste = pl.farge && S.plagg.find(x => x.navn === pl.navn) === pl;
+        if (forste && ledig) { ledig.classList.add('alene'); ledig = null; }
+        ledig = ledig ? null : kort;
+      }
+      rot.append(kort);
       oppdaterVare(pl);
     });
+    if (PC.matches && ledig) ledig.classList.add('alene');
   }
 
   // Antall bestilt per trykk på dette plagget: grønt når minimumet er nådd, rødt med antallet når
@@ -1194,7 +1379,7 @@ body.zoom-apen { overflow: hidden; }
       [...chips.children].forEach(c => c.setAttribute('aria-pressed', String(c.dataset.verdi === pl.valg[k])));
     });
     const vis = pl.dims.some(d => d.verdier.length > 1);
-    pl.dom.valgtTekst.textContent = v && vis ? 'Valgt: ' + v.variant : '';
+    pl.dom.valgtTekst.textContent = v && vis ? 'Valgt: ' + v.variant + (/^fra /.test(plaggPris(pl)) && Number(v.pris) > 0 ? ' · ' + kr(v.pris) : '') : '';
     if (v && v.lenke) pl.dom.valgtTekst.append(' ', el('a', { href: v.lenke, target: '_blank', rel: 'noopener' }, 'Se produktet ↗'));
     // Minimum per trykk (plagg + logo + backprint, alle farger): hvor langt gruppen har kommet.
     const storrelser = v ? v.storrelser : pl.varianter[0].storrelser;
@@ -1229,27 +1414,39 @@ body.zoom-apen { overflow: hidden; }
     if (pl.dom.egennavnInput) { pl.egennavn = ''; pl.dom.egennavnInput.value = ''; }
     nullstillValg(pl);
     oppdaterVare(pl); tegnKurv(); lagreUtkast();
-    oppdaterLagtTil(pl, true);
+    oppdaterLagtTil(pl, true); visBoble(pl.navn);
     const kl = $('kurvlinje'); kl.classList.remove('puls'); void kl.offsetWidth; kl.classList.add('puls');
   }
 
   function oppdaterLagtTil(pl, ny) {
     if (!pl.dom || !pl.dom.lagtTil) return;
-    const n = S.kurv.filter(l => produktFor(l.key)?.produkt === pl.navn).reduce((a, l) => a + l.antall, 0);
+    const n = S.kurv.filter(l => { const p = produktFor(l.key); return p && p.produkt === pl.navn && (!pl.farge || p.farge === pl.farge); }).reduce((a, l) => a + l.antall, 0);
     const t = pl.dom.lagtTil;
-    t.textContent = n ? '✓ ' + n + ' ' + pl.navn.toLowerCase() + ' i bestillingen. Vil du ha flere? Velg på nytt og trykk «Legg til».' : '';
+    t.textContent = n && PC.matches ? '✓ ' + n + ' ' + pl.navn.toLowerCase() + ' i handlekurven' : n ? '✓ ' + n + ' ' + pl.navn.toLowerCase() + ' i bestillingen. Vil du ha flere? Velg på nytt og trykk «Legg til».' : '';
     t.classList.remove('ny');
     if (ny && n) { void t.offsetWidth; t.classList.add('ny'); }
   }
 
   const produktFor = key => S.produkter.find(p => p.key === key);
   const kurvAntall = () => S.kurv.reduce((a, l) => a + l.antall, 0);
+  // Prisene i medlemmets eget skjema (2026-12-14, Mathilde: «Add priser i individuelt
+  // bestillingsskjema»): gruppens egne priser, de samme som klesansvarlig og bilaget viser.
+  // Serveren regner fortsatt summen selv. Gir serveren ingen priser (Google-versjonen), vises ingen.
+  const prisPa = key => { const p = produktFor(key); return p && Number(p.pris) > 0 ? Number(p.pris) : 0; };
+  const kurvSum = kurv => (kurv || S.kurv).reduce((a, l) => a + prisPa(l.key) * l.antall, 0);
+  function plaggPris(pl) {
+    const ps = pl.varianter.map(v => Number(v.pris) || 0).filter(x => x > 0);
+    if (!ps.length) return '';
+    const min = Math.min(...ps);
+    return min === Math.max(...ps) ? kr(min) : 'fra ' + kr(min);
+  }
 
-  function linjeElement(produkt, variant, storrelse, egennavn, antall, fjern) {
+  function linjeElement(produkt, variant, storrelse, egennavn, antall, fjern, pris) {
     return el('li', null,
       el('div', null,
         el('div', { class: 'linje-tittel' }, produkt + ' · ' + storrelse + (antall > 1 ? ' × ' + antall : '')),
-        el('div', { class: 'linje-detalj', text: variant + (egennavn ? ' · «' + egennavn + '»' : '') })
+        el('div', { class: 'linje-detalj', text: variant + (egennavn ? ' · «' + egennavn + '»' : '') }),
+        pris > 0 ? el('div', { class: 'linje-pris', text: antall > 1 ? antall + ' × ' + kr(pris) + ' = ' + kr(antall * pris) : kr(pris) }) : null
       ),
       fjern ? el('button', { type: 'button', class: 'fjern', 'aria-label': 'Fjern ' + produkt, onclick: fjern }, '×') : el('span')
     );
@@ -1260,12 +1457,17 @@ body.zoom-apen { overflow: hidden; }
     if (!S.kurv.length) ul.append(el('li', null, el('span', { class: 'tom' }, 'Ingen plagg ennå.')));
     S.kurv.forEach((l, i) => {
       const p = produktFor(l.key);
-      ul.append(linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall, () => { S.kurv.splice(i, 1); tegnKurv(); lagreUtkast(); }));
+      ul.append(linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall, () => { S.kurv.splice(i, 1); tegnKurv(); lagreUtkast(); }, prisPa(l.key)));
     });
+    const sum = kurvSum();
+    $('kurv-sum').hidden = !sum;
+    $('kurv-sum-tekst').textContent = S.tv ? 'Nye plagg til sammen' : 'Totalt';
+    $('kurv-sum-belop').textContent = sum ? kr(sum) : '';
     const n = kurvAntall();
     const sendTekst = S.crEndrer ? 'Lagre endringen' : S.tv ? 'Lagre trykkvalg' : S.erstatt ? 'Send endret bestilling' : 'Send bestilling';
     if (S.crEndrer) tegnCrEndrer();
     $('send-knapp').textContent = n ? sendTekst + (S.tv ? ' (+' + n + ' nye plagg)' : ' (' + n + ' plagg)') : sendTekst;
+    if (S.tv) $('trykkvalg-lagre').textContent = $('send-knapp').textContent;
     S.plagg.forEach(pl => oppdaterLagtTil(pl, false));
     oppdaterKurvlinje();
     navnsjekkKurv();
@@ -1279,22 +1481,28 @@ body.zoom-apen { overflow: hidden; }
     const s = navnelisteSjekk_(navn, S.kurv);
     let tekst = '';
     if (s.skrivefeil.length) tekst = 'Sjekk stavingen: ' + s.skrivefeil.map(x => '«' + x.egennavn + '» ligner etternavnet ditt (' + x.etternavn + '), men er ikke skrevet likt').join('; ') + '. Bare et egennavn som er skrevet helt likt etternavnet ditt kommer på navnelisten.';
-    else if (navn.length >= 2 && s.status === 'uten-etternavn') tekst = 'Skriv fullt navn med etternavn øverst. Navnelisten bruker egennavnet som er likt etternavnet ditt.';
+    else if (navn.length >= 2 && s.status === 'uten-etternavn') tekst = 'Skriv fullt navn med etternavn. Navnelisten bruker egennavnet som er likt etternavnet ditt.';
     else if (navn.length >= 2 && s.status === 'utenfor') tekst = 'Ingen av egennavnene er likt etternavnet ditt, så du kommer ikke på navnelisten. Det er greit hvis det er meningen.';
     boks.textContent = tekst; boks.hidden = !tekst;
   }
 
   function oppdaterKurvlinje() {
+    oppdaterKurvikon();
     const vis = !$('bestill').hidden && S.kurv.length > 0;
     $('kurvlinje').hidden = !vis;
     document.body.classList.toggle('har-kurv', vis);
-    if (vis) $('kl-antall').textContent = kurvAntall() + ' plagg valgt';
+    if (vis) {
+      $('kl-antall').textContent = kurvAntall() + ' plagg valgt';
+      if (kurvSum()) $('kl-antall').append(el('span', { class: 'kl-sum', text: kr(kurvSum()) }));
+    }
   }
 
-  $('kl-knapp').addEventListener('click', () => $('kurv-seksjon').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  $('kl-knapp').addEventListener('click', () => visBestillingen({ behavior: 'smooth', block: 'start' }));
   ['navn', 'mobil', 'kommentar'].forEach(id => $(id).addEventListener('input', lagreUtkast));
   $('navn').addEventListener('input', navnsjekkKurv);
+  ['navn', 'mobil'].forEach(id => $(id).addEventListener('input', () => { $('skjema-feil').textContent = ''; }));
   $('send-knapp').addEventListener('click', () => sendInn(S.erstatt));
+  $('trykkvalg-lagre').addEventListener('click', () => lagreTrykkvalg());
 
   async function sendInn(erstatt) {
     if (S.crEndrer) return lagreCrEndring();
@@ -1302,8 +1510,8 @@ body.zoom-apen { overflow: hidden; }
     const feil = $('skjema-feil'); feil.textContent = '';
     const navn = $('navn').value.trim();
     const mobil = normMobil($('mobil').value);
-    if (navn.length < 2) { feil.textContent = 'Skriv inn fullt navn øverst på siden.'; $('navn').focus(); return; }
-    if (!mobil) { feil.textContent = 'Skriv inn mobilnummeret ditt (8 siffer) øverst på siden.'; $('mobil').focus(); return; }
+    if (navn.length < 2) { feil.textContent = 'Skriv inn fullt navn.'; $('navn').focus(); return; }
+    if (!mobil) { feil.textContent = 'Skriv inn mobilnummeret ditt (8 siffer).'; $('mobil').focus(); return; }
     if (!S.kurv.length) { feil.textContent = 'Legg til minst ett plagg først.'; return; }
     const knapp = $('send-knapp'); knapp.disabled = true; knapp.textContent = 'Sender …';
     let svar;
@@ -1324,7 +1532,7 @@ body.zoom-apen { overflow: hidden; }
       return;
     }
     if (!svar.ok) { feil.textContent = svar.feil || 'Noe gikk galt. Prøv igjen.'; return; }
-    S.sisteBestilling = { navn, mobil, kommentar: $('kommentar').value, kurv: S.kurv.slice(), ordreId: svar.ordreId, erstattet: svar.erstattet, gruppe: svar.gruppe || S.gruppe };
+    S.sisteBestilling = { navn, mobil, kommentar: $('kommentar').value, kurv: S.kurv.slice(), ordreId: svar.ordreId, erstattet: svar.erstattet, gruppe: svar.gruppe || S.gruppe, sum: kurvSum() ? Number(svar.sum) || kurvSum() : 0 };
     lager.slett('frostline-utkast:' + S.gruppeId);
     visTakk();
   }
@@ -1335,8 +1543,9 @@ body.zoom-apen { overflow: hidden; }
     $('takk-tittel').textContent = 'Takk, ' + fornavn(b.navn) + '!';
     $('takk-tekst').textContent = (b.erstattet ? 'Bestillingen din er oppdatert' : 'Bestillingen din er registrert') + ' (nr. ' + b.ordreId + '). Ta gjerne et skjermbilde.';
     const ul = $('takk-linjer'); ul.textContent = '';
-    b.kurv.forEach(l => { const p = produktFor(l.key); ul.append(linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall)); });
-    $('takk-betaling').textContent = (g.crNavn || 'Klesansvarlig') + ' gir beskjed om beløp og betaling.';
+    b.kurv.forEach(l => { const p = produktFor(l.key); ul.append(linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall, null, prisPa(l.key))); });
+    $('takk-sum').hidden = !b.sum; $('takk-sum-belop').textContent = b.sum ? kr(b.sum) : '';
+    $('takk-betaling').textContent = (g.crNavn || 'Klesansvarlig') + (b.sum ? ' gir beskjed om betaling.' : ' gir beskjed om beløp og betaling.');
     visKun('takk');
   }
 
@@ -1365,7 +1574,7 @@ body.zoom-apen { overflow: hidden; }
     e.textContent = 'Du endrer bestilling nr. ' + svar.ordreId + '. Legg til, fjern eller bytt plagg, og trykk «Send endret bestilling». Da erstattes den gamle.' +
       (borte ? ' ' + borte + ' plagg finnes ikke lenger og er tatt ut. Velg dem på nytt.' : '');
     tegnKurv(); lagreUtkast();
-    $('kurv-seksjon').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    visBestillingen({ behavior: 'smooth', block: 'start' });
   }
   $('hent-min').addEventListener('click', hentMin);
   // Under trykkvalget: den som ikke bestilte sist, bestiller som vanlig.
@@ -1373,7 +1582,7 @@ body.zoom-apen { overflow: hidden; }
   $('runde-fortsett').addEventListener('click', () => { settRundeVisning('hent'); $('navn').focus(); });
   $('runde-ny').addEventListener('click', () => {
     settRundeVisning(true); tegnVarer(); tegnKurv(); hentBilder();
-    $('seksjon-deg').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    (iHandlekurv() ? $('seksjon-plagg') : $('seksjon-deg')).scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   $('endre-knapp').addEventListener('click', () => {
@@ -1385,7 +1594,7 @@ body.zoom-apen { overflow: hidden; }
     S.kurv = b.kurv.slice(); S.erstatt = true; settRundeVisning(true);
     $('navn').value = b.navn; $('mobil').value = mobilTekst(b.mobil); $('kommentar').value = b.kommentar || '';
     tegnKurv(); lagreUtkast(); visKun('bestill');
-    $('kurv-seksjon').scrollIntoView({ block: 'start' });
+    visBestillingen({ block: 'start' });
   });
   $('ny-knapp').addEventListener('click', () => {
     S.kurv = []; S.erstatt = false; $('endrer').hidden = true; $('hent-min-feil').textContent = '';
@@ -1416,6 +1625,7 @@ body.zoom-apen { overflow: hidden; }
     $('seksjon-deg').hidden = m === 'start';
     $('seksjon-plagg').hidden = m !== 'alt'; $('kurv-seksjon').hidden = m !== 'alt';
     $('bestill').classList.toggle('bare-hent', m !== 'alt');
+    plasserNavn();
     oppdaterKurvlinje();
   }
 
@@ -1444,7 +1654,7 @@ body.zoom-apen { overflow: hidden; }
       const e = $('endrer'); e.hidden = false;
       e.textContent = 'Du endrer bestilling nr. ' + svar.ordreId + '. Plaggene har nå logo. Legg til, fjern eller bytt plagg, og trykk «Send endret bestilling». Da erstattes den gamle.';
       tegnVarer(); tegnKurv(); lagreUtkast(); hentBilder();
-      $('kurv-seksjon').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      visBestillingen({ behavior: 'smooth', block: 'start' });
       return;
     }
     S.tv = { ordreId: svar.ordreId, navn: svar.navn, mobil: svar.mobil, betalt: svar.betalt,
@@ -1486,7 +1696,7 @@ body.zoom-apen { overflow: hidden; }
           const img = el('div', { class: 'tomt' }, v.bilde ? 'Laster …' : 'Uten bilde');
           const knapp = el('button', {
             type: 'button', class: 'bilde-flis', 'aria-pressed': String(l.valgt === v.key), 'aria-label': 'Velg trykk ' + (trykkNavn(v) || v.variant) + ' for ' + l.produkt,
-            onclick: () => { l.valgt = v.key; tegnTrykkvalg(); }
+            onclick: () => { l.valgt = v.key; $('trykkvalg-feil').textContent = ''; tegnTrykkvalg(); }
           }, img, (trykkNavn(v) || v.variant) + (finnes ? '' : ' (ikke i ' + l.storrelse + ')'));
           if (!finnes) knapp.disabled = true;
           const ramme = medLupe(knapp, l.produkt + ' · ' + (trykkNavn(v) || v.variant));
@@ -1503,27 +1713,29 @@ body.zoom-apen { overflow: hidden; }
   const trykkNavn = v => [v.logo, v.backprint].filter(Boolean).join(' · ');
 
   async function lagreTrykkvalg() {
-    const feil = $('skjema-feil'); feil.textContent = '';
+    // Feilen vises både i bestillingen og under trykkene (PC, der bestillingen ligger bak handlekurven).
+    const visFeilen = t => { $('skjema-feil').textContent = t; $('trykkvalg-feil').textContent = t; };
+    visFeilen('');
     const mangler = S.tv.linjer.filter(l => l.mangler && l.valg.length > 1 && !l.valgt);
     if (mangler.length) {
-      feil.textContent = 'Velg trykk på ' + (mangler.length === 1 ? mangler[0].produkt : mangler.length + ' plagg') + ' først.';
+      visFeilen('Velg trykk på ' + (mangler.length === 1 ? mangler[0].produkt : mangler.length + ' plagg') + ' først.'); lukkKurv();
       $('trykkvalg-seksjon').scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
     }
-    const knapp = $('send-knapp'); knapp.disabled = true; knapp.textContent = 'Lagrer …';
+    const knapper = [$('send-knapp'), $('trykkvalg-lagre')]; knapper.forEach(k => { k.disabled = true; k.textContent = 'Lagrer …'; });
     const valg = S.tv.linjer.filter(l => l.valgt).map(l => ({ id: l.id, key: l.valgt }));
     let svar;
     try { svar = await api.velgTrykk(S.gruppeId, S.passord, S.tv.mobil, S.tv.navn, valg, S.kurv); }
     catch (err) { svar = { ok: false, feil: 'Noe gikk galt: ' + err.message + '. Prøv igjen.' }; }
-    knapp.disabled = false; tegnKurv();
+    knapper.forEach(k => { k.disabled = false; }); tegnKurv();
     if (svar.krevPassord) { visPassord(svar.feil || 'Skriv inn passordet på nytt.'); return; }
-    if (!svar.ok) { feil.textContent = svar.feil || 'Noe gikk galt. Prøv igjen.'; return; }
+    if (!svar.ok) { visFeilen(svar.feil || 'Noe gikk galt. Prøv igjen.'); return; }
     const tv = S.tv;
     avsluttTrykkvalg();
     lager.slett('frostline-utkast:' + S.gruppeId);
     $('endrer').hidden = true;
     $('takk-tittel').textContent = 'Takk, ' + fornavn(tv.navn) + '!';
     $('takk-tekst').textContent = 'Trykkvalget er lagret (nr. ' + svar.ordreId + '). Ta gjerne et skjermbilde.';
-    const ul = $('takk-linjer'); ul.textContent = '';
+    const ul = $('takk-linjer'); ul.textContent = ''; $('takk-sum').hidden = true;
     (svar.linjer || []).forEach(l => ul.append(linjeElement(l.produkt, l.variant, l.storrelse, l.egennavn, l.antall)));
     $('takk-betaling').textContent = svar.differanse > 0
       ? 'Du har lagt til plagg for ' + kr(svar.differanse) + '. ' + (S.gruppe.crNavn || 'Klesansvarlig') + ' gir beskjed om mellomlegget.'
@@ -1564,6 +1776,7 @@ body.zoom-apen { overflow: hidden; }
     $('hent-min').hidden = true; $('endrer').hidden = true; $('hent-min-feil').textContent = ''; $('skjema-feil').textContent = '';
     $('cr-endrer').hidden = false;
     tegnVarer(); tegnKurv(); visKun('bestill'); hentBilder();
+    if (iHandlekurv()) apneKurv(); // PC: plaggene i bestillingen ligger bak handlekurven
   }
 
   function tegnCrEndrer() {
