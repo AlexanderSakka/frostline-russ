@@ -214,7 +214,7 @@ body.ansatt .kun-admin { display: none !important; }
     </details>
   </div>
   <div class="tabell"><table>
-    <thead><tr><th>Gruppe</th><th>Opprettet av</th><th>Kjønn</th><th>Status</th><th>Frist</th><th>Bestillinger</th><th>Betalt</th><th>Plagg</th><th>Neste melding</th></tr></thead>
+    <thead><tr><th>Gruppe</th><th id="opprettet-hode" hidden>Opprettet av</th><th>Kjønn</th><th>Status</th><th>Frist</th><th>Bestillinger</th><th>Betalt</th><th>Plagg</th><th>Neste melding</th></tr></thead>
     <tbody id="gruppe-rader"></tbody>
   </table></div>
   <p class="status" id="oversikt-status"></p>
@@ -1730,9 +1730,9 @@ const navnelisteRekke_ = (function () {
   const borAnonymiseres = g => !g.anonymisert && (g.frist
     ? Date.now() - new Date(g.frist + 'T12:00').getTime() > 182 * 864e5
     : Date.now() - new Date(g.opprettet).getTime() > 365 * 864e5);
-  // Hvem som opprettet gruppen (2026-12-27, Mathilde: «så jeg vet om det er marte eller meg»). Databasen
-  // noterer det fra innloggingen; tomt for grupper der ingen vet det.
-  const opprettetAv = g => g.opprettet_navn || String(g.opprettet_av || '').split('@')[0];
+  // Hvem som opprettet gruppen (2026-12-27): databasen noterer det fra innloggingen, og svarer bare den
+  // ene som skal se det (gruppe_opprettet). Alle andre får ingen rader, og da vises ikke kolonnen.
+  const opprettetAv = g => { const o = (S.opprettet || {})[g.id]; return o ? o.navn || o.epost.split('@')[0] : ''; };
 
   /* ---------------- Meldinger til gruppene (meldinger/maler.js) ---------------- */
   const M = window.FrostlineMeldinger;
@@ -1816,14 +1816,17 @@ const navnelisteRekke_ = (function () {
     vis('oversikt');
     status('oversikt-status', 'Henter …');
     try {
-      const [grupper, best, plagg, meld] = await Promise.all([
+      const [grupper, best, plagg, meld, oppr] = await Promise.all([
         sb.from('grupper').select('*').order('opprettet', { ascending: false }).then(sjekk),
         sb.from('bestillinger').select('gruppe_id, betalt').eq('status', 'AKTIV').then(sjekk),
         sb.from('produkter').select('gruppe_id').then(sjekk),
-        sb.from('gruppe_meldinger').select('gruppe_id, steg, sendt').then(sjekk)
+        sb.from('gruppe_meldinger').select('gruppe_id, steg, sendt').then(sjekk),
+        sb.from('gruppe_opprettet').select('gruppe_id, epost, navn').then(r => r.data || [])
       ]);
       const sendtFor = id => Object.fromEntries(meld.filter(m => m.gruppe_id === id).map(m => [m.steg, m.sendt]));
       S.grupper = grupper;
+      S.opprettet = Object.fromEntries(oppr.map(o => [o.gruppe_id, o]));
+      $('opprettet-hode').hidden = !oppr.length;
       await hentPrislister();
       const tell = (liste, f) => liste.reduce((a, x) => { if (f(x)) a[x.gruppe_id] = (a[x.gruppe_id] || 0) + 1; return a; }, {});
       const antB = tell(best, () => true), antBetalt = tell(best, x => x.betalt), antP = tell(plagg, () => true);
@@ -1831,7 +1834,7 @@ const navnelisteRekke_ = (function () {
       grupper.forEach(g => rot.append(el('tr', { class: 'klikkbar', onclick: () => visGruppe(g.id) },
         el('td', {}, el('strong', { text: g.navn }), el('div', {}, el('span', { class: 'hint', text: g.id + ' · ' }),
           el('span', { class: g.prisliste_id ? 'hint' : 'status feil', text: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt' }))),
-        el('td', { 'data-opprettet-av': g.opprettet_av || '' }, el('div', opprettetAv(g) ? { text: opprettetAv(g) } : { class: 'hint', text: 'Ukjent' }), el('div', { class: 'hint', text: kortDato(g.opprettet) })),
+        oppr.length ? el('td', {}, el('div', opprettetAv(g) ? { text: opprettetAv(g) } : { class: 'hint', text: 'Ukjent' }), el('div', { class: 'hint', text: kortDato(g.opprettet) })) : null,
         el('td', { text: kjonnNavn(g.kjonn) }),
         el('td', {}, el('span', { class: 'pill' + (tarImot(g) ? ' apen' : ''), text: gruppeStatus(g) }),
           borAnonymiseres(g) ? el('div', { class: 'status feil', text: 'Bør anonymiseres' }) : null),
