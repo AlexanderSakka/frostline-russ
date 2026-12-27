@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Alle klærne gratis | Frostline</title>
+<title>Alle klærne deres gratis | Frostline</title>
 <meta name="description" content="Maks 5 000 kr per person. Meld på gruppen din med Vipps.">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://frostlinenorge.no/konsept">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Frostline">
-<meta property="og:title" content="Alle klærne gratis">
+<meta property="og:title" content="Alle klærne deres gratis">
 <meta property="og:description" content="Maks 5 000 kr per person. Meld på gruppen din med Vipps.">
 <meta property="og:image" content="https://frostlinenorge.no/assets/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -32,10 +32,9 @@
 <style>
 .ko-bg{position:absolute;top:0;left:0;width:100%;height:min(620px,86vh);object-fit:cover;opacity:.42;-webkit-mask-image:linear-gradient(#000 25%,transparent);mask-image:linear-gradient(#000 25%,transparent)}
 .ko{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:100vh;min-height:100svh;max-width:512px;margin:0 auto;padding:calc(var(--bar) + 28px) 16px 40px}
-.ko h1{margin:0 0 14px;font-family:var(--varsity);font-weight:400;font-size:clamp(33px,10.8vw,64px);line-height:1.08;letter-spacing:.03em;text-align:center;text-wrap:balance;-webkit-text-stroke:.08em currentColor;paint-order:stroke fill;text-transform:uppercase}
+.ko h1{margin:0 0 30px;font-family:var(--varsity);font-weight:400;font-size:clamp(30px,9.9vw,58px);line-height:1.08;letter-spacing:.03em;text-align:center;text-wrap:balance;-webkit-text-stroke:.08em currentColor;paint-order:stroke fill;text-transform:uppercase}
 /* Graduate has one weight: the stroke above makes the title thicker, as on the julefest group links.
    No text-shadow on it: the shadow of the fill lands on the stroke and greys the edges. */
-.ko-max{margin:0 0 28px;font-weight:700;font-size:17px;text-align:center;text-shadow:0 1px 14px #09090b}
 .ko-card{padding:26px 20px 22px;border-radius:var(--r);background:#141418;box-shadow:inset 0 0 0 1px #2a2a32,0 30px 80px rgba(0,0,0,.55)}
 @media(min-width:560px){.ko-card{padding:32px 30px 26px}}
 .ko-card[hidden]{display:none}
@@ -80,12 +79,11 @@
 <a class="dm" href="https://ig.me/m/frostlineno" target="_blank" rel="noopener" aria-label="Send oss en DM på Instagram"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg><span>DM</span></a>
 </div></header>
 <main class="ko" id="ko">
-<h1>Alle klærne gratis</h1>
-<p class="ko-max">Maks 5&nbsp;000 kr per person</p>
+<h1>Alle klærne deres gratis</h1>
 
 <form class="ko-card" id="ko-form" novalidate>
 <div class="ko-f" id="ko-f-group">
-<label class="ko-l" for="ko-group">Gruppe</label>
+<label class="ko-l" for="ko-group">Gruppenavn/kallenavn</label>
 <input class="ko-in" id="ko-group" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="ko-e-group">
 <p class="ko-err" id="ko-e-group"></p>
 </div>
@@ -140,7 +138,7 @@ function fill(d){
 }
 function wrong(k,text){$('ko-e-'+k).textContent=text;$('ko-f-'+k).classList.toggle('ko-bad',!!text);if(k==='group')group.setAttribute('aria-invalid',text?'true':'false')}
 function check(fields){ // marks what is missing and goes to the first of them
-  wrong('group',fields.indexOf('group')<0?'':'Skriv gruppen din.');
+  wrong('group',fields.indexOf('group')<0?'':'Skriv gruppenavn eller kallenavn.');
   wrong('year',fields.indexOf('year')<0?'':'Velg år.');
   if(fields.length)(fields.indexOf('group')<0?form.querySelector('[name=year]'):group).focus();
   return !fields.length;
