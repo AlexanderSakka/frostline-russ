@@ -1617,6 +1617,16 @@ const navnelisteRekke_ = (function () {
   }
   function status(id, tekst, type) { const s = $(id); s.textContent = tekst || ''; s.className = 'status' + (type ? ' ' + type : ''); }
   function sjekk(svar) { if (svar.error) throw new Error(svar.error.message || 'Noe gikk galt.'); return svar.data; }
+  // Supabase gir høyst 1000 rader per svar, uten å si fra. Lister som vokser over det, hentes i bolker.
+  // Spørringen må ha { count: 'exact' } og en fast rekkefølge.
+  async function hentAlle(sporring) {
+    const alle = [];
+    for (;;) {
+      const svar = await sporring().range(alle.length, alle.length + 999), rader = sjekk(svar);
+      alle.push(...rader);
+      if (!rader.length || (svar.count != null && alle.length >= svar.count)) return alle;
+    }
+  }
   // En full adresse (standardplaggene på frostlinenorge.no/plagg/) brukes som den er.
   const bildeUrl = sti => /^https?:\/\//i.test(sti || '') ? sti : sti ? SUPABASE.url + '/storage/v1/object/public/' + BOTTE + '/' + sti.split('/').map(encodeURIComponent).join('/') : '';
   const lenke = g => (S.sideUrl || 'https://frostlinenorge.no/bestilling') + '?' + g.lenkekode;
@@ -1815,7 +1825,7 @@ const navnelisteRekke_ = (function () {
     try {
       const [grupper, best, oppr] = await Promise.all([
         sb.from('grupper').select('*').order('opprettet', { ascending: false }).then(sjekk),
-        sb.from('bestillinger').select('gruppe_id').eq('status', 'AKTIV').then(sjekk),
+        hentAlle(() => sb.from('bestillinger').select('gruppe_id', { count: 'exact' }).eq('status', 'AKTIV').order('ordre_id')),
         sb.from('gruppe_opprettet').select('gruppe_id, epost, navn').then(r => r.data || [])
       ]);
       S.grupper = grupper;
