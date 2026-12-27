@@ -642,14 +642,31 @@ function sammeBilde(a, b) {
 // Omrisset er målt på den synlige delen av bildet (tett), så tomme kanter i fila ikke betyr noe, og
 // den finnes med hetten til høyre og speilvendt.
 var ERMESIDE = { forhold: 0.411, omriss: omrissTall('0fquxyyzzyyz2uzzzzzzzzzx9zzzzzzzzzs7gzzzzzzzzzy1mzzzzzzzzzz4szzzzzzzzzz2vzzzzzzzzzz0wzzzzzzzzzy0xzzzzzzzzzy0yzzzzzzzzzz1zzzzzzzzzzz48bgwyzvhgd81') };
-function erErmeside(b) {
-  if (!b.tett || !(b.w > 0 && b.h > 0) || (b.kjent && b.kjent.produkt)) return false;
-  var skjev = Math.abs(Math.log(b.w / b.h / ERMESIDE.forhold)), rett = 0, speilt = 0;
+function erErmeside(b) { return !(b.kjent && b.kjent.produkt) && tettAvstand(b, ERMESIDE) < 0.08; }
+// Hvor ulik den synlige formen er en tegning, rett vei eller speilvendt.
+function tettAvstand(b, mal) {
+  if (!b.tett || !(b.w > 0 && b.h > 0)) return Infinity;
+  var skjev = Math.abs(Math.log(b.w / b.h / mal.forhold)), rett = 0, speilt = 0;
   for (var i = 0; i < 144; i++) {
-    rett += Math.abs(b.tett[i] - ERMESIDE.omriss[i]);
-    speilt += Math.abs(b.tett[Math.floor(i / 12) * 12 + 11 - i % 12] - ERMESIDE.omriss[i]);
+    rett += Math.abs(b.tett[i] - mal.omriss[i]);
+    speilt += Math.abs(b.tett[Math.floor(i / 12) * 12 + 11 - i % 12] - mal.omriss[i]);
   }
-  return Math.min(rett, speilt) / 144 + skjev < 0.08;
+  return Math.min(rett, speilt) / 144 + skjev;
+}
+
+// Pannebåndet på formen alene (2026-12-27): malen har det hvite og det marineblå, men designerne
+// bruker også egne bilder av det sorte og det grå. De ble lest som plagget i nærmeste overskrift
+// («Crewneck Grey» hos Kongsberggutta, Strynsgutta og Freemason).
+var PANNEBAND = { forhold: 2.06, omriss: omrissTall('003i0000g40000gz6004yg0000sy2001xs0006zo0000oz500izd0000czh00vy200002yu09zo000000oz8mzd59cb94ezkwzyzzzzzzxzvrzzzzzzzzzzthzzzzzzzzzzj7yxxxxxxxxxa') };
+function erPanneband(b) { return tettAvstand(b, PANNEBAND) < 0.12; }
+// Ett bilde med to eller flere pannebånd i (sort og grått i samme fil): hvert bånd for seg. flater:
+// blekkflatene i bildet, med tett. Tom liste når det ikke er bare pannebånd, eller når de dekker hverandre.
+function pannebandDeler(deler) {
+  var sum = deler.reduce(function (s, d) { return s + d.n; }, 0);
+  var store = deler.filter(function (d) { return d.n >= sum * 0.1; });
+  if (store.length < 2 || store.reduce(function (s, d) { return s + d.n; }, 0) < sum * 0.95) return [];
+  if (!store.every(function (d) { return erPanneband(d) && !store.some(function (o) { return o !== d && inni(d, o) > 0.02; }); })) return [];
+  return store;
 }
 
 // Stoffargen fra tegningen alene, så trykket ikke påvirker den.
@@ -711,7 +728,7 @@ function lesDesign(bilder, tekster, ark, ulike) {
   var alle = bilder.filter(function (b) { return b.w > 0 && b.h > 0 && areal(b) < ark.w * ark.h * 0.6; });
   var overskrifter = (tekster || []).map(function (t) { return { x: t.x, y: t.y, w: t.w, h: t.h, produkt: produktForTekst(t.tekst) }; })
     .filter(function (o) { return o.produkt; });
-  alle.forEach(function (b) { if (b.kjent === undefined) b.kjent = kjentTegning(b); });
+  alle.forEach(function (b) { if (b.kjent === undefined) b.kjent = kjentTegning(b) || (erPanneband(b) ? { produkt: 'Pannebånd', visning: 'foran', farge: '' } : null); });
   var kjente = alle.filter(function (b) { return b.kjent && b.kjent.produkt; });
   var ermer = alle.filter(erErmeside);
   var resten = alle.filter(function (b) { return !b.kjent && ermer.indexOf(b) < 0; });
@@ -1670,7 +1687,7 @@ function bilderPaSiden(side, vp, y0, nr) {
       return kilder[navn];
     };
     return Promise.all(ut.map(function (b) { return hent(b.navn); })).then(function (k) {
-      return ut.map(function (b, i) { return k[i] ? malBilde(b, k[i], y0, i) : null; }).filter(Boolean);
+      return [].concat.apply([], ut.map(function (b, i) { return k[i] ? malBilde(b, k[i], y0, i) : []; }));
     });
   });
 }
@@ -1720,32 +1737,50 @@ function trykkfarge(grader) {
   return grader < 15 || grader >= 330 ? 'Rød' : grader < 40 ? 'Oransje' : grader < 70 ? 'Gul' : grader < 170 ? 'Grønn' : grader < 250 ? 'Blå' : grader < 300 ? 'Lilla' : 'Rosa';
 }
 
-// Den synlige delen av et bilde på arket, uten den tomme kanten rundt.
+// Den synlige delen av et bilde på arket, uten den tomme kanten rundt. Gir en liste: ett bilde, eller
+// ett per pannebånd når bildet har flere.
 function malBilde(b, k, y0, z) {
   var r = b.ramme, w = r[2] - r[0], h = r[3] - r[1];
-  if (!(w > 2 && h > 2)) return null;
+  if (!(w > 2 && h > 2)) return [];
   var ut = { id: b.id, z: z, kilde: k, m: [b.m[0], b.m[1], b.m[2], b.m[3], b.m[4], b.m[5] + y0], ramme: [r[0], r[1] + y0, r[2], r[3] + y0],
     omriss: k.omriss, forhold: k.forhold, rgb: k.rgb, dekning: k.dekning, fargenavn: k.fargenavn,
     utsnitt: [(r[0] - b.hele[0]) / (b.hele[2] - b.hele[0]), (r[2] - b.hele[0]) / (b.hele[2] - b.hele[0])] };
   var sk = Math.min(1, 240 / Math.max(w, h)), c = lerret(w * sk, h * sk), x = c.getContext('2d', { willReadFrequently: true });
   tegnBilde(x, ut, { x: r[0], y: r[1] + y0 }, sk);
-  var d = x.getImageData(0, 0, c.width, c.height).data, x0 = c.width, x1 = -1, yy0 = c.height, yy1 = -1;
+  var d = x.getImageData(0, 0, c.width, c.height).data, x0 = c.width, x1 = -1, yy0 = c.height, yy1 = -1, maske = new Uint8Array(c.width * c.height);
   for (var yy = 0; yy < c.height; yy++) for (var xx = 0; xx < c.width; xx++) {
     var j = (yy * c.width + xx) * 4;
     if (k.dekkende ? (d[j + 3] < 25 || (d[j] >= 236 && d[j + 1] >= 236 && d[j + 2] >= 236)) : d[j + 3] < 25) continue;
+    maske[j / 4] = 1;
     if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < yy0) yy0 = yy; if (yy > yy1) yy1 = yy;
   }
-  if (x1 < 0) return null;
-  ut.x = r[0] + x0 / sk; ut.y = r[1] + y0 + yy0 / sk; ut.w = (x1 - x0 + 1) / sk; ut.h = (yy1 - yy0 + 1) / sk;
-  // tett: formen på den synlige delen alene, så tomme kanter i fila ikke betyr noe (ermeside).
-  var tw = x1 - x0 + 1, th = yy1 - yy0 + 1, n = new Array(144).fill(0);
-  ut.tett = new Array(144).fill(0);
-  for (yy = 0; yy < th; yy++) for (xx = 0; xx < tw; xx++) {
-    var f = Math.floor(yy * 12 / th) * 12 + Math.floor(xx * 12 / tw), q = ((yy + yy0) * c.width + xx + x0) * 4;
-    n[f]++; ut.tett[f] += k.dekkende ? (d[q] >= 236 && d[q + 1] >= 236 && d[q + 2] >= 236 ? 0 : 1) : d[q + 3] / 255;
-  }
-  ut.tett = ut.tett.map(function (v, i) { return n[i] ? v / n[i] : 0; });
-  return ut;
+  if (x1 < 0) return [];
+  // tett: formen på den synlige delen alene, så tomme kanter i fila ikke betyr noe (ermeside, pannebånd).
+  var tettI = function (fx, fy, tw, th) {
+    var n = new Array(144).fill(0), t = new Array(144).fill(0);
+    for (var ty = 0; ty < th; ty++) for (var tx = 0; tx < tw; tx++) {
+      var f = Math.floor(ty * 12 / th) * 12 + Math.floor(tx * 12 / tw), q = ((ty + fy) * c.width + tx + fx) * 4;
+      n[f]++; t[f] += k.dekkende ? (d[q] >= 236 && d[q + 1] >= 236 && d[q + 2] >= 236 ? 0 : 1) : d[q + 3] / 255;
+    }
+    return t.map(function (v, i) { return n[i] ? v / n[i] : 0; });
+  };
+  var plasser = function (o, fx, fy, tw, th) { o.x = r[0] + fx / sk; o.y = r[1] + y0 + fy / sk; o.w = tw / sk; o.h = th / sk; o.tett = tettI(fx, fy, tw, th); return o; };
+  var deler = kjentTegning(k) ? [] : pannebandDeler(flater(maske, c.width, c.height).map(function (f) { if (f.n > 100) f.tett = tettI(f.x, f.y, f.w, f.h); return f; }));
+  if (!deler.length) return [plasser(ut, x0, yy0, x1 - x0 + 1, yy1 - yy0 + 1)];
+  return deler.map(function (f, nr) {
+    // Fargen og formen til dette båndet alene, og en ramme som bare viser det.
+    var s = [0, 0, 0], n = 0;
+    for (var ty = f.y; ty < f.y + f.h; ty++) for (var tx = f.x; tx < f.x + f.w; tx++) {
+      var q = (ty * c.width + tx) * 4;
+      if (!maske[q / 4] || d[q + 3] <= 128) continue;
+      s[0] += d[q]; s[1] += d[q + 1]; s[2] += d[q + 2]; n++;
+    }
+    var del = plasser({ id: b.id + '/' + nr, z: z, kilde: k, m: ut.m, forhold: f.w / f.h, rgb: n ? s.map(function (v) { return v / n; }) : [255, 255, 255],
+      dekning: n / (f.w * f.h), fargenavn: '', varfarge: '', utsnitt: [0, 1] }, f.x, f.y, f.w, f.h);
+    del.omriss = del.tett;
+    del.ramme = snitt(ut.ramme, [del.x - 1 / sk, del.y - 1 / sk, del.x + del.w + 1 / sk, del.y + del.h + 1 / sk]);
+    return del;
+  });
 }
 
 // Ett bilde, klippet til rammen sin, på et lerret som viser arket fra fra.x, fra.y.
