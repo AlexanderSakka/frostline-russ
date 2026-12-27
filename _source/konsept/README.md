@@ -4,7 +4,7 @@ frostlinenorge.no/konsept (`konsept.html`): a person types their group, picks th
 party ("Når slipper dere?") and presses "Meld på med Vipps". Name and phone come from Vipps. One entry per
 Vipps person; entering again ("Endre") changes it. Asked for by Alexander on 2026-12-27.
 
-The title is "Alle klærne gratis til gruppen deres" since the same evening (his words). The limit, max 5 000 kr
+The title is "Alle klærne gratis" since the same evening (he found "... til gruppen deres" too long). The limit, max 5 000 kr
 per person, is his too and is in four places in `konsept.html`, change them together: under the title, in
 "Vilkår" and in the two descriptions at the top. It is all "Vilkår" says, on his word (2026-12-27):
 no other terms on the page.
