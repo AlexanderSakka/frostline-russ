@@ -982,6 +982,7 @@ function settValg(plagg, ulike) {
     p.L = liste(p, ['foran'], 'b'); p.Lm = liste(p, ['foran'], 'm');
     p.B = liste(p, ['bak'], 'm'); p.Bf = liste(p, ['bak'], 'b');
     p.R = liste(p, ['hette', 'erme'], 'b') + '/' + p.tekst;
+    p.M = [p.Lm, p.B, liste(p, ['hette', 'erme'], 'm'), p.tekst].join('/');
     p.logo = ''; p.backprint = '';
   });
   var produkter = [], like = 0;
@@ -1000,8 +1001,19 @@ function settValg(plagg, ulike) {
     var skiller = function (nokkel) {
       return Object.keys(farger).every(function (f) { return ulikeAntall(farger[f].map(nokkel)) === farger[f].length; });
     };
-    if (Object.keys(farger).every(function (f) { return farger[f].length < 2; })) return;
     var L = function (p) { return p.L; }, B = function (p) { return p.B; }, Bf = function (p) { return p.Bf; };
+    if (Object.keys(farger).every(function (f) { return farger[f].length < 2; })) {
+      // Ett plagg per farge er ikke noe valg, med mindre fargene har helt forskjellige trykk (én logo på
+      // grå, en annen på navy). Da er det to trykk, og de får hvert sitt navn (2026-12-28).
+      var fremmede = function (felt) {
+        return mine.some(function (p) { return mine.some(function (q) {
+          return p[felt] && q[felt] && !p[felt].split(',').some(function (x) { return q[felt].split(',').indexOf(x) >= 0; });
+        }); });
+      };
+      if (fremmede('Lm')) valg.push({ felt: 'logo', mine: mine, farger: farger, k: L, m: function (p) { return p.Lm; } });
+      else if (fremmede('B')) valg.push({ felt: 'backprint', mine: mine, farger: farger, k: B, m: B });
+      return;
+    }
     if (skiller(L)) valg.push({ felt: 'logo', mine: mine, farger: farger, k: L, m: function (p) { return p.Lm; } });
     else if (skiller(B)) valg.push({ felt: 'backprint', mine: mine, farger: farger, k: B, m: B });
     else if (skiller(function (p) { return p.L + '|' + p.B; })) {
@@ -1011,14 +1023,24 @@ function settValg(plagg, ulike) {
       valg.push({ felt: 'logo', mine: mine, farger: farger, k: L, m: function (p) { return p.Lm; } });
       valg.push({ felt: 'backprint', mine: mine, farger: farger, k: Bf, m: B });
     } else {
-      // Forskjellen er ikke et eget bilde (tekst, hette): ett valg, i lesrekkefølge.
-      Object.keys(farger).forEach(function (f) { farger[f].forEach(function (p, i) { p.logo = 'V' + (i + 1); p.logoId = navn + ':' + (i + 1); }); });
+      // Forskjellen er ikke et eget bilde (tekst, hette): ett valg, i lesrekkefølge. Samme plagg i
+      // en annen farge får samme nummer, uansett hvor på arket det står (2026-12-28).
+      var numre = [];
+      Object.keys(farger).forEach(function (f) {
+        farger[f].forEach(function (p) {
+          var n = numre.filter(function (x) { return x.M === p.M && x.farger.indexOf(f) < 0; })[0];
+          if (!n) numre.push(n = { M: p.M, nr: numre.length + 1, farger: [] });
+          n.farger.push(f); p.logo = 'V' + n.nr; p.logoId = navn + ':' + n.nr;
+        });
+      });
     }
   });
 
   // Nummer. Er trykket farget om per stoff (rødt på grå, hvitt på navy), er det ett
   // nummer (ftmerch: en farge er ikke en versjon). Et plagg som deler et trykk med et
-  // tidligere plagg får samme nummer og navn som der; ellers starter det på 1.
+  // tidligere plagg får samme nummer og navn som der; ellers starter det på 1. Har fargene hver
+  // sine trykk (tre logoer på grå, to andre på navy), er det fem nummer, ikke tre: ellers heter to
+  // ulike trykk det samme og telles sammen mot minimum per trykk (2026-12-28).
   var versjoner = { logo: [], backprint: [] };
   valg.forEach(function (v) {
     var grupper = [];
@@ -1031,10 +1053,15 @@ function settValg(plagg, ulike) {
         if (x >= 0 && g.kunst.indexOf(x) < 0) g.kunst.push(x);
       });
     });
-    var plasser = [];
+    var plasser = [], motivene = function (g) { return g.m ? g.m.split(',') : []; };
+    // Et motiv som er på alle (et lite merke) sier ikke hvilket trykk det er.
+    var felles = motivene(grupper[0]).filter(function (x) { return grupper.every(function (g) { return motivene(g).indexOf(x) >= 0; }); });
+    var likt = function (a, b) {
+      return a.m === b.m || motivene(a).some(function (x) { return felles.indexOf(x) < 0 && motivene(b).indexOf(x) >= 0; });
+    };
     grupper.slice().sort(function (a, b) { return b.farger.length - a.farger.length || grupper.indexOf(a) - grupper.indexOf(b); }).forEach(function (g) {
       var ledig = plasser.filter(function (n) { return !n.some(function (o) { return o.farger.some(function (f) { return g.farger.indexOf(f) >= 0; }); }); });
-      var n = ledig.filter(function (x) { return x.some(function (o) { return o.m === g.m; }); })[0] || ledig[0];
+      var n = ledig.filter(function (x) { return x.some(function (o) { return o.m === g.m; }); })[0] || ledig.filter(function (x) { return x.some(function (o) { return likt(o, g); }); })[0];
       if (n) n.push(g); else plasser.push([g]);
     });
     // Bare trykk som finnes på ett av plaggets valg sier hvilket valg det er.
