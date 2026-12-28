@@ -305,9 +305,11 @@ function snittAreal(a, b) {
   return Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 }
 // enheter: ftmerch sine plagg (analyseSheet) i arkets piksler, { x, y, w, h, garment, color }.
-// Hvert plagg til boksen det dekker mest: plagget og fargen derfra (svart blir stående der siden så
-// svart og ftmerch sier mørkt). Et plagg uten boks blir en ny boks. Gir det som ble rettet og nye.
-function ftmerchPaBokser(bokser, enheter) {
+// Hvert plagg til boksen det dekker mest: plagget og fargen derfra. Et plagg uten boks blir en ny boks.
+// Gir det som ble rettet og nye. ftmerch kjenner ikke svart: på plaggene som finnes i svart er det sidens
+// egen måling som gjelder (maal(boks) gir fargen). Ellers ble sorte pannebånd «Grey» og sorte truser
+// «Navy», og måtte rettes for hånd (2026-12-28).
+function ftmerchPaBokser(bokser, enheter, maal) {
   var rettet = [], nye = [], brukt = [];
   // Det største først: et erme som ligger i samme boks skal ikke bestemme hva plagget er.
   enheter.slice().sort(function (p, q) { return areal(q) - areal(p); }).forEach(function (u) {
@@ -320,13 +322,16 @@ function ftmerchPaBokser(bokser, enheter) {
       if (d > bestD) { bestD = d; best = b; }
     });
     if (!best || bestD < 0.3) {
-      nye.push(svartTillatt({ x: u.x, y: u.y, w: u.w, h: u.h, produkt: fam[0], farge: hvit ? 'Hvit' : farge || 'Grey', logo: '', backprint: '', ftmerch: u.garment }));
+      var ny = { x: u.x, y: u.y, w: u.w, h: u.h, produkt: fam[0], farge: hvit ? 'Hvit' : farge || 'Grey', logo: '', backprint: '', ftmerch: u.garment };
+      if (maal && SVART_PLAGG.indexOf(ny.produkt) >= 0) ny.farge = maal(ny) || ny.farge;
+      nye.push(svartTillatt(ny));
       return;
     }
     if (brukt.indexOf(best) >= 0) return;
     brukt.push(best);
     var produkt = fam.indexOf(best.produkt) >= 0 ? best.produkt : fam[0];
-    var nyFarge = !farge ? best.farge : farge === 'Navy' && best.farge === 'Svart' ? 'Svart' : farge;
+    var nyFarge = farge || best.farge;
+    if (SVART_PLAGG.indexOf(produkt) >= 0) nyFarge = (maal && maal(best)) || best.farge;
     nyFarge = svartTillatt({ produkt: produkt, farge: nyFarge }).farge;
     if (produkt !== best.produkt || nyFarge !== best.farge) rettet.push({ nr: enheter.indexOf(u), fra: best.produkt + ' ' + best.farge, til: produkt + ' ' + nyFarge });
     best.produkt = produkt; best.farge = nyFarge; best.ftmerch = u.garment;
@@ -2884,7 +2889,9 @@ function brukFtmerch() {
     var farge = lagFargeleser(ark, S.sider, kunst);
     var a = Lr.analyseSheet(stablet.fills, stablet.richtexts, stablet.page, farge);
     var enheter = (a.units || []).map(function (u) { var r = tilLerret(u.box, ark, S.sider); return { x: r.x, y: r.y, w: r.w, h: r.h, garment: u.garment, color: u.color }; });
-    var res = ftmerchPaBokser(S.bokser, enheter);
+    // Fargen på tegningen av plagget når den er kjent, ellers det som ligger i boksen på arket.
+    var maal = function (b) { var v = (b.visninger || []).filter(function (x) { return x.rgb; })[0]; return v ? stoffarge(v) : fargeFor(arkdata(), b); };
+    var res = ftmerchPaBokser(S.bokser, enheter, maal);
     res.nye.forEach(function (b) {
       // Med tegningene og trykkene som ligger der, så plagget kjennes igjen neste gang.
       var e = boksFra(b, S.bilder, S.tekster, S.arkmal);
@@ -3026,7 +3033,8 @@ $('lagre').addEventListener('click', function () {
     return hentGrunnlag().then(function () {
       hentCanvaInfo();
       status((mot ? 'Endringene er i bestillingsskjemaet: ' : 'Lagt i bestillingsskjemaet: ') + r.nye + (r.nye === 1 ? ' ny rad' : ' nye rader') + ', ' + r.endret + ' endret, ' + r.skjult + ' skjult.'
-        + (r.linjer ? ' ' + r.linjer + (r.linjer === 1 ? ' bestilt plagg' : ' bestilte plagg') + ' fulgte med til det nye navnet.' : ''));
+        + (r.linjer ? ' ' + r.linjer + (r.linjer === 1 ? ' bestilt plagg' : ' bestilte plagg') + ' fulgte med til det nye navnet.' : '')
+        + (r.medLogo ? ' Gruppen sto som «Uten logo» og er nå satt til «Med logo», med minimum 5 per trykk.' : ''));
       $('ferdigTekst').textContent = (mot ? 'Lagret. Endringene er i bestillingsskjemaet til ' : 'Lagret. Plaggene er i bestillingsskjemaet til ') + $('gruppe').selectedOptions[0].textContent.replace(/ \([^()]*\)$/, '') + '.';
       $('ferdig').hidden = false; window.scrollTo(0, 0);
     });

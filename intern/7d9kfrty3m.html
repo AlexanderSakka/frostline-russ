@@ -51,6 +51,7 @@ textarea { min-height: 60px; resize: vertical; }
 .knapp.fare { color: var(--fare); }
 .knapp.liten { padding: 3px 8px; font-size: 12.5px; font-weight: 500; }
 .knapp:disabled { opacity: .5; cursor: default; }
+input:disabled, select:disabled { background: #f3f3f1; color: #6b6b6b; cursor: not-allowed; }
 table { border-collapse: collapse; width: 100%; }
 th, td { border-bottom: 1px solid var(--linje); padding: 4px 6px; text-align: left; vertical-align: middle; }
 th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--dempet); font-weight: 600; }
@@ -265,6 +266,13 @@ body.ansatt .kun-admin { display: none !important; }
     </details>
   </details>
 
+  <details class="kort" id="logg-kort" hidden>
+    <summary><strong>Endringslogg</strong> <span class="hint">bare du ser denne</span></summary>
+    <p class="hint">Hva som er endret i grupper, plagg, priser og trykk, og av hvem. «Angre» setter alt i linjen tilbake til slik det var. Er det endret igjen etterpå, må den nyeste endringen angres først.</p>
+    <div class="tabell"><table><thead><tr><th>Når</th><th>Av</th><th>Gruppe</th><th>Hva</th><th></th></tr></thead><tbody id="logg-rader"></tbody></table></div>
+    <div class="rad"><button class="knapp" id="logg-flere" type="button" hidden>Vis flere</button></div>
+    <p class="status" id="logg-status"></p>
+  </details>
   <details class="kort kun-admin" id="pers-kort">
     <summary><strong id="pers-tittel">Personale</strong> <span class="hint">hvem som kan logge inn her</span></summary>
     <p class="hint"><strong>Ansatt</strong> driver gruppene: lager grupper, endrer plagg og priser, sender meldinger, ser fakturaen, stenger bestillinger og godkjenner til produksjon. <strong>Admin</strong> kan i tillegg slette og anonymisere grupper, holde denne listen, lage nøkkel til e-postvarselet og sette Google Disk-adressen.</p>
@@ -1845,9 +1853,64 @@ const navnelisteRekke_ = (function () {
       )));
       if (!grupper.length) rot.append(el('tr', {}, el('td', { colspan: 5, class: 'hint', text: 'Ingen grupper ennå. Trykk «Ny gruppe».' })));
       status('oversikt-status', '');
-      await Promise.all([visPriser(null, $('std-priser')), visProduksjon(), S.admin ? visPersonale() : null]);
+      await Promise.all([visPriser(null, $('std-priser')), visProduksjon(), S.admin ? visPersonale() : null, visLogg()]);
     } catch (e) { status('oversikt-status', e.message, 'feil'); }
   }
+
+  /* ---------------- Trygt for ansatte (2026-12-28) ---------------- */
+  // Reglene står i databasen (20261228150000_trygt_for_ansatte.sql); siden viser dem og spør først.
+  // Etter godkjenning til produksjon er gruppen låst for ansatte.
+  const laast = g => !S.admin && !!(g && g.produksjon_godkjent);
+  const LAAST_TEKST = 'Gruppen er godkjent til produksjon, så dette er låst. Spør admin om noe må endres.';
+
+  /* ---------------- Endringsloggen (databasen avgjør hvem som får rader) ---------------- */
+  const LOGG_FELT = { produkt: 'plagg', kjonn: 'kjønn', vis_for: 'vis for', farge: 'farge', backprint: 'backprint', logo: 'logo', pris: 'pris', storrelser: 'størrelser', egennavn: 'egennavn',
+    aktiv: 'synlig', sortering: 'rekkefølge', bilde: 'bilde', navn: 'navn', apen: 'bestillingen', frist: 'frist', prisliste_id: 'prisliste', uten_logo: 'logo', min_per_trykk: 'min. per trykk',
+    passord: 'passord', navnerekkefolge: 'navnelisten', trykkvalg_apen: 'trykkvalget', trykkvalg_frist: 'frist for trykkvalg', faktura2_dato: 'faktura 2', disk_lenke: 'trykkfiler', bilag_kode: 'bilagslenken',
+    lenkekode: 'deltakerlenken', cr_kode: 'klesansvarlig-lenken', variant: 'trykk', standard: 'standardliste', merknad: 'merknad', produksjon_godkjent: 'godkjenning', anonymisert: 'anonymisert', sum: 'sum', linjesum: 'sum' };
+  const loggVerdi = (k, v) => k === 'uten_logo' ? (v ? 'uten logo' : 'med logo') : k === 'apen' || k === 'trykkvalg_apen' ? (v ? 'åpent' : 'stengt') : v === true ? 'ja' : v === false ? 'nei'
+    : v == null || v === '' ? 'tomt' : k === 'prisliste_id' ? listeNavn(v) || 'en slettet liste' : Array.isArray(v) ? v.join(', ') : /^(produksjon_godkjent|anonymisert)$/.test(k) ? tidspunkt(v) : String(v);
+  const LOGG_UTEN_VERDI = ['bilde', 'canva_avtrykk', 'navnerekkefolge', 'passord', 'bilag_kode', 'disk_lenke', 'lenkekode', 'cr_kode'];
+  function loggTekst(x) {
+    const hva = { produkter: 'Plagg', priser: x.gruppe_id ? 'Gruppens pris' : 'Reservepris', prislister: 'Prisliste', prisliste_priser: 'Pris i felles liste', grupper: 'Gruppen', linjer: 'Bestilt plagg', bestillinger: 'Bestilling' }[x.tabell] || x.tabell;
+    const navn = x.tabell === 'grupper' || x.tabell === 'bestillinger' ? hva : hva + ' ' + x.tittel;
+    if (x.handling === 'ny') return x.tabell === 'grupper' ? 'Gruppen «' + x.tittel + '» laget' : navn + ' lagt til';
+    if (x.handling === 'slettet') return x.tabell === 'grupper' ? 'Gruppen «' + x.tittel + '» slettet' : navn + ' slettet';
+    if (!Object.keys(x.for_ || {}).length) return navn + ': endret (opplysningene er fjernet)';
+    return navn + ': ' + Object.keys(x.for_ || {}).filter(k => k !== 'canva_avtrykk' && k !== 'linjesum' && k !== 'produksjon_godkjent_av').map(k => {
+      if (LOGG_UTEN_VERDI.includes(k)) return (LOGG_FELT[k] || k) + ' endret';
+      return (LOGG_FELT[k] || k) + ' fra ' + loggVerdi(k, x.for_[k]) + ' til ' + loggVerdi(k, (x.etter || {})[k]);
+    }).join(', ');
+  }
+  // Det databasen ikke angrer herfra (angre_endring): nye, slettede, anonymiserte og godkjente grupper, og nye prislister.
+  const loggKanAngres = liste => liste.every(x => !x.angret && !(x.handling === 'endret' && !Object.keys(x.for_ || {}).length) && !(x.tabell === 'grupper' && (x.handling !== 'endret' || ['produksjon_godkjent', 'anonymisert', 'id'].some(k => k in (x.for_ || {}))))
+    && !(x.tabell === 'prislister' && x.handling === 'ny'));
+  async function visLogg() {
+    const antall = S.loggAntall || 100;
+    const rader = await sb.from('endringslogg').select('*').order('id', { ascending: false }).limit(antall).then(r => r.data || [], () => []);
+    $('logg-kort').hidden = !rader.length;
+    const rot = $('logg-rader'); rot.textContent = '';
+    if (!rader.length) return;
+    // Alt fra samme lagring er én linje. Den siste kan være kuttet av grensen, og vises når flere hentes.
+    const omganger = [];
+    rader.forEach(x => { const o = omganger.find(y => y[0].omgang === x.omgang); if (o) o.push(x); else omganger.push([x]); });
+    if (rader.length === antall && omganger.length > 1) omganger.pop();
+    $('logg-flere').hidden = rader.length < antall;
+    omganger.forEach(o => {
+      const x = o[0], gr = (S.grupper || []).find(g => g.id === x.gruppe_id), hvem = x.epost ? x.epost.split('@')[0] : 'Klesansvarlig eller automatisk';
+      const tekst = o.slice().reverse().map(loggTekst).filter((t, i, a) => a.indexOf(t) === i);
+      const knapp = loggKanAngres(o) ? el('button', { type: 'button', class: 'knapp liten', onclick: async e => {
+        if (!confirm('Angre dette' + (gr ? ' for ' + gr.navn : '') + '?\n\n' + tekst.slice(0, 8).join('\n') + (tekst.length > 8 ? '\n… og ' + (tekst.length - 8) + ' til' : ''))) return;
+        e.target.disabled = true;
+        try { sjekk(await sb.rpc('angre_endring', { omgang: x.omgang })); await visOversikt(); $('logg-kort').open = true; status('logg-status', 'Angret.', 'ok'); }
+        catch (err) { e.target.disabled = false; status('logg-status', err.message, 'feil'); }
+      } }, 'Angre') : x.angret ? el('span', { class: 'hint', text: 'Angret' }) : null;
+      rot.append(el('tr', {}, el('td', { text: tidspunkt(x.tid) }), el('td', { text: hvem }), el('td', { text: gr ? gr.navn : x.gruppe_id || 'Alle' }),
+        el('td', {}, tekst.length <= 3 ? tekst.map(t => el('div', { text: t })) : el('details', {}, el('summary', { text: tekst[0] + ', og ' + (tekst.length - 1) + ' til' }), tekst.slice(1).map(t => el('div', { text: t })))), el('td', {}, knapp)));
+    });
+  }
+  $('logg-flere').addEventListener('click', () => { S.loggAntall = (S.loggAntall || 100) + 200; visLogg(); });
+
   // Frist 10 dager frem som standard (2026-12-02); kan endres i skjemaet.
   const standardFrist = () => { const d = new Date(); d.setDate(d.getDate() + 10); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   $('vis-ny').addEventListener('click', () => { $('ny-gruppe').hidden = !$('ny-gruppe').hidden; if (!$('ny-frist').value) $('ny-frist').value = standardFrist(); $('ny-navn').focus(); });
@@ -1861,6 +1924,9 @@ const navnelisteRekke_ = (function () {
     if (navn.length < 2) { status('ny-status', 'Skriv navnet på gruppen.', 'feil'); return; }
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) { status('ny-status', 'Ugyldig kortnavn.', 'feil'); return; }
     if (!$('ny-kjonn').value) { status('ny-status', 'Velg om det er en jente- eller guttegruppe.', 'feil'); $('ny-kjonn').focus(); return; }
+    const rent = n => String(n || '').normalize('NFC').toLowerCase().replace(/20\d\d/g, '').replace(/[^\p{L}\d]/gu, '');
+    const lik = (S.grupper || []).find(x => rent(x.navn) && rent(x.navn) === rent(navn));
+    if (lik && !confirm('Det finnes allerede en gruppe som heter «' + lik.navn + '». Er dette en ny gruppe, og ikke den samme?')) { status('ny-status', 'Gruppen ble ikke laget.', 'feil'); return; }
     status('ny-status', 'Lager …');
     try {
       const g = sjekk(await sb.from('grupper').insert({
@@ -1980,7 +2046,7 @@ const navnelisteRekke_ = (function () {
     const v = valgt || (medStandard && std ? std.id : null);
     rot.textContent = '';
     S.prislister.forEach(l => {
-      const radio = el('input', { type: 'radio', name: rotId, value: String(l.id) });
+      const radio = el('input', { type: 'radio', name: rotId, value: String(l.id), disabled: rotId === 'g-prisliste' && laast(S.valgt) });
       radio.checked = l.id === v;
       rot.append(el('label', { class: 'prisvalg-kort' }, radio, el('span', { class: 'prisvalg-tekst' },
         el('span', {}, el('strong', { text: l.navn }), l.standard ? el('span', { class: 'merke', text: 'Standard' }) : null),
@@ -2007,25 +2073,35 @@ const navnelisteRekke_ = (function () {
       el('div', { class: 'pl-knapper' },
         l.standard ? null : el('button', { type: 'button', class: 'lenkeknapp', 'data-standard': String(l.id), onclick: () => gjorStandard(l) }, 'Gjør til standard'),
         el('button', { type: 'button', class: 'lenkeknapp', onclick: () => nyttListenavn(l) }, 'Gi nytt navn'),
-        el('button', { type: 'button', class: 'lenkeknapp fare', onclick: () => slettListe(l) }, 'Slett')))))));
+        S.admin ? el('button', { type: 'button', class: 'lenkeknapp fare', onclick: () => slettListe(l) }, 'Slett') : null))))));
     tab.append(el('tbody', {}, plagg.map(p => el('tr', {}, el('th', { scope: 'row', text: p.navn }), lister.map(l => {
       let rad = S.listepriser.find(r => r.prisliste_id === l.id && prisnavn(r.produkt) === p.n);
       const inp = el('input', { type: 'number', min: 1, step: 1, class: 'pris-felt', value: rad ? rad.pris : '', 'aria-label': p.navn + ', ' + l.navn, 'data-liste': String(l.id), 'data-plagg': p.n });
       inp.addEventListener('change', async () => {
-        const v = String(inp.value).trim(), pris = Math.round(Number(v));
+        const v = String(inp.value).trim(), pris = Math.round(Number(v)), gammel = rad ? rad.pris : null;
+        const tilbake = tekst => { inp.value = gammel == null ? '' : gammel; status('pl-status', tekst, 'feil'); };
+        if (v && !(pris > 0)) { tilbake('Ugyldig pris. Ingenting er endret.'); return; }
+        if (!v && rad && !S.admin) { tilbake('Bare admin kan ta bort en pris fra en felles liste. Skriv en ny pris i stedet.'); return; }
+        // En felles liste gjelder alle gruppene som bruker den: si hvor mange, og spør.
+        const grupper = (S.grupper || []).filter(g => g.prisliste_id === l.id), apne = grupper.filter(tarImot).length;
+        if (rad && grupper.length && (!v || pris !== gammel) && !confirm((v && (pris > gammel * 1.5 || pris < gammel / 1.5) ? 'OBS: stor endring. Er det en skrivefeil?\n\n' : '')
+          + (v ? 'Endre ' + p.navn + ' i «' + l.navn + '» fra ' + gammel + ' til ' + pris + ' kr?' : 'Ta bort prisen på ' + p.navn + ' i «' + l.navn + '»? Plagget står da uten pris.')
+          + '\n\nDette gjelder ' + grupper.length + (grupper.length === 1 ? ' gruppe' : ' grupper') + (apne ? ', og ' + apne + ' av dem tar imot bestillinger nå' : '') + '. For bare én gruppe: skriv prisen under «Priser for gruppen» i gruppen i stedet.')) {
+          tilbake('Ingenting er endret.'); return;
+        }
         try {
           if (!v) {
             if (rad) { sjekk(await sb.from('prisliste_priser').delete().eq('id', rad.id)); S.listepriser = S.listepriser.filter(r => r !== rad); rad = null; }
-          } else if (!(pris > 0)) { status('pl-status', 'Ugyldig pris.', 'feil'); return; }
-          else if (rad) { sjekk(await sb.from('prisliste_priser').update({ pris }).eq('id', rad.id)); rad.pris = pris; }
+          } else if (rad) { sjekk(await sb.from('prisliste_priser').update({ pris }).eq('id', rad.id)); rad.pris = pris; }
           else { rad = sjekk(await sb.from('prisliste_priser').insert({ prisliste_id: l.id, produkt: p.navn, pris }).select().single()); S.listepriser.push(rad); }
           status('pl-status', v ? p.navn + ' i ' + l.navn + ': ' + pris + ' kr, lagret.' : p.navn + ' er tatt ut av ' + l.navn + '.', 'ok');
-        } catch (err) { status('pl-status', 'Fikk ikke lagret: ' + err.message, 'feil'); }
+        } catch (err) { tilbake('Fikk ikke lagret: ' + err.message); }
       });
       return el('td', { class: l.standard ? 'standard' : null }, inp, el('span', { class: 'kr', text: 'kr' }));
     })))));
   }
   async function gjorStandard(l) {
+    if (!confirm('Gjøre «' + l.navn + '» til standard? Nye grupper får da disse prisene. Gruppene som finnes, beholder listen sin.')) return;
     try {
       sjekk(await sb.from('prislister').update({ standard: false }).eq('standard', true));
       sjekk(await sb.from('prislister').update({ standard: true }).eq('id', l.id));
@@ -2071,6 +2147,7 @@ const navnelisteRekke_ = (function () {
     let q = sb.from('priser').select('*').order('produkt');
     q = gruppeId ? q.eq('gruppe_id', gruppeId) : q.is('gruppe_id', null);
     const priser = sjekk(await q).sort((a, b) => plaggRang(a.produkt) - plaggRang(b.produkt));
+    if (gruppeId) $('g-ny-pris').disabled = laast(S.valgt);
     rot.textContent = '';
     priser.forEach(p => rot.append(prisRad(p)));
     if (!priser.length) rot.append(el('tr', {}, el('td', { colspan: 3, class: 'hint', text: 'Ingen priser.' })));
@@ -2078,16 +2155,22 @@ const navnelisteRekke_ = (function () {
   function prisRad(p) {
     const produkt = el('input', { type: 'text', value: p.produkt });
     const pris = el('input', { type: 'number', min: 1, value: p.pris });
+    const tilbake = () => { produkt.value = p.produkt; pris.value = p.pris; };
     const lagre = async () => {
       const verdi = { produkt: produkt.value.trim(), pris: Math.round(Number(pris.value)) };
-      if (!verdi.produkt || !(verdi.pris > 0)) return;
+      if (!verdi.produkt || !(verdi.pris > 0)) { tilbake(); return; }
+      if ((verdi.pris > p.pris * 1.5 || verdi.pris < p.pris / 1.5) && !confirm('OBS: stor endring. Endre ' + verdi.produkt + ' fra ' + p.pris + ' til ' + verdi.pris + ' kr?')) { tilbake(); return; }
       const r = await sb.from('priser').update(verdi).eq('id', p.id);
-      if (r.error) alert('Fikk ikke lagret prisen: ' + r.error.message);
+      if (r.error) { tilbake(); alert('Fikk ikke lagret prisen: ' + r.error.message); } else Object.assign(p, verdi);
     };
+    if (p.gruppe_id && laast(S.valgt)) produkt.disabled = pris.disabled = true;
     produkt.addEventListener('change', lagre); pris.addEventListener('change', lagre);
-    return el('tr', {}, el('td', {}, produkt), el('td', {}, pris), el('td', {},
-      el('button', { class: 'knapp liten fare', text: 'Fjern', onclick: async e => {
-        sjekk(await sb.from('priser').delete().eq('id', p.id)); e.target.closest('tr').remove();
+    // En reservepris gjelder alle gruppene: den tar bare admin bort.
+    return el('tr', {}, el('td', {}, produkt), el('td', {}, pris), el('td', {}, (p.gruppe_id ? laast(S.valgt) : !S.admin) ? null
+      : el('button', { class: 'knapp liten fare', text: 'Fjern', onclick: async e => {
+        if (!confirm('Fjerne prisen på ' + p.produkt + ' (' + p.pris + ' kr)? ' + (p.gruppe_id ? 'Gruppen får da prisen fra prislisten sin.' : 'Grupper uten egen pris eller prisliste står da uten pris.'))) return;
+        const rad = e.target.closest('tr');
+        try { sjekk(await sb.from('priser').delete().eq('id', p.id)); rad.remove(); } catch (err) { alert(err.message); }
       } })));
   }
   async function nyPris(gruppeId, rot) {
@@ -2114,9 +2197,12 @@ const navnelisteRekke_ = (function () {
     $('g-status').textContent = gruppeStatus(g);
     $('g-status').className = 'pill' + (tarImot(g) ? ' apen' : '');
     const ute = fristUte(g);
-    $('g-steng').hidden = !!g.anonymisert || ute;
+    // Godkjent til produksjon: bare admin åpner igjen (databasen sier det samme).
+    const bareAdmin = !g.apen && laast(g);
+    $('g-steng').hidden = !!g.anonymisert || ute || bareAdmin;
     $('g-steng').textContent = g.apen ? 'Steng bestillingen' : 'Åpne bestillingen';
-    status('g-steng-status', ute && !g.anonymisert ? 'Fristen gikk ut ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') + ', så ingen kan bestille. Sett en ny frist under Gruppen for å åpne igjen.' : '');
+    status('g-steng-status', ute && !g.anonymisert ? 'Fristen gikk ut ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') + ', så ingen kan bestille. ' + (laast(g) ? 'Gruppen er godkjent til produksjon, så bare admin kan sette en ny frist.' : 'Sett en ny frist under Gruppen for å åpne igjen.')
+      : bareAdmin && !g.anonymisert ? 'Gruppen er godkjent til produksjon. Bare admin kan åpne bestillingen igjen.' : '');
   }
   $('g-steng').addEventListener('click', async e => {
     const g = S.valgt, apne = !g.apen, knapp = e.currentTarget;
@@ -2180,7 +2266,9 @@ const navnelisteRekke_ = (function () {
     $('g-canva-hint').textContent = g.canva_lenke
       ? 'Trykk «Importer fra Canva» og så «Hent fra Canva»: designet hentes rett fra lenken (eller velg en PDF du har lastet ned fra Canva). Er designet endret, f.eks. med et nytt slagord, gjør du det samme igjen: du ser hva som er nytt, endret eller borte, og bestillingsskjemaet endres først når du godkjenner.'
       : 'Trykk «Importer fra Canva», velg gruppens design og bekreft at det hører til denne gruppen. Da er designet låst til gruppen.';
-    status('g-status-tekst', ''); status('g-plagg-status', '');
+    status('g-status-tekst', laast(g) ? LAAST_TEKST : ''); status('g-plagg-status', laast(g) ? LAAST_TEKST : '');
+    ['g-frist', 'g-min-trykk', 'g-design', 'g-kjonn'].forEach(x => { $(x).disabled = laast(g); });
+    ['g-nytt-plagg', 'g-standardplagg', 'g-nytt-design', 'g-kopier', 'g-kopier-fra', 'g-varfarger'].forEach(x => { if ($(x)) $(x).disabled = laast(g); });
     // Det som hentes videre nede på siden skal heller ikke stå igjen fra forrige gruppe.
     if (bytte) {
       ['g-klar', 'g-plagg', 'g-priser', 'g-canva-logg', 'g-trykk', 'g-meldinger', 'g-navnsjekk', 'g-best-tekst', 'g-faktura', 'g-info', 'g-teller-best', 'g-teller-meld'].forEach(x => { $(x).textContent = ''; });
@@ -2193,6 +2281,10 @@ const navnelisteRekke_ = (function () {
       .forEach(x => fra.append(el('option', { value: x.id, text: x.navn })));
     const best = sjekk(await sb.from('bestillinger').select('betalt, sum').eq('gruppe_id', g.id).eq('status', 'AKTIV'));
     const sum = best.reduce((a, b) => a + b.sum, 0);
+    // Med bestillinger (eller et design) låses kjønn og «Uten logo» for ansatte.
+    S.antallBest = best.length;
+    if (!S.admin && best.length) $('g-kjonn').disabled = true;
+    $('g-design').querySelector('[value="uten"]').disabled = !S.admin && !g.uten_logo && !!(best.length || g.canva_design_id);
     $('g-teller-best').textContent = best.length ? String(best.length) : '';
     $('g-info').textContent = [g.frist ? 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') : '',
       best.length ? best.length + ' bestillinger, ' + best.filter(b => b.betalt).length + ' betalt, ' + sum.toLocaleString('nb-NO') + ' kr' : 'Ingen bestillinger ennå',
@@ -2263,6 +2355,12 @@ const navnelisteRekke_ = (function () {
     $('g-tv-frist').value = tv.frist || $('g-tv-frist').value || '';
     $('g-tv-apne').textContent = tv.apen ? 'Oppdater (nye trykk fra Canva)' : 'Åpne trykkvalget';
     $('g-tv-avslutt').hidden = !tv.apen && !ventes.length;
+    // Ingenting å velge: da ville knappen bare åpnet bestillingen igjen.
+    const plagg = cr.produkter || [], ord = new Set((cr.bestillinger || []).flatMap(b => b.linjer.map(l => l.produkt + ' | ' + l.variant)));
+    const nakne = plagg.some(p => !p.logo && plagg.some(q => q.logo && q.produkt === p.produkt && q.farge === p.farge));
+    const ingenValg = !tv.apen && !ventes.length && !(nakne && ord.size);
+    $('g-tv-apne').hidden = laast(g) || (ingenValg && !S.admin);
+    if (ingenValg) st.textContent = ord.size ? 'Ikke åpent, og det trengs ikke: alle bestilte plagg har trykket sitt.' : 'Ikke åpent. Ingen har bestilt ennå.';
     const m = $('g-tv-mangler'); m.textContent = '';
     if (ventes.length) m.append(el('ul', {}, personer.map(n => el('li', { text: n + ': ' + ventes.filter(x => x.navn === n).map(x => x.produkt + ' ' + x.variant + ' ' + x.storrelse + (x.antall > 1 ? ' × ' + x.antall : '')).join(', ') }))));
     if (borte.length) m.append(el('p', { class: 'status feil', text: borte.length + ' plaggrader i bestillingene finnes ikke lenger i katalogen og har ingen trykk å velge: ' + borte.map(x => x.navn + ' (' + x.produkt + ' ' + x.variant + ')').join(', ') + '. Legg plagget inn igjen eller endre bestillingen.' }));
@@ -2338,8 +2436,9 @@ const navnelisteRekke_ = (function () {
     const personer = (cr.bestillinger || []).map(b => ({ navn: b.navn, sjekk: sjekkNavn(b.navn, b.linjer) }));
     const start = rekke.liste(cr.navnerekkefolge, personer.map(p => p.sjekk.navn).filter(Boolean));
     if (cr.anonymisert || (!start.length && !personer.some(p => p.sjekk.status !== 'ingen'))) return;
-    const lagre = el('button', { type: 'button', class: 'knapp hoved', id: 'g-nl-lagre', disabled: true }, 'Lagre navnelisten');
-    const lagreStatus = el('p', { class: 'status', id: 'g-nl-status' });
+    const ulagret = start.length && start.join('\n') !== String(cr.navnerekkefolge || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n');
+    const lagre = el('button', { type: 'button', class: 'knapp hoved', id: 'g-nl-lagre', disabled: !ulagret }, 'Lagre navnelisten');
+    const lagreStatus = el('p', { class: 'status' + (ulagret ? ' feil' : ''), id: 'g-nl-status', text: ulagret ? 'Navn fra bestillingene er satt inn i listen. Se over rekkefølgen og lagre før gruppen godkjennes.' : '' });
     const tittel = el('h3', { text: 'Navnelisten (' + start.length + ' navn)' });
     const red = rekke.redigering(el, { liste: start, personer, kolonner: true,
       endret: navn => { tittel.textContent = 'Navnelisten (' + navn.length + ' navn)'; lagre.disabled = false; lagreStatus.textContent = 'Ikke lagret ennå.'; lagreStatus.className = 'status feil'; } });
@@ -2406,6 +2505,14 @@ const navnelisteRekke_ = (function () {
     e.preventDefault();
     const navn = $('g-navn').value.trim();
     if (navn.length < 2) { status('g-status-tekst', 'Skriv navnet på gruppen.', 'feil'); return; }
+    // Det som får følger for dem som har bestilt, spør siden om først.
+    const v = S.valgt, n = S.antallBest || 0, frist = $('g-frist').value, spor = [];
+    const idag = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
+    if (v.apen && frist && frist < idag && frist !== v.frist) spor.push('Fristen er før i dag, så ingen kan bestille lenger.');
+    if (n && valgtPrisliste('g-prisliste') !== v.prisliste_id) spor.push('Ny prisliste: «' + listeNavn(valgtPrisliste('g-prisliste')) + '». De ' + n + ' som har bestilt, beholder prisen sin til de endrer bestillingen; nye får den nye prisen.');
+    if (n && $('g-kjonn').value !== v.kjonn) spor.push(n + ' har bestilt. Bytter du mellom jente- og guttegruppe, kan plagg de har bestilt bli borte fra skjemaet.');
+    if ((n || v.canva_design_id) && !v.uten_logo && $('g-design').value === 'uten') spor.push('Gruppen har ' + (n ? n + ' bestillinger' : 'et design') + '. Med «Uten logo» kan den ikke godkjennes til produksjon.');
+    if (spor.length && !confirm(spor.join('\n\n') + '\n\nVil du lagre?')) { status('g-status-tekst', 'Ingenting er lagret.', 'feil'); return; }
     try {
       sjekk(await sb.from('grupper').update({
         navn, kjonn: $('g-kjonn').value, prisliste_id: valgtPrisliste('g-prisliste'), cr_navn: $('g-cr').value.trim(),
@@ -2574,6 +2681,7 @@ const navnelisteRekke_ = (function () {
     return x && x.avtrykk === p.avtrykk ? '. Hentet av produksjonen ' + tidspunkt(x.tid) : '. Produksjonen har ikke hentet den ennå';
   }
   function prodStatusTekst(p) {
+    if (prodKlar(p) && (p.mangler || []).length) return (p.status === 'endret' ? 'Endret etter godkjenning, og ' : 'Stengt, men ') + p.mangler.length + ' ting må fikses før godkjenning';
     if (p.status === 'klar') return 'Klar' + (p.fristUte ? ' (fristen gikk ut)' : '');
     if (p.status === 'endret') return 'Endret etter godkjenning, må godkjennes på nytt';
     if (p.status === 'venter') return 'Venter: ' + p.grunn;
@@ -2585,22 +2693,38 @@ const navnelisteRekke_ = (function () {
   function prodKnapper(p, statusId) {
     const knapp = (tekst, hoved, fn) => el('button', { class: 'knapp liten' + (hoved ? ' hoved' : ''), type: 'button',
       onclick: e => { e.stopPropagation(); fn(e.currentTarget); } }, tekst);
-    if (prodKlar(p)) return [knapp('Godkjenn og last ned', true, b => godkjennProduksjon(p, b, statusId))];
-    if (p.status === 'godkjent') return [knapp('Last ned igjen', false, b => lastNedGodkjent(p, b, statusId)), knapp('Angre', false, () => angreProduksjon(p, statusId))];
+    const mangler = (p.mangler || []).length > 0;
+    if (prodKlar(p) && mangler && statusId === 'prod-status') return [knapp('Se hva som mangler', false, async () => { await visGruppe(p.id); visFane('bestillinger'); $('g-prod-klar').scrollIntoView({ block: 'center' }); })];
+    if (prodKlar(p) && mangler && !S.admin) return [];
+    if (prodKlar(p)) return [knapp(mangler ? 'Godkjenn likevel' : 'Godkjenn og last ned', !mangler, b => godkjennProduksjon(p, b, statusId))];
+    if (p.status === 'godkjent') return [knapp('Last ned igjen', false, b => lastNedGodkjent(p, b, statusId)), S.admin ? knapp('Angre', false, () => angreProduksjon(p, statusId)) : null].filter(Boolean);
     return [];
   }
-  async function produksjonsfilFor(p) {
-    return lagProduksjonsfil(await crData(p.id), p.navn);
+  async function produksjonsfilFor(p, cr) {
+    return lagProduksjonsfil(cr || await crData(p.id), p.navn);
+  }
+  // Navnene, slik navnelisten under Bestillinger ser dem: mangler stopper en ansatt, skrivefeil spør vi om.
+  function navneSjekk(cr) {
+    const liste = new Set(String(cr.navnerekkefolge || '').split(/\r?\n/).map(x => x.trim().normalize('NFC').toUpperCase()));
+    const alle = (cr.bestillinger || []).map(b => window.FrostlineSkjema.navnelisteSjekk(b.navn, b.linjer));
+    return { mangler: [...new Set(alle.map(x => x.navn).filter(n => n && !liste.has(n.trim().normalize('NFC').toUpperCase())))],
+      skrivefeil: [...new Set(alle.flatMap(x => x.skrivefeil.map(f => f.egennavn + ' (etternavnet er ' + f.etternavn + ')')))] };
   }
   // Fila lages først og telles mot listen; så godkjennes avtrykket listen viste, og først da lastes
   // fila ned. Er bestillingen endret i mellomtiden, nekter databasen, og ingenting lastes ned.
   async function godkjennProduksjon(p, knapp, statusId) {
-    if (!confirm('Godkjenne ' + p.navn + ' til produksjon (' + p.bestillinger + ' bestillinger, ' + p.plagg + ' plagg)? Fila lastes ned, og du laster den opp i produksjonen der variantskjemaet går.')) return;
     knapp.disabled = true; status(statusId, 'Lager fila …');
     try {
-      const f = await produksjonsfilFor(p);
+      const cr = await crData(p.id), n = navneSjekk(cr), mangler = (p.mangler || []).slice();
+      if (n.mangler.length && !mangler.some(m => /Navnelisten er ikke lagret/.test(m))) mangler.push(n.mangler.length + ' navn står ikke i den lagrede navnelisten: ' + n.mangler.join(', ') + '. Se over navnelisten under Bestillinger og trykk «Lagre navnelisten».');
+      if (mangler.length && !S.admin) throw new Error('Kan ikke godkjennes ennå. ' + mangler.join(' '));
+      if (!confirm('Godkjenne ' + p.navn + ' til produksjon (' + p.bestillinger + ' bestillinger, ' + p.plagg + ' plagg)? Fila lastes ned, og du laster den opp i produksjonen der variantskjemaet går.' +
+        (S.admin ? '' : '\n\nEtterpå er gruppen låst: bare admin kan åpne eller endre den.') +
+        (mangler.length ? '\n\nOBS, dette mangler:\n' + mangler.map(m => '• ' + m).join('\n') : '') +
+        (n.skrivefeil.length ? '\n\nSjekk stavingen på trykket: ' + n.skrivefeil.join(', ') + '.' : ''))) { knapp.disabled = false; status(statusId, ''); return; }
+      const f = await produksjonsfilFor(p, cr);
       if (f.ark.plagg !== p.plagg) throw new Error('Bestillingen er endret siden listen ble hentet (fila har ' + f.ark.plagg + ' plagg, listen ' + p.plagg + '). Se over tallene og godkjenn igjen.');
-      const r = sjekk(await sb.rpc('godkjenn_produksjon', { gruppe: p.id, avtrykk: p.avtrykk }));
+      const r = sjekk(await sb.rpc((p.mangler || []).length ? 'godkjenn_produksjon_likevel' : 'godkjenn_produksjon', { gruppe: p.id, avtrykk: p.avtrykk }));
       if (!r.ok) throw new Error(r.feil);
       lastNedFil(f);
       filStatus(statusId, 'Godkjent og lastet ned: ', f);
@@ -2647,7 +2771,7 @@ const navnelisteRekke_ = (function () {
     rot.textContent = '';
     liste.forEach(p => rot.append(el('tr', { class: 'klikkbar', onclick: () => visGruppe(p.id) },
       el('td', {}, el('strong', { text: p.navn })),
-      el('td', { class: prodKlar(p) ? 'status ok' : p.status === 'venter' ? 'hint' : '', text: prodStatusTekst(p) }),
+      el('td', { class: prodKlar(p) && (p.mangler || []).length ? 'status feil' : prodKlar(p) ? 'status ok' : p.status === 'venter' ? 'hint' : '', text: prodStatusTekst(p) }),
       el('td', { text: p.bestillinger }), el('td', { text: p.plagg }),
       el('td', {}, prodKnapper(p, 'prod-status')))));
     if (!liste.length) rot.append(el('tr', {}, el('td', { colspan: 5, class: 'hint', text: 'Ingen grupper er stengt med bestillinger ennå. Når klesansvarlig stenger, kommer gruppen hit.' })));
@@ -2665,7 +2789,9 @@ const navnelisteRekke_ = (function () {
       if (S.valgt !== g) return;
       rot.textContent = '';
       if (!p) { rot.append(el('span', { class: 'hint', text: 'Produksjon: bestillingen er åpen. Når den stenges, får du e-post og kan godkjenne her.' })); return; }
-      rot.append(el('span', { class: prodKlar(p) ? 'status ok' : 'hint', text: 'Produksjon: ' + prodStatusTekst(p) }), ...prodKnapper(p, 'g-prod-status'));
+      const mangler = prodKlar(p) ? p.mangler || [] : [];
+      rot.append(el('span', { class: mangler.length ? 'status feil' : prodKlar(p) ? 'status ok' : 'hint', text: 'Produksjon: ' + prodStatusTekst(p) }), ...prodKnapper(p, 'g-prod-status'));
+      if (mangler.length) rot.append(el('ul', { class: 'sjekkliste', style: 'flex-basis:100%;display:block' }, mangler.map(m => el('li', { class: 'feil', text: '✗ ' + m }))));
     } catch (e) { rot.append(el('span', { class: 'status feil', text: e.message })); }
   }
   $('prod-ny-nokkel').addEventListener('click', async () => {
@@ -2805,10 +2931,15 @@ const navnelisteRekke_ = (function () {
   /* ---------------- Plagg ---------------- */
   const PLAGGFELT = ['produkt', 'kjonn', 'vis_for', 'farge', 'backprint', 'logo', 'pris', 'storrelser', 'egennavn', 'aktiv', 'sortering'];
   async function visPlagg() {
-    const rader = sjekk(await sb.from('produkter').select('*').eq('gruppe_id', S.valgt.id).order('sortering').order('id'))
-      .sort((a, b) => plaggRang(a.produkt) - plaggRang(b.produkt)); // stabil: Rekkefølge-tallet ordner innen plagget
+    const g = S.valgt;
+    const [alle, cr] = await Promise.all([sb.from('produkter').select('*').eq('gruppe_id', g.id).order('sortering').order('id').then(sjekk), crData(g.id)]);
+    if (!S.valgt || S.valgt.id !== g.id) return;
+    const rader = alle.sort((a, b) => plaggRang(a.produkt) - plaggRang(b.produkt)); // stabil: Rekkefølge-tallet ordner innen plagget
+    // Hvor mange som er bestilt av hver rad, og i hvilke størrelser (nøkkelen er teksten i bestillingene).
+    const bestilt = {};
+    (cr.bestillinger || []).forEach(b => b.linjer.forEach(l => { const x = bestilt[l.produkt + ' | ' + l.variant] = bestilt[l.produkt + ' | ' + l.variant] || { n: 0, str: [] }; x.n += Number(l.antall) || 1; if (!x.str.includes(l.storrelse)) x.str.push(l.storrelse); }));
     const rot = $('g-plagg'); rot.textContent = '';
-    rader.forEach(p => rot.append(plaggRad(p)));
+    rader.forEach(p => rot.append(plaggRad(p, bestilt[p.produkt + ' | ' + variantTekst(p)])));
     if (!rader.length) rot.append(el('tr', {}, el('td', { colspan: 13, class: 'hint', text: 'Ingen plagg ennå. Legg til rader, eller kopier fra en annen gruppe.' })));
   }
   function kjonnValg(verdi, tomTekst) {
@@ -2816,7 +2947,12 @@ const navnelisteRekke_ = (function () {
     [['', tomTekst], ['dame', 'Dame'], ['herre', 'Herre']].forEach(([v, t]) => s.append(el('option', { value: v, text: t, selected: v === verdi })));
     return s;
   }
-  function plaggRad(p) {
+  // Samme tekst som _variant_tekst i databasen: en verdi i parentes er ikke med i variantnavnet.
+  const variantTekst = p => [p.farge, p.backprint, p.logo].map(x => String(x || '')).filter(x => x && !/^\(.+\)$/.test(x)).join(' · ') || 'Standard';
+  // Feltene som følger bestillingene: låst for ansatte når noen har bestilt plagget, og admin blir spurt.
+  const BESTILT_LAAST = ['produkt', 'kjonn', 'vis_for', 'farge', 'backprint', 'logo', 'egennavn', 'aktiv'];
+  function plaggRad(p, best) {
+    const n = best ? best.n : 0;
     const f = {
       produkt: el('input', { type: 'text', value: p.produkt, class: 'bred' }),
       kjonn: kjonnValg(p.kjonn, 'Unisex'),
@@ -2838,11 +2974,22 @@ const navnelisteRekke_ = (function () {
       if (k === 'storrelser') { const l = e.value.split(/[,;\/]/).map(s => s.trim()).filter(Boolean); return l.length ? l : ['One size']; }
       return e.value.trim();
     };
+    const tilbake = k => { if (f[k].type === 'checkbox') f[k].checked = !!p[k]; else f[k].value = k === 'storrelser' ? (p.storrelser || []).join(', ') : p[k] == null ? '' : p[k]; };
+    PLAGGFELT.forEach(k => {
+      if (laast(S.valgt)) { f[k].disabled = true; f[k].title = LAAST_TEKST; }
+      else if (!S.admin && n && BESTILT_LAAST.includes(k)) { f[k].disabled = true; f[k].title = n + ' er bestilt, så dette er låst. Spør admin.'; }
+    });
     PLAGGFELT.forEach(k => f[k].addEventListener('change', async () => {
       if (k === 'produkt' && !verdi(k)) { f[k].value = p.produkt; return; }
+      const mister = k === 'storrelser' && n ? best.str.filter(x => (p.storrelser || []).includes(x) && !verdi(k).includes(x)) : [];
+      if (mister.length && !S.admin) { tilbake(k); status('g-plagg-status', p.produkt + ' er bestilt i størrelse ' + mister.join(', ') + ', som ikke kan tas bort. Ingenting er endret.', 'feil'); return; }
+      const hva = p.produkt + (variantTekst(p) === 'Standard' ? '' : ' (' + variantTekst(p) + ')');
+      const spor = n && (BESTILT_LAAST.includes(k) && !(k === 'aktiv' && verdi(k)) || mister.length) ? n + ' stk av ' + hva + ' er bestilt. Endrer du dette, finner ikke bestillingene plagget lenger, og gruppen kan ikke godkjennes til produksjon før det er rettet. Endre likevel?'
+        : n && k === 'pris' ? n + ' stk av ' + hva + ' er bestilt. De som har bestilt, beholder prisen sin til de endrer bestillingen; nye får den nye prisen. Endre prisen?' : '';
+      if (spor && !confirm(spor)) { tilbake(k); status('g-plagg-status', 'Ingenting er endret.', 'feil'); return; }
       const r = await sb.from('produkter').update({ [k]: verdi(k) }).eq('id', p.id);
-      if (r.error) status('g-plagg-status', 'Fikk ikke lagret: ' + r.error.message, 'feil');
-      else { p[k] = verdi(k); status('g-plagg-status', 'Lagret.', 'ok'); }
+      if (r.error) { tilbake(k); status('g-plagg-status', 'Ikke lagret: ' + r.error.message, 'feil'); }
+      else { p[k] = verdi(k); if (k === 'aktiv') tegnSiste(); status('g-plagg-status', 'Lagret.', 'ok'); }
     }));
     const bilde = el('td', {});
     const tegnBilde = () => {
@@ -2850,6 +2997,7 @@ const navnelisteRekke_ = (function () {
       const fil = el('input', { type: 'file', accept: 'image/*', hidden: true });
       const vis = p.bilde ? el('img', { class: 'tommel', src: bildeUrl(p.bilde), alt: '' }) : el('div', { class: 'tommel tom', text: 'Bilde' });
       const knapp = el('button', { class: 'knapp liten', text: p.bilde ? 'Bytt' : 'Last opp', onclick: () => fil.click() });
+      if (laast(S.valgt)) { knapp.disabled = true; knapp.title = LAAST_TEKST; }
       fil.addEventListener('change', async () => {
         if (!fil.files[0]) return;
         knapp.disabled = true; knapp.textContent = 'Laster opp …';
@@ -2862,12 +3010,24 @@ const navnelisteRekke_ = (function () {
       bilde.append(el('div', { style: 'display:flex;gap:6px;align-items:center' }, vis, knapp, fil));
     };
     tegnBilde();
-    return el('tr', {}, bilde,
-      ...PLAGGFELT.map(k => el('td', {}, f[k])),
-      el('td', {}, el('button', { class: 'knapp liten fare', text: 'Fjern', onclick: async e => {
-        if (!confirm('Fjerne ' + p.produkt + ' (' + [p.farge, p.backprint, p.logo].filter(Boolean).join(' · ') + ')?')) return;
-        sjekk(await sb.from('produkter').delete().eq('id', p.id)); e.target.closest('tr').remove();
-      } })));
+    // Siste kolonne: antall bestilt, ellers «Skjul» (ansatte) eller «Slett» (admin).
+    const siste = el('td', {});
+    function tegnSiste() {
+      siste.textContent = '';
+      if (n) { siste.append(el('span', { class: 'hint', text: n + ' bestilt', title: 'Plagget er bestilt og kan ikke slettes.' })); return; }
+      if (laast(S.valgt)) return;
+      if (!S.admin) {
+        siste.append(el('button', { type: 'button', class: 'knapp liten', text: p.aktiv ? 'Skjul' : 'Vis igjen', onclick: () => { f.aktiv.checked = !p.aktiv; f.aktiv.dispatchEvent(new Event('change')); } }));
+        return;
+      }
+      siste.append(el('button', { type: 'button', class: 'knapp liten fare', text: 'Slett', onclick: async e => {
+        if (!confirm('Slette ' + p.produkt + ' (' + variantTekst(p) + ')? Vil du bare ta det bort fra bestillingsskjemaet, fjerner du haken under Aktiv i stedet.')) return;
+        const rad = e.target.closest('tr');
+        try { sjekk(await sb.from('produkter').delete().eq('id', p.id)); rad.remove(); } catch (err) { status('g-plagg-status', err.message, 'feil'); }
+      } }));
+    }
+    tegnSiste();
+    return el('tr', {}, bilde, ...PLAGGFELT.map(k => el('td', {}, f[k])), siste);
   }
   // Bildet skaleres ned i nettleseren (maks 900 px bredt, JPEG) og får et tilfeldig navn,
   // så adressen ikke kan gjettes.
@@ -2887,9 +3047,11 @@ const navnelisteRekke_ = (function () {
     const rader = sjekk(await sb.from('produkter').select('sortering').eq('gruppe_id', S.valgt.id).order('sortering', { ascending: false }).limit(1));
     sjekk(await sb.from('produkter').insert({
       gruppe_id: S.valgt.id, produkt: 'Nytt plagg', storrelser: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
-      sortering: rader.length ? rader[0].sortering + 1 : 1
+      // Ikke synlig før det er fylt ut: ellers sto «Nytt plagg» i bestillingsskjemaet med en gang.
+      aktiv: false, sortering: rader.length ? rader[0].sortering + 1 : 1
     }));
     await visPlagg();
+    status('g-plagg-status', 'Ny rad lagt til. Fyll ut plagg, farge og størrelser, og sett hake under Aktiv når den er klar. Da kommer den i bestillingsskjemaet.', 'ok');
   });
   // Nytt trykk (f.eks. Slagord, Motiv): én rad per plagg og farge som i dag er uten trykk, med
   // trykknavnet i Logo-kolonnen. Canva-importen legger bildene på når den bruker samme navn.
@@ -2914,13 +3076,18 @@ const navnelisteRekke_ = (function () {
     if (!fra) { status('g-plagg-status', 'Velg en gruppe å kopiere fra.', 'feil'); return; }
     const rader = sjekk(await sb.from('produkter').select('*').eq('gruppe_id', fra).order('sortering').order('id'));
     if (!rader.length) { status('g-plagg-status', 'Den gruppen har ingen plagg.', 'feil'); return; }
-    if (!confirm('Kopiere ' + rader.length + ' plaggrader hit? Bildene deles med den andre gruppen.')) return;
-    sjekk(await sb.from('produkter').insert(rader.map(r => {
-      const ny = {}; ['produkt', 'kjonn', 'vis_for', 'farge', 'backprint', 'logo', 'pris', 'storrelser', 'egennavn', 'bilde', 'lenke', 'aktiv', 'sortering'].forEach(k => { ny[k] = r[k]; });
-      ny.gruppe_id = S.valgt.id; return ny;
+    // Bare plaggene følger med, aldri den andre gruppens design: ingen logo, backprint eller bilde derfra.
+    const har = new Set(sjekk(await sb.from('produkter').select('produkt, farge').eq('gruppe_id', S.valgt.id)).map(r => (r.produkt + '|' + r.farge).toLowerCase()));
+    const nye = rader.filter(r => { const k = (r.produkt + '|' + r.farge).toLowerCase(); if (r.aktiv === false || har.has(k)) return false; har.add(k); return true; });
+    if (!nye.length) { status('g-plagg-status', 'Gruppen har allerede alle plaggene til den andre gruppen.', 'ok'); return; }
+    const fraNavn = $('g-kopier-fra').selectedOptions[0].textContent;
+    if (!confirm('Kopiere ' + nye.length + ' plagg fra ' + fraNavn + '? Bare plagg, farge, størrelser og pris følger med. Logo, trykk og bilder blir igjen hos ' + fraNavn + '.')) return;
+    sjekk(await sb.from('produkter').insert(nye.map(r => {
+      const ny = {}; ['produkt', 'kjonn', 'vis_for', 'farge', 'pris', 'storrelser', 'egennavn', 'lenke', 'aktiv', 'sortering'].forEach(k => { ny[k] = r[k]; });
+      return Object.assign(ny, { gruppe_id: S.valgt.id, backprint: '', logo: '', bilde: /^https:\/\/frostlinenorge\.no\/plagg\//.test(r.bilde || '') ? r.bilde : '' });
     })));
-    status('g-plagg-status', rader.length + ' rader kopiert.', 'ok');
     await visPlagg();
+    status('g-plagg-status', nye.length + ' plagg kopiert, uten den andre gruppens design.', 'ok');
   });
 
   /* ---------------- Ordreoversikt til bilag ---------------- */
