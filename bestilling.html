@@ -99,6 +99,12 @@ legend { font-size: 14px; font-weight: 600; margin-bottom: 6px; padding: 0; }
 .chip:hover { border-color: var(--dempet); }
 .chip[aria-pressed="true"] { background: var(--valgt-bg); color: var(--valgt-fg); border-color: var(--valgt-bg); }
 .chips.str .chip { min-width: 46px; }
+.chip[hidden] { display: none; }
+/* Finnes ikke sammen med det som er valgt. Kan likevel trykkes: da nullstilles det andre valget. */
+.chip.passer-ikke { opacity: .4; }
+.kurv li.borte .linje-tittel, .kurv li.borte .linje-detalj { text-decoration: line-through; }
+.linje-feil { color: #b3261e; font-size: 13px; margin-top: 2px; }
+.utvalg-varsel { margin: 0 0 12px; }
 .egennavn-rad input { text-transform: uppercase; }
 .valg-rad { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 select {
@@ -533,6 +539,7 @@ body.zoom-apen { overflow: hidden; }
   <section aria-labelledby="t-plagg" id="seksjon-plagg">
     <h2 id="t-plagg"><span class="steg">2. </span>Velg plagg</h2>
     <p class="hent-lenke"><button type="button" class="lenkeknapp" id="hent-lenke">Har du bestilt før? Hent bestillingen din</button></p>
+    <div class="varsel utvalg-varsel" role="status" hidden></div>
     <div class="varer" id="varer"></div>
   </section>
 
@@ -541,6 +548,7 @@ body.zoom-apen { overflow: hidden; }
     <h2 id="t-kurv"><span class="steg">3. </span>Din bestilling</h2>
     <button type="button" class="kurv-lukk" id="kurv-lukk" aria-label="Lukk handlekurven">×</button>
     <div class="varsel" id="endrer" hidden></div>
+    <div class="varsel utvalg-varsel" hidden></div>
     <div class="kurv"><ul id="kurv"></ul><div class="kurv-sum" id="kurv-sum" hidden><span id="kurv-sum-tekst">Totalt</span><span id="kurv-sum-belop"></span></div></div>
     <div class="varsel navnsjekk" id="kurv-navnsjekk" hidden></div>
     <div class="send-del">
@@ -1160,7 +1168,7 @@ body.zoom-apen { overflow: hidden; }
     }
     if (!svar.ok) { settTopp('Fant ikke gruppen', ''); visFeil(svar.feil); return; }
     if (S.passord) lager.skriv(PW_NOKKEL(), S.passord);
-    S.gruppe = svar.gruppe; S.produkter = sorterPlagg(svar.produkter); S.bilder = S.bilder || {};
+    S.gruppe = svar.gruppe; brukKatalog(svar.produkter); S.bilder = S.bilder || {};
     S.trykk = svar.trykk || []; S.minTrykk = Number(svar.minimumPerTrykk) || 0;
     const g = S.gruppe;
     settTopp(g.navn, g.frist ? 'Frist ' + datoTekst(g.frist) : '');
@@ -1173,14 +1181,78 @@ body.zoom-apen { overflow: hidden; }
     S.kurv = [];
     const utkast = lager.les('frostline-utkast:' + S.gruppeId);
     if (utkast) {
-      S.kurv = (utkast.kurv || []).filter(l => S.produkter.some(p => p.key === l.key));
+      // Et plagg som ikke finnes lenger, står igjen med beskjed. Før forsvant det uten et ord (2026-12-28).
+      Object.entries(utkast.plagg || {}).forEach(([key, p]) => { if (!S.kjente.has(key)) S.kjente.set(key, p); });
+      S.kurv = (utkast.kurv || []).filter(l => l && l.key);
       $('navn').value = utkast.navn || '';
       $('mobil').value = utkast.mobil || '';
       $('kommentar').value = utkast.kommentar || '';
     }
     // Midt i en bestilling (siden ble lastet på nytt): rett tilbake til plaggene.
     S.steg = S.kurv.length && degGyldig() ? 'plagg' : 'navn';
+    utvalgVarsel(flyttKurv());
     tegnVarer(); tegnKurv(); visKun('bestill'); hentBilder();
+  }
+
+  // ---- Utvalget kan endres mens noen bestiller (2026-12-28, Mathilde: «du må også passe på at systemet
+  // er dynamisk»): nye trykk, farger og plagg kommer inn i et skjema som står åpent, uten at det personen
+  // har valgt eller lagt i kurven går tapt.
+  function brukKatalog(produkter) {
+    S.produkter = sorterPlagg(produkter); S.katalog = JSON.stringify(produkter || []);
+    S.kjente = S.kjente || new Map();
+    // Deler to trykk samme bilde, kan ikke bildet si hvilket av dem et nytt navn hører til.
+    const delt = p => S.produkter.some(x => x !== p && x.produkt === p.produkt && x.bilde === p.bilde && (x.farge || '') === (p.farge || ''));
+    S.produkter.forEach(p => S.kjente.set(p.key, { produkt: p.produkt, variant: p.variant, farge: p.farge || '', logo: p.logo || '', backprint: p.backprint || '', bilde: delt(p) ? '' : p.bilde || '' }));
+  }
+  const kjentPlagg = key => S.kjente.get(key) || (d => ({ produkt: d[0], variant: d.slice(1).join(' | '), farge: (d[1] || '').split(' · ')[0], logo: '', backprint: '', bilde: '', gjettet: true }))(String(key).split(' | '));
+  // Hva et plagg i kurven heter nå: samme plagg og farge med samme bilde, eller, for et plagg uten trykk,
+  // det eneste som finnes i fargen (samme regel som når trykkvalget åpnes). Ellers må personen velge selv.
+  function nyNokkel(key) {
+    const k = kjentPlagg(key), samme = S.produkter.filter(p => p.produkt === k.produkt && (p.farge || '') === k.farge);
+    const medBilde = k.bilde ? samme.filter(p => p.bilde === k.bilde) : [];
+    if (medBilde.length === 1) return medBilde[0].key;
+    const utenTrykk = k.gjettet ? !k.variant.includes(' · ') : !k.logo && !k.backprint;
+    return utenTrykk && samme.length === 1 ? samme[0].key : null;
+  }
+  function linjeFeil(l) {
+    const p = produktFor(l.key);
+    return !p ? 'Finnes ikke lenger. Ta det bort, og velg på nytt.' : (p.storrelser || []).includes(l.storrelse) ? '' : 'Finnes ikke i ' + l.storrelse + ' lenger. Ta det bort, og velg på nytt.';
+  }
+  function flyttKurv() {
+    const ut = { flyttet: [], borte: [] };
+    S.kurv.forEach(l => {
+      const for_ = kjentPlagg(l.key), ny = produktFor(l.key) ? '' : nyNokkel(l.key);
+      if (ny) { l.key = ny; ut.flyttet.push(for_.produkt + ' heter nå «' + produktFor(ny).variant + '»'); }
+      if (linjeFeil(l)) ut.borte.push(for_.produkt + ' (' + for_.variant + (produktFor(l.key) ? ', ' + l.storrelse : '') + ')');
+    });
+    return ut;
+  }
+  function utvalgVarsel(r) {
+    const unike = liste => [...new Set(liste)].join(', ');
+    const tekst = !r ? '' : [r.flyttet.length ? 'Et trykk i bestillingen din har fått nytt navn: ' + unike(r.flyttet) + '. Se over bestillingen.' : '',
+      r.borte.length ? 'Dette i bestillingen din finnes ikke lenger: ' + unike(r.borte) + '. Ta det bort, og velg på nytt.' : ''].filter(Boolean).join(' ');
+    document.querySelectorAll('.utvalg-varsel').forEach(x => { x.textContent = tekst; x.hidden = !tekst; });
+  }
+  // Tegner plaggene på nytt når utvalget er endret. Valgene på kortene, kurven og plassen på siden beholdes.
+  function oppdaterKatalog(svar, naa) {
+    if (S.crEndrer || !S.plagg || !Array.isArray(svar.produkter) || JSON.stringify(svar.produkter) === S.katalog) return false;
+    const a = document.activeElement;
+    if (!naa && a && a.tagName === 'INPUT' && $('varer').contains(a)) return false; // skriver egennavn: neste gang
+    const navn = pl => pl.navn + '|' + pl.farge, for_ = new Map(S.plagg.map(pl => [navn(pl), pl]));
+    const topp = S.plagg.find(pl => pl.dom && pl.dom.kort && pl.dom.kort.getBoundingClientRect().bottom > 80);
+    const plass = topp ? topp.dom.kort.getBoundingClientRect().top : 0;
+    if (svar.gruppe) S.gruppe = svar.gruppe;
+    brukKatalog(svar.produkter); byggPlagg();
+    S.plagg.forEach(pl => {
+      const g = for_.get(navn(pl)); if (!g) return;
+      pl.antall = g.antall; pl.egennavn = g.egennavn; pl.str = g.str || pl.str;
+      pl.dims.forEach(d => { if (erValgt(g, d.k) && d.verdier.includes(g.valg[d.k])) settValg(pl, d.k, g.valg[d.k]); });
+    });
+    const endret = flyttKurv();
+    tegnVarer(); tegnKurv(); lagreUtkast(); hentBilder(); utvalgVarsel(endret);
+    const na = topp && S.plagg.find(pl => navn(pl) === navn(topp));
+    if (na && plass < 0) window.scrollBy(0, na.dom.kort.getBoundingClientRect().top - plass);
+    return true;
   }
 
   // Fast rekkefølge på plaggene (Mathilde, 2026-12-11): zip-hoodie, hoodie, crewneck, longsleeve,
@@ -1197,14 +1269,17 @@ body.zoom-apen { overflow: hidden; }
     // PC: ett kort per farge, grå først, så navy, og de andre i katalogens rekkefølge.
     const FARGE_FORST = ['Grey', 'Navy', 'Hvit', 'Svart'], rf = f => { const i = FARGE_FORST.indexOf(f); return i < 0 ? 9 : i; };
     const kort = [];
-    per.forEach((varianter, navn) => {
+    per.forEach((alle, navn) => {
+      // Et plagg uten trykk kan ikke bestilles når det finnes med logo i samme farge (det stoppes før
+      // produksjon også). Det blir stående i S.produkter, så de som har bestilt det, beholder det.
+      const varianter = alle.filter(v => v.logo || v.backprint || !alle.some(x => x.logo && (x.farge || '') === (v.farge || '')));
       const farger = PC.matches ? [...new Set(varianter.map(v => v.farge || ''))].sort((a, b) => rf(a) - rf(b)) : [];
       if (farger.length > 1) farger.forEach(f => kort.push([navn, varianter.filter(v => (v.farge || '') === f), f]));
       else kort.push([navn, varianter, '']);
     });
     S.plagg = kort.map(([navn, varianter, farge], i) => {
-      const dims = DIMS.map(([k, etikett, tom]) => ({ k, etikett, tom, verdier: [...new Set(varianter.map(v => v[k]).filter(Boolean))] }))
-        .filter(d => d.verdier.length > 0);
+      const dims = DIMS.map(([k, etikett, tom, uten]) => ({ k, etikett, tom, uten, verdier: [...new Set(varianter.map(v => v[k] || ''))].sort((x, y) => !x - !y) }))
+        .filter(d => d.verdier.some(Boolean));
       const pl = { i, navn, farge, varianter, dims, valg: {}, valgt: null, str: '', antall: 1, egennavn: '' };
       nullstillValg(pl);
       return pl;
@@ -1221,7 +1296,8 @@ body.zoom-apen { overflow: hidden; }
 
   function lagreUtkast() {
     if (S.crEndrer) return; // klesansvarlig endrer: ikke rør deltakerens utkast i denne nettleseren
-    lager.skriv('frostline-utkast:' + S.gruppeId, { kurv: S.kurv, navn: $('navn').value, mobil: $('mobil').value, kommentar: $('kommentar').value });
+    lager.skriv('frostline-utkast:' + S.gruppeId, { kurv: S.kurv, navn: $('navn').value, mobil: $('mobil').value, kommentar: $('kommentar').value,
+      plagg: Object.fromEntries(S.kurv.map(l => [l.key, kjentPlagg(l.key)])) });
   }
 
   // Alle bildene i ett kall (hvert kall til Google tar flere sekunder). Svarer
@@ -1248,22 +1324,44 @@ body.zoom-apen { overflow: hidden; }
 
   // Valgene et plagg kan ha. Hvert valg med mer enn én verdi blir en rad med knapper.
   // Farge starter på Grey; backprint og logo må velges.
-  const DIMS = [['farge', 'Farge', 'Velg farge'], ['backprint', 'Backprint', 'Velg backprint'], ['logo', 'Logo', 'Velg logo']];
+  const DIMS = [['farge', 'Farge', 'Velg farge', 'Uten farge'], ['backprint', 'Backprint', 'Velg backprint', 'Uten backprint'], ['logo', 'Logo', 'Velg logo', 'Uten logo']];
   const STANDARDFARGE = 'Grey';
+
+  // valg[k]: null er ikke valgt, '' er valgt uten (plagget finnes både med og uten).
+  const erValgt = (pl, k) => pl.valg[k] !== null && pl.valg[k] !== undefined;
+  const passer = (pl, valg) => pl.varianter.filter(v => Object.keys(valg).every(k => valg[k] === null || valg[k] === undefined || (v[k] || '') === valg[k]));
 
   function nullstillValg(pl) {
     pl.valg = {};
     pl.dims.forEach(d => {
-      pl.valg[d.k] = d.verdier.length === 1 ? d.verdier[0] : (d.k === 'farge' && d.verdier.includes(STANDARDFARGE) ? STANDARDFARGE : '');
+      pl.valg[d.k] = d.verdier.length === 1 ? d.verdier[0] : (d.k === 'farge' && d.verdier.includes(STANDARDFARGE) ? STANDARDFARGE : null);
     });
+    fyllValg(pl);
     finnValgt(pl);
     const s = pl.valgt ? pl.valgt.storrelser : pl.varianter[0].storrelser;
     pl.str = s.length === 1 ? s[0] : '';
   }
 
+  // Er det bare én mulighet igjen, er den valgt.
+  function fyllValg(pl) {
+    pl.dims.forEach(d => {
+      if (erValgt(pl, d.k)) return;
+      const igjen = [...new Set(passer(pl, pl.valg).map(v => v[d.k] || ''))];
+      if (igjen.length === 1) pl.valg[d.k] = igjen[0];
+    });
+  }
+
+  // Det man trykker på gjelder alltid. Et tidligere valg som ikke finnes sammen med det, nullstilles, så
+  // ingen havner i en kombinasjon som ikke finnes (hver farge kan ha sine egne trykk).
+  function settValg(pl, k, verdi) {
+    const nye = { [k]: verdi };
+    pl.dims.forEach(d => { if (d.k !== k) nye[d.k] = erValgt(pl, d.k) && passer(pl, Object.assign({}, nye, { [d.k]: pl.valg[d.k] })).length ? pl.valg[d.k] : null; });
+    pl.valg = nye; fyllValg(pl); finnValgt(pl);
+  }
+
   function finnValgt(pl) {
-    const komplett = pl.dims.every(d => pl.valg[d.k]);
-    pl.valgt = komplett ? (pl.varianter.find(v => pl.dims.every(d => v[d.k] === pl.valg[d.k])) || null) : null;
+    const komplett = pl.dims.every(d => erValgt(pl, d.k));
+    pl.valgt = komplett ? (passer(pl, pl.valg)[0] || null) : null;
     if (!pl.dims.length) pl.valgt = pl.varianter[0];
   }
 
@@ -1274,7 +1372,7 @@ body.zoom-apen { overflow: hidden; }
       const valgtTekst = el('p', { class: 'valgt-tekst' });
       const strChips = el('div', { class: 'chips str' });
       const feil = el('p', { class: 'kort-feil', role: 'alert' });
-      const antallUt = el('output', { 'aria-live': 'polite' }, '1');
+      const antallUt = el('output', { 'aria-live': 'polite' }, String(pl.antall));
       pl.dom = { bilde, valgtTekst, strChips, feil, antallUt, selects: {} };
       // Gruppe uten logo: et plagg uten bilde får ingen bildeboks («Bilde kommer» kommer aldri).
       pl.utenBilde = !!(S.gruppe && S.gruppe.utenLogo) && !pl.varianter.some(v => v.bilde);
@@ -1289,8 +1387,8 @@ body.zoom-apen { overflow: hidden; }
       pl.dims.filter(d => d.verdier.length > 1).forEach(d => {
         const chips = el('div', { class: 'chips' }, d.verdier.map(v => el('button', {
           type: 'button', class: 'chip', 'aria-pressed': 'false', 'data-verdi': v,
-          onclick: () => { pl.valg[d.k] = v; feil.textContent = ''; finnValgt(pl); oppdaterVare(pl); }
-        }, v)));
+          onclick: () => { settValg(pl, d.k, v); feil.textContent = ''; oppdaterVare(pl); }
+        }, v || d.uten)));
         pl.dom.selects[d.k] = chips;
         deler.push(el('fieldset', null, el('legend', { text: d.etikett }), chips));
       });
@@ -1307,6 +1405,7 @@ body.zoom-apen { overflow: hidden; }
             pl.egennavn = ren;
           }
         });
+        input.value = pl.egennavn;
         pl.dom.egennavnInput = input;
         pl.dom.egennavnRad = el('div', { class: 'felt egennavn-rad' },
           el('label', { for: id, text: 'Egennavn på ryggen (store bokstaver)' }), input);
@@ -1329,6 +1428,7 @@ body.zoom-apen { overflow: hidden; }
       const navn = pl.navn + (pl.farge ? ', ' + pl.farge : '');
       const kort = pl.utenBilde ? el('article', { class: 'vare uten-bilde', 'aria-label': navn }, tekst)
         : el('article', { class: 'vare', 'aria-label': navn }, bilde, tekst);
+      pl.dom.kort = kort;
       kort.classList.toggle('med-farge', !!pl.farge);
       // To i bredden: et par står alltid på samme rad. Et plagg uten nabo står midt på raden.
       if (PC.matches) {
@@ -1364,8 +1464,9 @@ body.zoom-apen { overflow: hidden; }
   async function oppdaterTrykk() {
     if (document.hidden || $('bestill').hidden || !S.gruppeId || api.demo) return;
     let svar; try { svar = await api.side(S.gruppeId, S.passord); } catch (e) { return; }
-    if (!svar || !svar.ok || !Array.isArray(svar.trykk)) return;
+    if (!svar || !svar.ok || !Array.isArray(svar.trykk) || $('bestill').hidden) return;
     S.trykk = svar.trykk; S.minTrykk = Number(svar.minimumPerTrykk) || 0;
+    if (oppdaterKatalog(svar)) return; // tegnet på nytt, med tallene
     (S.plagg || []).forEach(pl => { if (!pl.dom) return; tegnGjeng(pl); if (!pl.utenBilde) tegnBilde(pl); });
   }
   if (!window.__trykkTimer) {
@@ -1409,15 +1510,15 @@ body.zoom-apen { overflow: hidden; }
   function tegnBilde(pl) {
     if (pl.utenBilde) return;
     const boks = pl.dom.bilde; boks.textContent = '';
-    const vist = pl.varianter.filter(v => pl.dims.every(d => d.k === 'logo' || !pl.valg[d.k] || v[d.k] === pl.valg[d.k]));
+    const vist = pl.varianter.filter(v => pl.dims.every(d => d.k === 'logo' || !erValgt(pl, d.k) || (v[d.k] || '') === pl.valg[d.k]));
     if (!vist.some(v => v.bilde)) { boks.append(el('div', { class: 'tomt' }, 'Bilde kommer')); return; }
     const flater = el('div', { class: 'fliser-bilde' });
     vist.forEach(v => {
       const url = v.bilde ? S.bilder[v.bilde] : '';
-      const tekst = pl.dims.filter(d => d.verdier.length > 1 && d.k !== 'farge').map(d => v[d.k]).join(' · ');
+      const tekst = pl.dims.filter(d => d.verdier.length > 1 && d.k !== 'farge').map(d => v[d.k] || d.uten).join(' · ');
       const ramme = medLupe(el('button', {
         type: 'button', class: 'bilde-flis', 'aria-pressed': String(v === pl.valgt), 'aria-label': 'Velg ' + v.variant,
-        onclick: () => { pl.dims.forEach(d => { pl.valg[d.k] = v[d.k]; }); pl.dom.feil.textContent = ''; finnValgt(pl); oppdaterVare(pl); }
+        onclick: () => { pl.dims.forEach(d => { pl.valg[d.k] = v[d.k] || ''; }); pl.dom.feil.textContent = ''; finnValgt(pl); oppdaterVare(pl); }
       },
         url ? el('img', { src: url, alt: pl.navn + ', ' + v.variant }) : el('div', { class: 'tomt' }, v.bilde && url === null ? 'Laster …' : 'Bilde kommer'),
         // Bildeteksten i grønt når trykket har nådd minimumet, rødt når det mangler (2026-12-03).
@@ -1440,7 +1541,12 @@ body.zoom-apen { overflow: hidden; }
     if (pl.varianter.some(x => x.bilde && S.bilder[x.bilde] === undefined)) hentBilder();
     tegnBilde(pl);
     Object.entries(pl.dom.selects).forEach(([k, chips]) => {
-      [...chips.children].forEach(c => c.setAttribute('aria-pressed', String(c.dataset.verdi === pl.valg[k])));
+      [...chips.children].forEach(c => {
+        c.setAttribute('aria-pressed', String(erValgt(pl, k) && c.dataset.verdi === pl.valg[k]));
+        // Bare trykkene fargen har vises, som på bildene. Går et valg ikke med det andre valget, er det tonet ned.
+        c.hidden = k !== 'farge' && erValgt(pl, 'farge') && !passer(pl, { farge: pl.valg.farge, [k]: c.dataset.verdi }).length;
+        c.classList.toggle('passer-ikke', k !== 'farge' && !passer(pl, Object.assign({}, pl.valg, { [k]: c.dataset.verdi })).length);
+      });
     });
     const vis = pl.dims.some(d => d.verdier.length > 1);
     pl.dom.valgtTekst.textContent = v && vis ? 'Valgt: ' + v.variant + (/^fra /.test(plaggPris(pl)) && Number(v.pris) > 0 ? ' · ' + kr(v.pris) : '') : '';
@@ -1457,7 +1563,7 @@ body.zoom-apen { overflow: hidden; }
   }
 
   function leggTil(pl) {
-    const mangler = pl.dims.find(d => !pl.valg[d.k]);
+    const mangler = pl.dims.find(d => !erValgt(pl, d.k));
     if (mangler) { pl.dom.feil.textContent = mangler.tom + '.'; return; }
     const v = pl.valgt;
     if (!v) { pl.dom.feil.textContent = 'Denne kombinasjonen finnes ikke. Velg på nytt.'; return; }
@@ -1474,7 +1580,7 @@ body.zoom-apen { overflow: hidden; }
     pl.dom.leggRad.append(boble);
     setTimeout(() => boble.remove(), 1700);
     // Nullstill kortet, så neste plagg må velges på nytt
-    pl.antall = 1; pl.dom.antallUt.textContent = '1';
+    pl.antall = 1; pl.dom.antallUt.textContent = '1'; utvalgVarsel(null);
     if (pl.dom.egennavnInput) { pl.egennavn = ''; pl.dom.egennavnInput.value = ''; }
     nullstillValg(pl);
     oppdaterVare(pl); tegnKurv(); lagreUtkast();
@@ -1520,8 +1626,10 @@ body.zoom-apen { overflow: hidden; }
     const ul = $('kurv'); ul.textContent = '';
     if (!S.kurv.length) ul.append(el('li', null, el('span', { class: 'tom' }, 'Ingen plagg ennå.')));
     S.kurv.forEach((l, i) => {
-      const p = produktFor(l.key);
-      ul.append(linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall, () => { S.kurv.splice(i, 1); tegnKurv(); lagreUtkast(); }, prisPa(l.key)));
+      const p = produktFor(l.key) || kjentPlagg(l.key), borte = linjeFeil(l);
+      const li = linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall, () => { S.kurv.splice(i, 1); utvalgVarsel(null); tegnKurv(); lagreUtkast(); }, borte ? 0 : prisPa(l.key));
+      if (borte) { li.classList.add('borte'); li.firstChild.append(el('div', { class: 'linje-feil', text: borte })); }
+      ul.append(li);
     });
     const sum = kurvSum();
     $('kurv-sum').hidden = !sum;
@@ -1579,6 +1687,7 @@ body.zoom-apen { overflow: hidden; }
     if (!deg) return;
     const { navn, mobil } = deg;
     if (!S.kurv.length) { feil.textContent = 'Legg til minst ett plagg først.'; return; }
+    if (S.kurv.some(linjeFeil)) { feil.textContent = 'Noe i bestillingen finnes ikke lenger. Ta det bort, og velg på nytt.'; return; }
     const knapp = $('send-knapp'); knapp.disabled = true; knapp.textContent = 'Sender …';
     let svar;
     try { svar = await api.send({ gruppe: S.gruppeId, passord: S.passord, navn, mobil, kommentar: $('kommentar').value, linjer: S.kurv, erstatt: !!erstatt }); }
@@ -1597,7 +1706,17 @@ body.zoom-apen { overflow: hidden; }
       });
       return;
     }
-    if (!svar.ok) { feil.textContent = svar.feil || 'Noe gikk galt. Prøv igjen.'; return; }
+    if (!svar.ok) {
+      feil.textContent = svar.feil || 'Noe gikk galt. Prøv igjen.';
+      // Utvalget kan være endret siden siden ble åpnet: hent det nye, og behold resten av bestillingen.
+      if (/finnes ikke|størrelse|egennavn/i.test(svar.feil || '')) {
+        try {
+          const ny = await api.side(S.gruppeId, S.passord);
+          if (ny && ny.ok && oppdaterKatalog(ny, true)) feil.textContent = S.kurv.some(linjeFeil) ? 'Utvalget ble endret mens du bestilte. Ta bort det som ikke finnes lenger, og velg på nytt.' : 'Utvalget ble endret mens du bestilte. Se over bestillingen, og send den på nytt.';
+        } catch (e) { /* beskjeden fra serveren står */ }
+      }
+      return;
+    }
     S.sisteBestilling = { navn, mobil, kommentar: $('kommentar').value, kurv: S.kurv.slice(), ordreId: svar.ordreId, erstattet: svar.erstattet, gruppe: svar.gruppe || S.gruppe, sum: kurvSum() ? Number(svar.sum) || kurvSum() : 0 };
     lager.slett('frostline-utkast:' + S.gruppeId);
     visTakk();
@@ -1605,7 +1724,7 @@ body.zoom-apen { overflow: hidden; }
 
   function visTakk() {
     const b = S.sisteBestilling, g = b.gruppe;
-    $('endrer').hidden = true;
+    $('endrer').hidden = true; utvalgVarsel(null);
     $('takk-tittel').textContent = 'Takk, ' + fornavn(b.navn) + '!';
     $('takk-tekst').textContent = (b.erstattet ? 'Bestillingen din er oppdatert' : 'Bestillingen din er registrert') + ' (nr. ' + b.ordreId + '). Ta gjerne et skjermbilde.';
     const ul = $('takk-linjer'); ul.textContent = '';
@@ -1633,6 +1752,10 @@ body.zoom-apen { overflow: hidden; }
     if (!svar.ok) {
       if (medSteg() && S.steg === 'plagg') tilSteg('navn'); // feilen står ved navnet
       f.textContent = svar.feil || 'Fant ikke bestillingen.'; return;
+    }
+    // Bestilt med et trykk som er kommet til etter at siden ble åpnet: hent utvalget på nytt før noe tas ut.
+    if (svar.linjer.some(l => !produktFor(l.key))) {
+      try { const ny = await api.side(S.gruppeId, S.passord); if (ny && ny.ok) oppdaterKatalog(ny, true); } catch (e) { /* uten svar: som før */ }
     }
     const kjente = svar.linjer.filter(l => produktFor(l.key));
     const borte = svar.linjer.length - kjente.length;
@@ -1832,7 +1955,7 @@ body.zoom-apen { overflow: hidden; }
     if (venter.length) { toast(x.navn + ' har ikke valgt trykk ennå. Vent til trykkvalget er ferdig, så kan du endre.', 6000); return; }
     S.crEndrer = x;
     S.passord = d.passord || S.passord;
-    S.gruppe = d.gruppe; S.produkter = sorterPlagg(d.produkter); S.bilder = S.bilder || {};
+    S.gruppe = d.gruppe; brukKatalog(d.produkter); S.bilder = S.bilder || {};
     S.trykk = d.trykk || []; S.minTrykk = Number(d.minimumPerTrykk) || 0;
     S.prisFor = new Map(d.produkter.map(p => [p.key, Number(p.pris) || 0]));
     byggPlagg();
