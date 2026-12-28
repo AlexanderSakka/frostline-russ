@@ -1469,6 +1469,212 @@ function bekreftKrav(o) {
 // kjør node russeklaer/canva-bilder/lag-leser.mjs når ftmerch-leseren endres.
 var FtmerchLeser=(()=>{var __defProp=Object.defineProperty;var __getOwnPropDesc=Object.getOwnPropertyDescriptor;var __getOwnPropNames=Object.getOwnPropertyNames;var __hasOwnProp=Object.prototype.hasOwnProperty;var __export=(target,all)=>{for(var name in all)__defProp(target,name,{get:all[name],enumerable:true})};var __copyProps=(to,from,except,desc)=>{if(from&&typeof from==="object"||typeof from==="function"){for(let key of __getOwnPropNames(from))if(!__hasOwnProp.call(to,key)&&key!==except)__defProp(to,key,{get:()=>from[key],enumerable:!(desc=__getOwnPropDesc(from,key))||desc.enumerable})}return to};var __toCommonJS=mod=>__copyProps(__defProp({},"__esModule",{value:true}),mod);var canva_extract_exports={};__export(canva_extract_exports,{HOOD_REL_W_MAX:()=>HOOD_REL_W_MAX,HOOD_REL_Y_MAX:()=>HOOD_REL_Y_MAX,HOOD_SIDE_OFFSET_MIN:()=>HOOD_SIDE_OFFSET_MIN,PAGE_GAP_FRAC:()=>PAGE_GAP_FRAC,PAIR_TOP_OFFSET_MAX:()=>PAIR_TOP_OFFSET_MAX,PAIR_X_OVERLAP_MIN:()=>PAIR_X_OVERLAP_MIN,PAIR_Y_OVERLAP_MIN:()=>PAIR_Y_OVERLAP_MIN,SINGLE_VIEW_BACK_MIN:()=>SINGLE_VIEW_BACK_MIN,SINGLE_VIEW_FRONT_MAX:()=>SINGLE_VIEW_FRONT_MAX,VIEW_GAP_MIN:()=>VIEW_GAP_MIN,VIEW_PAIR_GAP_MAX:()=>VIEW_PAIR_GAP_MAX,analyseSheet:()=>analyseSheet,assignMockupUnits:()=>assignMockupUnits,assignRoles:()=>assignRoles,buildHoodTexts:()=>buildHoodTexts,buildPlacements:()=>buildPlacements,classifyFills:()=>classifyFills,clusterViews:()=>clusterViews,elementBox:()=>elementBox,fitResize:()=>fitResize,garmentByMockupAsset:()=>garmentByMockupAsset,garmentCandidatesByMockupAsset:()=>garmentCandidatesByMockupAsset,garmentCorrectionsFor:()=>garmentCorrectionsFor,garmentLabelsFromTexts:()=>garmentLabelsFromTexts,garmentVotesByMockupAsset:()=>garmentVotesByMockupAsset,hoodSidesByGarment:()=>hoodSidesByGarment,hoodTextsByGarment:()=>hoodTextsByGarment,hoodedGarmentFix:()=>hoodedGarmentFix,hostFor:()=>hostFor,isHoodOccurrence:()=>isHoodOccurrence,isHoodTextCandidate:()=>isHoodTextCandidate,labelledTexts:()=>labelledTexts,looksLikeHoodBadge:()=>looksLikeHoodBadge,mockupGarment:()=>mockupGarment,mockupGarmentScored:()=>mockupGarmentScored,mockupPairScore:()=>mockupPairScore,pageOfElement:()=>pageOfElement,parseCanvaLink:()=>parseCanvaLink,primaryHoodText:()=>primaryHoodText,productForLabel:()=>productForLabel,registryCorrectionsFor:()=>registryCorrectionsFor,resolveMockups:()=>resolveMockups,sideBySideScore:()=>sideBySideScore,slotHintFor:()=>slotHintFor,slugFromTitle:()=>slugFromTitle,splitUnstockedPlacements:()=>splitUnstockedPlacements,stackPages:()=>stackPages,viewPairScore:()=>viewPairScore});var MOCKUP_GARMENTS={"MAGzybl8en4":"zip_hoodie","MAGzyfIQkf8":"zip_hoodie","MAGzyafKLGo":"hoodie","MAGzycH4ZNg":"hoodie","MAGzyYJyAU8":"crewneck","MAHH2tjHODg":"crewneck","MAGzydh0WMM":"crewneck","MAGzyeuBW1c":"longsleeve","MAHH2lmQLRg":"tshirt","MAHH2zOhJAI":"tshirt","MAGzyUO7CjY":"singlet","MAHR41h-miY":"singlet","MAGH7ov-co0":"headband","MAHHy4-E34A":"unisex_sweatpants","MAHHy5I-K20":"unisex_sweatpants","MAG0XcvfcfU":"unisex_sweatpants","MAG0XVkAKLw":"unisex_sweatpants","MAHHy5xGR8I":"unisex_shorts","MAHHy40lHT4":"unisex_shorts"};function registryGarment(assetId){return assetId&&Object.prototype.hasOwnProperty.call(MOCKUP_GARMENTS,assetId)?MOCKUP_GARMENTS[assetId]:null}var MOCKUP_VIEWS={"MAGzydh0WMM":"front","MAHH2tjHODg":"back","MAHH2zOhJAI":"front","MAHH2lmQLRg":"back","MAHHy4-E34A":"front","MAHHy5I-K20":"front","MAG0XVkAKLw":"back","MAG0XcvfcfU":"back"};function registryView(assetId){return assetId&&Object.prototype.hasOwnProperty.call(MOCKUP_VIEWS,assetId)?MOCKUP_VIEWS[assetId]:null}var CONFIG={"hoodie":{"Grå":"","Navy":""},"zip_hoodie":{"Grå":"","Navy":""},"crewneck":{"Grå":"","Navy":""},"longsleeve":{"Hvit":""},"tshirt":{"Hvit":""},"singlet":{"Hvit":""},"tanktop":{"Hvit":""},"pique":{"Hvit":""},"unisex_sweatpants":{"Grå":"","Navy":""},"womens_sweatpants":{"Grå":"","Navy":""},"unisex_shorts":{"Grå":"","Navy":""},"womens_shorts":{"Grå":"","Navy":""},"headband":{"_":""},"boxer":{"_":""},"womens_briefs":{"_":""}};delete CONFIG._schema;function isStockedColor(productId,manifestColor){const byColor=productId?CONFIG[productId]:null;if(!byColor)return true;if(Object.prototype.hasOwnProperty.call(byColor,"_"))return true;return Object.prototype.hasOwnProperty.call(byColor,manifestColor)}var WHITE_ONLY_PRODUCTS=new Set(["longsleeve","tshirt","singlet","tanktop","ss_longsleeve","ss_womens_longsleeve","ss_tshirt","ss_womens_tshirt","ss_singlet","ss_womens_singlet","bc_singlet"]);function parseCanvaLink(raw){const s=String(raw||"").trim();if(!s)return null;const idMatch=/^D[a-zA-Z0-9_-]{10}$/.exec(s);if(idMatch)return{designId:s};let url;try{url=new URL(s.startsWith("http")?s:`https://${s}`)}catch{return null}const host=url.hostname.toLowerCase();if(host==="canva.link"||host.endsWith(".canva.link")){const id=url.pathname.replace(/^\/+|\/+$/g,"");return id?{shortlinkId:id}:null}if(host==="www.canva.com"||host==="canva.com"){const m=/\/design\/(D[a-zA-Z0-9_-]{10})(?:\/|$)/.exec(url.pathname);if(m)return{designId:m[1]}}return null}function slugFromTitle(title){const quoted=(String(title||"").match(/"([^"]+)"/)||[])[1];const base=quoted||String(title||"").replace(/KOLLEKSJON/i,"").trim();const slug=base.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[øØ]/g,"o").replace(/[åÅ]/g,"a").replace(/[æÆ]/g,"ae").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");return slug||null}var PAGE_GAP_FRAC=.25;function pageOfElement(el,pages=[]){if(el&&Number.isInteger(el.page_index)&&el.page_index>=1)return el.page_index;const pid=String(el&&el.element_id||"").split("-")[0];const hit=(pages||[]).findIndex(p=>p&&p.page_id===pid);return hit>=0?hit+1:1}function stackPages(pages,fills,richtexts){const dims=(pages||[]).map(p=>p&&p.dimension||null).filter(Boolean);const first=dims[0]||{width:1,height:1};if(dims.length<=1){return{fills:fills||[],richtexts:richtexts||[],page:first,canvas:first,offsets:[0],multiPage:false}}const gap=Math.max(...dims.map(d=>d.height))*PAGE_GAP_FRAC;const offsets=[];let top=0;for(const d of dims){offsets.push(top);top+=d.height+gap}const canvas={width:Math.max(...dims.map(d=>d.width)),height:top-gap};const shift=el=>{const n=pageOfElement(el,pages);const off=offsets[n-1]||0;const c=el.containerElement||{};const p=c.position||{};return{...el,page_index:n,containerElement:{...c,position:{...p,top:(p.top||0)+off}}}};return{fills:(fills||[]).map(shift),richtexts:(richtexts||[]).map(shift),page:first,canvas,offsets,multiPage:true}}var box=el=>{var _a,_b;const p=((_a=el.containerElement)==null?void 0:_a.position)||{};const d=((_b=el.containerElement)==null?void 0:_b.dimension)||{};return{left:p.left||0,top:p.top||0,width:d.width||0,height:d.height||0}};function elementBox(el){const b=box(el||{});return b.width>0&&b.height>0?b:null}function containedFraction(inner,outer){const ix=Math.max(0,Math.min(inner.left+inner.width,outer.left+outer.width)-Math.max(inner.left,outer.left));const iy=Math.max(0,Math.min(inner.top+inner.height,outer.top+outer.height)-Math.max(inner.top,outer.top));const innerArea=inner.width*inner.height;return innerArea>0?ix*iy/innerArea:0}var CONTAIN_MIN=.8;function classifyFills(fills){const imgs=(fills||[]).filter(f=>f.type==="image"&&f.element_id).map(f=>({assetId:f.asset_id,elementId:f.element_id,box:box(f)}));const artworks=new Map;const mockups=[];for(const f of imgs){const area=f.box.width*f.box.height;const container=imgs.find(o=>o!==f&&o.box.width*o.box.height>area*1.5&&containedFraction(f.box,o.box)>=CONTAIN_MIN);if(container){if(!artworks.has(f.assetId))artworks.set(f.assetId,[]);artworks.get(f.assetId).push({elementId:f.elementId,box:f.box})}else{mockups.push(f)}}return{artworks,mockups}}var LABEL_KEYWORDS=["PANNEBÅND","HODEBÅND","HEADBAND","ZIP","HOOD","HETTEGENSER","CREW","LONGSLEEVE","SKJORTE","SHIRT","SINGLET","TANKTOP","SHORTS","BUKSE","PIQUE","PIQUÉ","POLO"];function garmentLabelsFromTexts(richtexts){const labels=[];for(const rt of richtexts||[]){const text=(rt.regions||[]).map(r=>r.text||"").join("").trim();if(!text||text.length>30)continue;const upper=text.toUpperCase();if(LABEL_KEYWORDS.some(k=>upper.includes(k))){const clean=text.trim();if(!labels.some(l=>l.toUpperCase()===upper))labels.push(clean)}}return labels}function assignRoles(artworks){const stats=[...artworks.entries()].map(([assetId,occ])=>{const avgW=occ.reduce((n2,o)=>n2+o.box.width,0)/occ.length;const avgH=occ.reduce((n2,o)=>n2+o.box.height,0)/occ.length;const rep=occ.reduce((a,b)=>b.box.width*b.box.height>a.box.width*a.box.height?b:a);return{assetId,occurrences:occ.length,avgW,avgH,area:avgW*avgH,portrait:avgH>=avgW*.95,rep}});const byArea=[...stats].sort((a,b)=>b.area-a.area);const back=byArea.find(s=>s.portrait)||byArea[0]||null;const rest=stats.filter(s=>s!==back);const chestPool=rest.filter(s=>!s.portrait);const byUse=arr=>[...arr].sort((a,b)=>b.occurrences-a.occurrences||b.area-a.area);const chest=byUse(chestPool)[0]||byUse(rest)[0]||null;const roles=[];if(back)roles.push({...back,role:"back_print"});if(chest)roles.push({...chest,role:"chest_logo"});let n=0;for(const s of byUse(rest.filter(s2=>s2!==chest))){n+=1;roles.push({...s,role:`extra-${n}`})}return roles}function fitResize(artBox,page){const scaleW=page.width/artBox.width;const scaleH=page.height/artBox.height;return scaleH<=scaleW?{preserve_aspect_ratio:true,height:page.height}:{preserve_aspect_ratio:true,width:page.width}}function productForLabel(raw){const label=String(raw).toUpperCase();const womens=label.includes("DAME")||label.includes("JENTE");if(label.includes("PANNEBÅND")||label.includes("HODEBÅND")||label.includes("HEADBAND"))return"headband";if(label.includes("ZIP"))return"zip_hoodie";if(label.includes("HOOD")||label.includes("HETTEGENSER"))return"hoodie";if(label.includes("PIQUE")||label.includes("PIQUÉ")||label.includes("POLO"))return"pique";if(label.includes("CREW"))return"crewneck";if(label.includes("LONGSLEEVE"))return"longsleeve";if(label.includes("SKJORTE")||label.includes("SHIRT"))return"tshirt";if(label.includes("SINGLET")||label.includes("TANKTOP"))return"singlet";if(label.includes("SHORTS"))return womens?"womens_shorts":"unisex_shorts";if(label.includes("BUKSE"))return womens?"womens_sweatpants":"unisex_sweatpants";if(label.includes("BOKSER")||label.includes("BOXER"))return"boxer";if(label.includes("TRUSE")||label.includes("BRIEFS"))return"womens_briefs";return null}function labelledTexts(richtexts){const out=[];for(const rt of richtexts||[]){const text=(rt.regions||[]).map(r=>r.text||"").join("").trim();if(!text||text.length>30)continue;const pid=productForLabel(text);if(pid)out.push({text,productId:pid,box:box(rt)})}return out}function mockupGarmentScored(mockupBox,labels){let best=null;let bestScore=Infinity;for(const l of labels){const lcx=l.box.left+l.box.width/2;const dy=mockupBox.top-l.box.top;const dx=Math.max(0,Math.max(mockupBox.left-lcx,lcx-(mockupBox.left+mockupBox.width)));if(dx===0?dy<-5:dy<3)continue;const score=dx+Math.max(0,dy)*1.2;if(score<bestScore){bestScore=score;best=l}}return{productId:best?best.productId:null,score:best?bestScore:Infinity}}function mockupGarment(mockupBox,labels){return mockupGarmentScored(mockupBox,labels).productId}function garmentVotesByMockupAsset(mockups,labels){const votes=new Map;for(const m of mockups||[]){if(!m.assetId)continue;const{productId,score}=mockupGarmentScored(m.box,labels);if(!productId)continue;if(!votes.has(m.assetId))votes.set(m.assetId,new Map);const tally=votes.get(m.assetId);tally.set(productId,(tally.get(productId)||0)+1/(1+score))}return votes}function garmentCandidatesByMockupAsset(mockups,labels){const out=new Map;for(const m of mockups||[]){if(!m.assetId)continue;if(!out.has(m.assetId))out.set(m.assetId,new Map);const tally=out.get(m.assetId);for(const l of labels||[]){const{productId,score}=mockupGarmentScored(m.box,[l]);if(!productId)continue;tally.set(productId,(tally.get(productId)||0)+1/(1+score))}}return out}function garmentByMockupAsset(mockups,labels){const out=new Map;for(const[assetId,tally]of garmentVotesByMockupAsset(mockups,labels)){let bestId=null;let bestW=-1;for(const[pid,w]of tally)if(w>bestW){bestW=w;bestId=pid}if(bestId)out.set(assetId,bestId)}for(const m of mockups||[]){const known=registryGarment(m.assetId);if(known)out.set(m.assetId,known)}return out}function registryCorrectionsFor(mockups,labels){const voted=new Map;for(const[assetId,tally]of garmentVotesByMockupAsset(mockups,labels)){let bestId=null;let bestW=-1;for(const[pid,w]of tally)if(w>bestW){bestW=w;bestId=pid}if(bestId)voted.set(assetId,bestId)}const out=[];const seen=new Set;for(const m of mockups||[]){const known=registryGarment(m.assetId);if(!known||seen.has(m.assetId))continue;const from=voted.get(m.assetId);if(from&&from!==known){seen.add(m.assetId);out.push({assetId:m.assetId,from,garment:known,source:"mockup-registry"})}}return out}function slotHintFor(occBox,page){const areaFrac=occBox.width*occBox.height/(page.width*page.height);const aspect=occBox.width/occBox.height;if(areaFrac<8e-4&&aspect>.6&&aspect<1.7)return"hood";if(occBox.height>occBox.width*1.05)return"back";return"front"}var VIEW_GAP_MIN=.18;var SINGLE_VIEW_FRONT_MAX=.4;var SINGLE_VIEW_BACK_MIN=.6;var VIEW_SLOTS=["front","back"];var relCentre=(box2,host)=>({x:host.width>0?(box2.left+box2.width/2-host.left)/host.width:.5,y:host.height>0?(box2.top+box2.height/2-host.top)/host.height:.5});function clusterViews(relXs,gapMin=VIEW_GAP_MIN){const order=relXs.map((x,i)=>({x,i})).sort((a,b)=>a.x-b.x);const out=new Array(relXs.length).fill(0);let cluster=0;for(let k=0;k<order.length;k++){if(k>0&&order[k].x-order[k-1].x>gapMin)cluster+=1;out[order[k].i]=cluster}return{clusters:out,count:cluster+1}}var HOOD_REL_Y_MAX=.32;var HOOD_REL_W_MAX=.22;function looksLikeHoodBadge(occBox,hostBox){const{y}=relCentre(occBox,hostBox);if(!(y<=HOOD_REL_Y_MAX))return false;return hostBox.width>0&&occBox.width<=hostBox.width*HOOD_REL_W_MAX}function isHoodOccurrence(garment,occBox,hostBox){if(!HOODED_GARMENTS.has(garment))return false;return looksLikeHoodBadge(occBox,hostBox)}function hostFor(occBox,mockups){let best=null;let bestFrac=0;let bestArea=Infinity;for(const m of mockups||[]){const frac=containedFraction(occBox,m.box);if(frac<CONTAIN_MIN)continue;const area=m.box.width*m.box.height;if(frac>bestFrac+1e-9||Math.abs(frac-bestFrac)<=1e-9&&area<bestArea){best=m;bestFrac=frac;bestArea=area}}return best}var PAIR_X_OVERLAP_MIN=.1;var PAIR_Y_OVERLAP_MIN=.6;var PAIR_TOP_OFFSET_MAX=.25;function sideBySideScore(a,b){const w=Math.min(a.width,b.width);const h=Math.min(a.height,b.height);if(!(w>0)||!(h>0))return 0;const xo=Math.min(a.left+a.width,b.left+b.width)-Math.max(a.left,b.left);if(!(xo>w*PAIR_X_OVERLAP_MIN))return 0;const yo=Math.min(a.top+a.height,b.top+b.height)-Math.max(a.top,b.top);if(!(yo>h*PAIR_Y_OVERLAP_MIN))return 0;if(Math.abs(a.top-b.top)>h*PAIR_TOP_OFFSET_MAX)return 0;return xo/w}var VIEW_PAIR_GAP_MAX=.5;function viewPairScore(front,back){const w=Math.min(front.width,back.width);const h=Math.min(front.height,back.height);if(!(w>0)||!(h>0))return 0;if(!(front.left+front.width/2<back.left+back.width/2))return 0;const xo=Math.min(front.left+front.width,back.left+back.width)-Math.max(front.left,back.left);if(xo<-w*VIEW_PAIR_GAP_MAX)return 0;const yo=Math.min(front.top+front.height,back.top+back.height)-Math.max(front.top,back.top);if(!(yo>h*PAIR_Y_OVERLAP_MIN))return 0;if(Math.abs(front.top-back.top)>h*PAIR_TOP_OFFSET_MAX)return 0;return 2+xo/w}function mockupPairScore(a,b){const va=registryView(a.assetId);const vb=registryView(b.assetId);if(va&&vb){if(va===vb)return 0;const vouched=va==="front"?viewPairScore(a.box,b.box):viewPairScore(b.box,a.box);if(vouched>0)return vouched}return sideBySideScore(a.box,b.box)}function frontFirst(a,b){const va=registryView(a.assetId);const vb=registryView(b.assetId);if(va&&vb&&va!==vb)return va==="front"?-1:1;return a.box.left-b.box.left}function assignMockupUnits(mockups){const groups=new Map;for(const m of mockups){if(!m.garment||!m.color)continue;const k=`${m.garment}|${m.color}`;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(m)}for(const[key,list]of groups){const edges=[];for(let i=0;i<list.length;i++){for(let j=i+1;j<list.length;j++){const score=mockupPairScore(list[i],list[j]);if(score>0)edges.push({i,j,score})}}edges.sort((a,b)=>b.score-a.score||readingOrder(list[a.i].box,list[b.i].box)||readingOrder(list[a.j].box,list[b.j].box));const partner=new Array(list.length).fill(-1);for(const e of edges){if(partner[e.i]!==-1||partner[e.j]!==-1)continue;partner[e.i]=e.j;partner[e.j]=e.i}list.forEach((m,i)=>{const members=partner[i]===-1?[m]:[list[i],list[partner[i]]];members.sort(frontFirst);const root=partner[i]===-1?i:Math.min(i,partner[i]);m.unit=`${key}#${root}`;m.viewIndex=members.indexOf(m);m.unitSize=members.length})}return mockups}var HOODED_GARMENTS=new Set(["hoodie","zip_hoodie"]);var HOOD_BAND_MAX=.32;var HOOD_WIDTH_FRAC_MAX=.5;var HOOD_TEXT_MAX_CHARS=14;var HOOD_TEXT_MAX_WORDS=2;var ANNOTATION_WORDS=new Set(["navn","egennavn","etternavn","fornavn","kallenavn","mellomnavn","name","logo","tekst","text","print","trykk","design","mockup","foran","bak","front","back","hette","hood","arm","erme","bryst","rygg","størrelse","storrelse","size","farge","color"]);var WORD_SPLIT=/[^\p{L}\p{N}]+/u;function isHoodTextCandidate(raw){const text=String(raw||"").replace(/\s+/g," ").trim();if(!text||text.length>HOOD_TEXT_MAX_CHARS)return false;if(!/[\p{L}\p{N}]/u.test(text))return false;if(productForLabel(text))return false;const words=text.split(WORD_SPLIT).filter(Boolean);if(words.length===0||words.length>HOOD_TEXT_MAX_WORDS)return false;if(words.some(w=>ANNOTATION_WORDS.has(w.toLowerCase())))return false;return true}function buildHoodTexts(fills,richtexts){const labels=labelledTexts(richtexts);const{mockups}=classifyFills(fills);const rows=[];for(const rt of richtexts||[]){const raw=(rt.regions||[]).map(r=>r.text||"").join("");if(/[\r\n]/.test(raw))continue;const text=raw.replace(/\s+/g," ").trim();if(!isHoodTextCandidate(text))continue;const b=box(rt);if(!(b.width>0)||!(b.height>0))continue;const host=mockups.filter(m=>containedFraction(b,m.box)>=CONTAIN_MIN).sort((a,c)=>a.box.width*a.box.height-c.box.width*c.box.height)[0];if(!host)continue;const garment=mockupGarment(host.box,labels);if(!HOODED_GARMENTS.has(garment))continue;const relCY=(b.top+b.height/2-host.box.top)/host.box.height;if(!(relCY<=HOOD_BAND_MAX))continue;if(b.width>host.box.width*HOOD_WIDTH_FRAC_MAX)continue;const side=b.left+b.width/2>=host.box.left+host.box.width/2?"right":"left";rows.push({garment,side,text:text.toUpperCase(),box:b})}return rows}function hoodTextsByGarment(rows){const byGarment=new Map;for(const r of rows||[]){if(!byGarment.has(r.garment))byGarment.set(r.garment,[]);byGarment.get(r.garment).push(r)}const out={};for(const[garment,rs]of byGarment){const pick=side=>{const counts=new Map;for(const r of rs)if(r.side===side)counts.set(r.text,(counts.get(r.text)||0)+1);let best=null;let bestN=0;for(const[t,n]of counts)if(n>bestN){best=t;bestN=n}return best};const left=pick("left");const right=pick("right");if(!left&&!right)continue;out[garment]={left:left||right,right:right||left}}return out}function primaryHoodText(byGarment){const g=byGarment||{};for(const pid of["hoodie","zip_hoodie",...Object.keys(g)]){const t=g[pid];if(t&&(t.right||t.left))return t.right||t.left}return null}function resolveMockups(fills,richtexts,colorOf,garmentOverride=null){const labels=labelledTexts(richtexts);const{artworks,mockups}=classifyFills(fills);const votes=garmentVotesByMockupAsset(mockups,labels);const byAsset=garmentByMockupAsset(mockups,labels);const resolved=mockups.map(m=>({elementId:m.elementId,assetId:m.assetId,box:m.box,garment:garmentOverride&&garmentOverride.get(m.assetId)||byAsset.get(m.assetId)||null,color:colorOf?colorOf(m.box):null}));assignMockupUnits(resolved);return{artworks,mockups:resolved,labels,votes}}function occurrenceRows(artworks,mockups){const rows=[];for(const[assetId,occs]of artworks.entries()){for(const occ of occs){const host=hostFor(occ.box,mockups);if(!host||!host.garment||!host.color)continue;rows.push({assetId,garment:host.garment,color:host.color,occBox:occ.box,host,hood:isHoodOccurrence(host.garment,occ.box,host.box),rel:relCentre(occ.box,host.box)})}}return rows}function readingOrder(a,b){const tol=Math.min(a.height,b.height)*.5;if(Math.abs(a.top-b.top)>tol)return a.top-b.top;return a.left-b.left}function analysePass(fills,richtexts,page,colorOf,hasBackSlot,garmentOverride){const{artworks,mockups,votes,labels}=resolveMockups(fills,richtexts,colorOf,garmentOverride);const rows=occurrenceRows(artworks,mockups);const byHost=new Map;for(const r of rows){if(r.hood)continue;if(!byHost.has(r.host.elementId))byHost.set(r.host.elementId,[]);byHost.get(r.host.elementId).push(r)}for(const hostRows of byHost.values()){const{clusters,count}=clusterViews(hostRows.map(r=>r.rel.x));hostRows.forEach((r,i)=>{r.viewIndex=clusters[i];r.viewCount=count;r.hostArtCount=hostRows.length})}for(const r of rows){if(r.hood){r.slot="hood";continue}if(r.host.unitSize>=2){r.slot=VIEW_SLOTS[r.host.viewIndex]||null;r.slotSource="unit"}else if(r.viewCount>=2){r.slot=VIEW_SLOTS[r.viewIndex]||null;r.slotSource="view"}else if(r.hostArtCount<=1){r.slot="front";r.slotSource="single"}else if(r.rel.x<=SINGLE_VIEW_FRONT_MAX){r.slot="front";r.slotSource="view"}else if(r.rel.x>=SINGLE_VIEW_BACK_MIN){r.slot="back";r.slotSource="view"}else{r.slot=slotHintFor(r.occBox,page);r.slotSource="shape";if(r.slot==="hood")r.slot=HOODED_GARMENTS.has(r.garment)?"hood":"front"}}const live=rows.filter(r=>r.slot&&(r.slot!=="back"||hasBackSlot(r.garment)));live.sort((a,b)=>b.occBox.width*b.occBox.height-a.occBox.width*a.occBox.height);const byUnit=new Map;for(const r of live){if(!byUnit.has(r.host.unit))byUnit.set(r.host.unit,[]);byUnit.get(r.host.unit).push(r)}const units=[];for(const[unit,rowsFor]of byUnit){const bySlot={back:[],front:[],hood:[]};for(const r of rowsFor)bySlot[r.slot].push(r);const shapeOnly=bySlot.front.every(r=>r.slotSource==="shape");const frontAssets=[...new Set(bySlot.front.map(r=>r.assetId))];if(bySlot.back.length===0&&frontAssets.length>=2&&shapeOnly&&hasBackSlot(rowsFor[0].garment)){const promoted=bySlot.front.find(r=>r.assetId===frontAssets[0]);bySlot.back.push(promoted);bySlot.front=bySlot.front.filter(r=>r.assetId!==frontAssets[0])}const picked={};for(const slot of["back","front","hood"]){const candidates=bySlot[slot];let r=candidates[0];if(slot==="front"&&candidates.length>1&&bySlot.back.length>0&&candidates.every(c=>c.slotSource==="shape")){r=candidates[candidates.length-1]}if(!r)continue;const alternates=[...new Set(candidates.map(c=>c.assetId))].filter(a=>a!==r.assetId);picked[slot]={row:r,alternates}}if(!Object.keys(picked).length)continue;const boxes=rowsFor.map(r=>r.host.box);units.push({unit,garment:rowsFor[0].garment,color:rowsFor[0].color,picked,sig:["front","back","hood"].map(s=>`${s}:${picked[s]?picked[s].row.assetId:"-"}`).join("|"),box:{left:Math.min(...boxes.map(b=>b.left)),top:Math.min(...boxes.map(b=>b.top)),width:Math.max(...boxes.map(b=>b.left+b.width))-Math.min(...boxes.map(b=>b.left)),height:Math.max(...boxes.map(b=>b.top+b.height))-Math.min(...boxes.map(b=>b.top))}})}const byGarment=new Map;for(const u of units){if(!byGarment.has(u.garment))byGarment.set(u.garment,[]);byGarment.get(u.garment).push(u)}for(const list of byGarment.values()){const groups=new Map;for(const u of[...list].sort((a,b)=>readingOrder(a.box,b.box))){if(!groups.has(u.sig))groups.set(u.sig,[]);groups.get(u.sig).push(u)}const colorsAt=[];for(const[,members]of groups){const colors=new Set(members.map(m=>m.color));let v=0;while(colorsAt[v]&&[...colors].some(c=>colorsAt[v].has(c)))v+=1;if(!colorsAt[v])colorsAt[v]=new Set;for(const c of colors)colorsAt[v].add(c);for(const m of members)m.version=v}}return{units,rows,mockups,artworks,votes,labels}}var bodySig=u=>["front","back"].map(s=>`${s}:${u.picked[s]?u.picked[s].row.assetId:"-"}`).join("|");function hoodedGarmentFix(pass){const{units,rows,mockups,labels}=pass;const votes=garmentCandidatesByMockupAsset(mockups,labels||[]);const hoodAssets=new Set;for(const u of units){if(HOODED_GARMENTS.has(u.garment)&&u.picked.hood)hoodAssets.add(u.picked.hood.row.assetId)}if(!hoodAssets.size)return null;const hoodedByBody=new Map;for(const u of units)if(HOODED_GARMENTS.has(u.garment))hoodedByBody.set(bodySig(u),u.garment);const unitAssets=new Map;for(const m of mockups){if(!m.unit||!m.assetId)continue;if(!unitAssets.has(m.unit))unitAssets.set(m.unit,new Set);unitAssets.get(m.unit).add(m.assetId)}const knownUnhooded=assets=>assets.size>0&&[...assets].every(a=>{const g=registryGarment(a);return g&&!HOODED_GARMENTS.has(g)});const fix=new Map;for(const u of units){if(HOODED_GARMENTS.has(u.garment))continue;if(knownUnhooded(unitAssets.get(u.unit)||new Set))continue;const wearsAHood=rows.some(r=>r.host.unit===u.unit&&hoodAssets.has(r.assetId)&&looksLikeHoodBadge(r.occBox,r.host.box));if(!wearsAHood)continue;let target=hoodedByBody.get(bodySig(u))||null;if(!target){let bestW=0;for(const assetId of unitAssets.get(u.unit)||[]){for(const[pid,w]of votes.get(assetId)||[]){if(HOODED_GARMENTS.has(pid)&&w>bestW){bestW=w;target=pid}}}}if(!target||target===u.garment)continue;for(const assetId of unitAssets.get(u.unit)||[])fix.set(assetId,{from:u.garment,to:target})}return fix.size?fix:null}function analyseSheet(fills,richtexts,page,colorOf,hasBackSlot=g=>g!=="headband"){const first=analysePass(fills,richtexts,page,colorOf,hasBackSlot,null);const fromRegistry=registryCorrectionsFor(first.mockups,first.labels||[]);const fix=hoodedGarmentFix(first);if(!fix){if(fromRegistry.length)first.garmentCorrections=fromRegistry;return first}const second=analysePass(fills,richtexts,page,colorOf,hasBackSlot,new Map([...fix].map(([assetId,m])=>[assetId,m.to])));second.garmentCorrections=fromRegistry.concat([...fix].map(([assetId,m])=>({assetId,from:m.from,garment:m.to,source:"hood-print"})));return second}function garmentCorrectionsFor(fills,richtexts,page,colorOf,hasBackSlot=g=>g!=="headband"){return analyseSheet(fills,richtexts,page,colorOf,hasBackSlot).garmentCorrections||[]}var SWEATPANTS_BACK_DRAWN=new Set(["unisex_sweatpants","womens_sweatpants"]);function buildPlacements(fills,richtexts,page,colorOf,hasBackSlot=g=>g!=="headband"){const{units}=analyseSheet(fills,richtexts,page,colorOf,hasBackSlot);const placements=[];for(const u of units){for(const slot of["back","front","hood"]){const hit=u.picked[slot];if(!hit)continue;const p={assetId:hit.row.assetId,garment:u.garment,color:u.color,slot,version:u.version};if(hit.row.slotSource)p.slotSource=hit.row.slotSource;if(slot==="back"&&SWEATPANTS_BACK_DRAWN.has(u.garment)&&hit.row.rel){p.drawnAt={x:Math.round(hit.row.rel.x*1e3)/1e3,y:Math.round(hit.row.rel.y*1e3)/1e3}}if(hit.alternates.length){p.alternates=hit.alternates;p.ambiguous=true}placements.push(p)}}return placements}function splitUnstockedPlacements(placements){const kept=[];const dropped=[];for(const p of placements||[]){if(p&&p.garment&&p.color&&!WHITE_ONLY_PRODUCTS.has(p.garment)&&!isStockedColor(p.garment,p.color)){dropped.push({...p,reason:`${p.garment} is not made in ${p.color}`})}else{kept.push(p)}}return{kept,dropped}}var HOOD_SIDE_OFFSET_MIN=.25;function hoodSidesByGarment(fills,richtexts,colorOf,page={width:1,height:1}){const{units,rows}=analyseSheet(fills,richtexts,page,colorOf);const byUnit=new Map(units.map(u=>[u.unit,u]));const bodyCxByHost=new Map;for(const r of rows){if(r.hood)continue;if(!bodyCxByHost.has(r.host.elementId))bodyCxByHost.set(r.host.elementId,[]);bodyCxByHost.get(r.host.elementId).push(r.occBox.left+r.occBox.width/2)}const seamFor=(r,cx)=>{const cxs=bodyCxByHost.get(r.host.elementId)||[];if(!cxs.length)return null;return cxs.reduce((a,b)=>Math.abs(b-cx)<Math.abs(a-cx)?b:a)};const found=new Map;for(const r of rows){if(!r.hood)continue;const u=byUnit.get(r.host.unit);if(!u)continue;if(!found.has(u.unit))found.set(u.unit,{unit:u,list:[]});const cx=r.occBox.left+r.occBox.width/2;const seam=seamFor(r,cx);const off=seam===null?null:cx-seam;found.get(u.unit).list.push({assetId:r.assetId,cx,area:r.occBox.width*r.occBox.height,side:off===null||Math.abs(off)<=r.occBox.width*HOOD_SIDE_OFFSET_MIN?null:off<0?"left":"right"})}const out={};for(const{unit:u,list}of found.values()){const distinct=[...new Set(list.map(o=>o.assetId))];let sides;if(distinct.length<=1){const asset=distinct[0]||null;const decided=list.map(o=>o.side).filter(Boolean);const side=decided.length===list.length&&decided.every(s=>s===decided[0])?decided[0]:null;sides=side?{left:side==="left"?asset:null,right:side==="right"?asset:null}:{left:asset,right:asset}}else{const bySeam=["left","right"].every(s=>list.some(o=>o.side===s));const xs=list.map(o=>o.cx);const mid=(Math.min(...xs)+Math.max(...xs))/2;const pick=side=>{const half=list.filter(o=>bySeam?o.side===side:side==="left"?o.cx<mid:o.cx>=mid);const best=half.sort((a,b)=>b.area-a.area)[0];return best?best.assetId:null};const left=pick("left");const right=pick("right");sides={left:left||right,right:right||left}}out[`${u.garment}|${u.color}|v${u.version}`]=sides;if(u.version===0)out[`${u.garment}|${u.color}`]=sides}return out}return __toCommonJS(canva_extract_exports);})();
 </script>
+<script>// Tilgangsvakt (2026-12-28): ingenting går tapt i stillhet på personalsiden og Canva-siden.
+//
+// Tilgangen fra koden varer i 12 timer. Går den ut mens siden står åpen, svarer databasen «greit» på en
+// endring uten å lagre den (reglene skjuler raden), og en liste kommer tom. Vakten ligger mellom siden og
+// databasen (fetch i supabase-js) og passer på tre ting:
+//   1. Er tilgangen gått ut, spør den om koden oppå siden. Det som er skrevet, blir stående, og det som
+//      skulle lagres, sendes når koden er riktig.
+//   2. En endring av én rad som ikke traff noen rad, blir en feil og ikke «Lagret».
+//   3. Feil som ellers kommer på engelsk, kommer på norsk.
+// Bygges inn av lag-admin.mjs i begge sidene. Testes i supabase/test-admin.mjs.
+(function () {
+  'use strict';
+  // Innloggingen selv, og det vakten spør om, går rett gjennom.
+  var FRI = /^\/auth\/v1\/|^\/rest\/v1\/rpc\/(er_pa_personallisten|er_personale|apne_tilgang|bekreft_tilgang|bekreft_ansatt_tilgang|min_rolle)$/;
+  var HOLDER = 60000; // så lenge gjelder et ja før det spørres igjen
+  var svar = function (kode, melding) { return new Response(JSON.stringify({ message: melding, error: melding, code: '' }), { status: kode, headers: { 'Content-Type': 'application/json' } }); };
+
+  // etter(): kjøres når koden er skrevet på nytt (rollen kan være en annen).
+  window.FrostlineVakt = function (valg) {
+    var sb = null, paa = false, sistOk = 0, venter = null;
+    var ekte = window.fetch.bind(window);
+
+    function okt() { return sb.auth.getSession().then(function (r) { return r.data.session; }); }
+    function rpc(navn, args) {
+      return okt().then(function (o) {
+        return ekte(valg.url + '/rest/v1/rpc/' + navn, { method: 'POST', body: JSON.stringify(args || {}),
+          headers: { apikey: valg.nokkel, Authorization: 'Bearer ' + (o ? o.access_token : valg.nokkel), 'Content-Type': 'application/json' } });
+      }).then(function (r) { return r.json().then(function (d) { return { kode: r.status, ok: r.ok, data: d }; }); });
+    }
+    // 'ja', 'kode' (tilgangen er gått ut) eller 'ute' (innloggingen er borte).
+    function tilgang() {
+      return okt().then(function (o) {
+        if (!o) return 'ute';
+        return rpc('er_personale').then(function (r) {
+          if (r.kode === 401) return 'ute';
+          if (!r.ok) throw new Error('ukjent');
+          return r.data === true ? 'ja' : 'kode';
+        });
+      });
+    }
+
+    // Gir 'ja', 'spurt' (koden ble skrevet nå) eller 'nei' (avbrutt). Flere spørsmål samtidig deler svaret.
+    // alder: hvor gammelt et ja kan være (0: spør nå).
+    function sikre(alder) {
+      if (Date.now() - sistOk < alder) return Promise.resolve('ja');
+      if (!venter) {
+        venter = tilgang().then(function (t) {
+          if (t === 'ja') { sistOk = Date.now(); return 'ja'; }
+          return spor(t);
+        }, function () { return 'ja'; }) // fikk ikke spurt (nettet): forespørselen selv sier fra
+          .finally(function () { venter = null; });
+      }
+      return venter;
+    }
+
+    function el(tag, attr, tekst) {
+      var e = document.createElement(tag);
+      Object.keys(attr || {}).forEach(function (k) { e.setAttribute(k, attr[k]); });
+      if (tekst) e.textContent = tekst;
+      return e;
+    }
+    function spor(hvorfor) {
+      return new Promise(function (ferdig) {
+        var gammel = document.getElementById('vakt'); if (gammel) gammel.remove();
+        var d = el('dialog', { id: 'vakt', 'aria-labelledby': 'vakt-tittel', style: 'max-width:380px;border:1px solid #e3e3e3;border-radius:8px;padding:18px 20px;color:#111;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif' });
+        var skjema = el('form', { style: 'display:grid;gap:10px;margin:0' });
+        var ute = hvorfor === 'ute';
+        skjema.append(el('strong', { id: 'vakt-tittel', style: 'font-size:16px' }, ute ? 'Du er logget ut' : 'Skriv koden på nytt'),
+          el('p', { style: 'margin:0' }, ute ? 'Logg inn i en ny fane, kom tilbake hit og trykk «Fortsett». Det du har skrevet på siden, er ikke borte.'
+            : 'Tilgangen varer i 12 timer og er gått ut. Det du har skrevet på siden, er ikke borte. Skriv den samme koden som da du logget inn, så fortsetter siden der du var.'));
+        var felt = null;
+        if (ute) {
+          var a = el('a', { href: valg.innlogging || location.pathname, target: '_blank', rel: 'noopener', style: 'color:inherit' }, 'Åpne innloggingen i en ny fane');
+          skjema.append(a);
+        } else {
+          felt = el('input', { id: 'vakt-kode', type: 'password', autocomplete: 'off', 'aria-label': 'Kode', style: 'width:100%;box-sizing:border-box;border:1px solid #c9c9c9;border-radius:6px;padding:8px;font:inherit' });
+          skjema.append(felt);
+        }
+        var status = el('p', { id: 'vakt-status', role: 'status', style: 'margin:0;min-height:1.4em;color:#b3261e;font-size:13px' });
+        var knapp = 'border:1px solid #111;border-radius:6px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer;';
+        var ja = el('button', { id: 'vakt-ja', type: 'submit', style: knapp + 'background:#111;color:#fff' }, 'Fortsett');
+        var nei = el('button', { id: 'vakt-nei', type: 'button', style: knapp + 'background:#fff;color:#111;border-color:#e3e3e3' }, 'Avbryt');
+        var rad = el('div', { style: 'display:flex;gap:8px' }); rad.append(ja, nei);
+        skjema.append(status, rad); d.append(skjema);
+        function lukk(resultat) { d.close(); d.remove(); ferdig(resultat); }
+        function inne() {
+          sistOk = Date.now();
+          return Promise.resolve(valg.etter ? valg.etter() : null).catch(function () {}).then(function () { lukk('spurt'); });
+        }
+        skjema.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (felt && !felt.value.trim()) return;
+          ja.disabled = true; status.textContent = '';
+          var svaret = ute ? tilgang().then(function (t) {
+            if (t === 'ja') return inne();
+            if (t === 'kode') { lukk(null); return; }
+            status.textContent = 'Du er fortsatt logget ut.';
+          }) : rpc('apne_tilgang', { kode: felt.value }).then(function (r) {
+            if (!r.ok) { status.textContent = (r.data && r.data.message) || 'Fikk ikke sjekket koden.'; return; }
+            if (!r.data || !r.data.billett) { status.textContent = 'Feil kode.'; felt.select(); return; }
+            return rpc(r.data.kode === 'ansatt' ? 'bekreft_ansatt_tilgang' : 'bekreft_tilgang', { billett: r.data.billett }).then(function (b) {
+              if (b.ok && b.data === true) return inne();
+              status.textContent = 'Koden er riktig, men innloggingen gjelder ikke lenger. Åpne siden i en ny fane og logg inn der.';
+            });
+          });
+          svaret.catch(function () { status.textContent = 'Fikk ikke kontakt. Sjekk nettet og prøv igjen.'; }).then(function () { ja.disabled = false; });
+        });
+        nei.addEventListener('click', function () { lukk('nei'); });
+        d.addEventListener('cancel', function (e) { e.preventDefault(); lukk('nei'); });
+        document.body.append(d); d.showModal(); if (felt) felt.focus();
+      }).then(function (r) { return r === null ? spor('kode') : r; });
+    }
+
+    function vaktFetch(inn, opp) {
+      opp = opp || {};
+      var adresse = new URL(typeof inn === 'string' ? inn : inn.url || String(inn), location.href);
+      if (!paa || FRI.test(adresse.pathname)) return ekte(inn, opp);
+      var metode = String(opp.method || 'GET').toUpperCase();
+      // Én bestemt rad (id=eq.… eller epost=eq.…): databasen teller, så null rader oppdages.
+      var enRad = /^(PATCH|DELETE)$/.test(metode) && /^\/rest\/v1\/[a-z_]+$/.test(adresse.pathname) && (/^eq\./.test(adresse.searchParams.get('id') || '') || /^eq\./.test(adresse.searchParams.get('epost') || ''));
+      // Serverfunksjonene svarer alltid 200 med ok/feil; ellers viser supabase-js bare «non-2xx».
+      function nekt(kode, melding) {
+        if (!/^\/functions\/v1\//.test(adresse.pathname)) return svar(kode, melding);
+        return new Response(JSON.stringify({ ok: false, feil: melding }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      function send(ny) {
+        return (ny ? okt() : Promise.resolve(null)).then(function (o) {
+          var h = new Headers(opp.headers || {});
+          if (o) h.set('Authorization', 'Bearer ' + o.access_token);
+          if (enRad && !/count=/.test(h.get('Prefer') || '')) h.set('Prefer', [h.get('Prefer'), 'count=exact'].filter(Boolean).join(','));
+          return ekte(inn, Object.assign({}, opp, { headers: h }));
+        });
+      }
+      var leser = metode === 'GET' || /\/rpc\/(hent_\w+|personale_cr_data|produksjon_oversikt|produksjon_henting|ansattkode_endret|nytt_passord)$/.test(adresse.pathname);
+      var AVBRUTT = leser ? 'Tilgangen er gått ut. Prøv igjen og skriv koden.' : 'Ikke lagret: tilgangen er gått ut. Prøv igjen og skriv koden.';
+      // Kan svaret bety at tilgangen mangler? 'rad': ingen rad truffet. 'nei': avvist. 'tom': en tom liste. 'en': raden som skulle hentes, kom ikke. '': i orden.
+      var liste = metode === 'GET' && /^\/rest\/v1\//.test(adresse.pathname);
+      function grunn(r) {
+        if (r.ok && enRad) return Promise.resolve(/\/0$/.test(r.headers.get('content-range') || '') ? 'rad' : '');
+        if (r.ok && liste) return r.clone().text().then(function (t) { return t.trim() === '[]' ? 'tom' : ''; }, function () { return ''; });
+        if (r.status === 406 && liste) return Promise.resolve('en'); // .single() uten rad: alltid mistenkelig
+        if (r.ok || r.status < 400 || r.status > 403) return Promise.resolve('');
+        return r.clone().text().then(function (t) { return /42501|row-level security|permission denied|Bare personalet/i.test(t) ? 'nei' : ''; }, function () { return ''; });
+      }
+      return sikre(HOLDER).then(function (t) {
+        if (t === 'nei') return nekt(401, AVBRUTT);
+        return send(t === 'spurt').then(function (r) {
+          return grunn(r).then(function (g) {
+            if (!g) return r;
+            return sikre(g === 'tom' ? 5000 : 0).then(function (t2) {
+              if (t2 === 'nei') return nekt(401, AVBRUTT);
+              if (t2 === 'spurt') return send(true).then(function (r2) { return grunn(r2).then(function (g2) { return dom(r2, g2); }); });
+              return dom(r, g);
+            });
+          });
+        });
+      }).catch(function (e) {
+        if (e && e.name === 'AbortError') throw e;
+        return nekt(503, leser ? 'Fikk ikke kontakt med databasen. Sjekk nettet og prøv igjen.'
+          : 'Fikk ikke kontakt med databasen, så det er usikkert om dette ble lagret. Sjekk nettet, last siden på nytt og se etter.');
+      });
+    }
+    // Tilgangen er i orden, men svaret er likevel tomt eller avvist.
+    function dom(r, g) {
+      if (g === 'rad') return svar(409, 'Ikke lagret: dette finnes ikke lenger. Noen andre kan ha slettet det. Last siden på nytt.');
+      if (g === 'en') return r.json().then(function (d) { return new Response(JSON.stringify(Object.assign({}, d, { message: 'Dette finnes ikke lenger. Noen andre kan ha slettet det. Last siden på nytt.' })), { status: r.status, headers: { 'Content-Type': 'application/json' } }); });
+      if (g !== 'nei') return r;
+      return r.clone().text().then(function (t) {
+        return /row-level security|permission denied/i.test(t) ? svar(403, 'Ikke lagret: du har ikke tilgang til dette. Spør admin.') : r;
+      });
+    }
+
+    return {
+      fetch: vaktFetch,
+      // Slås på når innloggingen er i orden.
+      start: function (klient) { sb = klient; paa = true; sistOk = Date.now(); },
+      glem: function () { sistOk = 0; }
+    };
+  };
+
+  // En fane som har stått åpen siden før siden ble oppdatert, kjører gammel kode: si fra øverst.
+  window.FrostlineUtgave = function () {
+    var forste = null, sist = 0;
+    function hent() { return fetch(location.pathname, { method: 'HEAD', cache: 'no-cache' }).then(function (r) { return r.ok ? r.headers.get('etag') : null; }, function () { return null; }); }
+    function sjekk(naa) {
+      if (!naa && Date.now() - sist < 600000) return Promise.resolve();
+      sist = Date.now();
+      return hent().then(function (e) {
+        if (!e) return;
+        if (!forste) { forste = e; return; }
+        if (e === forste || document.getElementById('ny-utgave')) return;
+        var b = document.createElement('div'); b.id = 'ny-utgave'; b.setAttribute('role', 'status');
+        b.style.cssText = 'position:sticky;top:0;z-index:5;background:#fff8e1;border-bottom:1px solid #ecdca4;padding:8px 16px;font-size:14px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap';
+        var t = document.createElement('span'); t.textContent = 'Siden er oppdatert. Lagre det du holder på med, og last den på nytt.';
+        var k = document.createElement('button'); k.type = 'button'; k.textContent = 'Last på nytt';
+        k.style.cssText = 'border:1px solid #111;background:#fff;border-radius:6px;padding:4px 12px;font:inherit;font-weight:600;cursor:pointer';
+        k.addEventListener('click', function () { location.reload(); });
+        b.append(t, k); document.body.prepend(b);
+      });
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) sjekk(false); });
+    var klar = sjekk(true);
+    return { sjekk: function () { return klar.then(function () { return sjekk(true); }); } };
+  };
+})();
+</script>
 
 <script>
 // Arket vises og analyseres i denne bredden. Bildene som lagres tegnes rett fra
@@ -1501,7 +1707,11 @@ var DEMO = {
 // personalsiden; databasen viser ingenting uten). Bildene får tilfeldige navn under
 // produktbilder/<gruppe>/. Ingenting i skjemaet endres før det er godkjent (godkjenn).
 function lagSbApi(k) {
-  var sb = window.supabase.createClient(k.url, k.nokkel, { auth: { persistSession: true, detectSessionInUrl: false } });
+  // Samme vakt som personalsiden (admin/tilgangsvakt.js): går tilgangen ut mens du jobber med arket, spør
+  // siden om koden, og boksene og navnene blir stående.
+  var vakt = window.FrostlineVakt ? window.FrostlineVakt({ url: k.url, nokkel: k.nokkel, innlogging: location.pathname.replace(/-canva(\.html)?$/, '') }) : null;
+  var sb = window.supabase.createClient(k.url, k.nokkel, { auth: { persistSession: true, detectSessionInUrl: false }, global: vakt ? { fetch: vakt.fetch } : {} });
+  if (vakt) window.__vakt = { glem: vakt.glem }; // for testen
   var sjekk = function (r) { if (r.error) throw new Error(r.error.message); return r.data; };
   return {
     hentGrupper: function () {
@@ -1511,6 +1721,7 @@ function lagSbApi(k) {
         return sjekk(r);
       }).then(function (gr) {
         if (!gr.length) throw new Error('logg inn på personalsiden først (tilgangskode og innlogging), og last denne siden på nytt.');
+        if (vakt) vakt.start(sb);
         return gr.map(function (g) { return { id: g.id, navn: g.navn, kjonn: String(g.kjonn || '').toUpperCase(), design: g.canva_design_id || '' }; });
       });
     },

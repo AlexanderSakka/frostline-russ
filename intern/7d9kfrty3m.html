@@ -1600,11 +1600,221 @@ const navnelisteRekke_ = (function () {
   rot.FrostlineBilag = { lagBilag, mvaDel, delSum, kr, dato, tittel, plaggRang, fakta, merknader, lagPdf };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
+<script>// Tilgangsvakt (2026-12-28): ingenting går tapt i stillhet på personalsiden og Canva-siden.
+//
+// Tilgangen fra koden varer i 12 timer. Går den ut mens siden står åpen, svarer databasen «greit» på en
+// endring uten å lagre den (reglene skjuler raden), og en liste kommer tom. Vakten ligger mellom siden og
+// databasen (fetch i supabase-js) og passer på tre ting:
+//   1. Er tilgangen gått ut, spør den om koden oppå siden. Det som er skrevet, blir stående, og det som
+//      skulle lagres, sendes når koden er riktig.
+//   2. En endring av én rad som ikke traff noen rad, blir en feil og ikke «Lagret».
+//   3. Feil som ellers kommer på engelsk, kommer på norsk.
+// Bygges inn av lag-admin.mjs i begge sidene. Testes i supabase/test-admin.mjs.
+(function () {
+  'use strict';
+  // Innloggingen selv, og det vakten spør om, går rett gjennom.
+  var FRI = /^\/auth\/v1\/|^\/rest\/v1\/rpc\/(er_pa_personallisten|er_personale|apne_tilgang|bekreft_tilgang|bekreft_ansatt_tilgang|min_rolle)$/;
+  var HOLDER = 60000; // så lenge gjelder et ja før det spørres igjen
+  var svar = function (kode, melding) { return new Response(JSON.stringify({ message: melding, error: melding, code: '' }), { status: kode, headers: { 'Content-Type': 'application/json' } }); };
+
+  // etter(): kjøres når koden er skrevet på nytt (rollen kan være en annen).
+  window.FrostlineVakt = function (valg) {
+    var sb = null, paa = false, sistOk = 0, venter = null;
+    var ekte = window.fetch.bind(window);
+
+    function okt() { return sb.auth.getSession().then(function (r) { return r.data.session; }); }
+    function rpc(navn, args) {
+      return okt().then(function (o) {
+        return ekte(valg.url + '/rest/v1/rpc/' + navn, { method: 'POST', body: JSON.stringify(args || {}),
+          headers: { apikey: valg.nokkel, Authorization: 'Bearer ' + (o ? o.access_token : valg.nokkel), 'Content-Type': 'application/json' } });
+      }).then(function (r) { return r.json().then(function (d) { return { kode: r.status, ok: r.ok, data: d }; }); });
+    }
+    // 'ja', 'kode' (tilgangen er gått ut) eller 'ute' (innloggingen er borte).
+    function tilgang() {
+      return okt().then(function (o) {
+        if (!o) return 'ute';
+        return rpc('er_personale').then(function (r) {
+          if (r.kode === 401) return 'ute';
+          if (!r.ok) throw new Error('ukjent');
+          return r.data === true ? 'ja' : 'kode';
+        });
+      });
+    }
+
+    // Gir 'ja', 'spurt' (koden ble skrevet nå) eller 'nei' (avbrutt). Flere spørsmål samtidig deler svaret.
+    // alder: hvor gammelt et ja kan være (0: spør nå).
+    function sikre(alder) {
+      if (Date.now() - sistOk < alder) return Promise.resolve('ja');
+      if (!venter) {
+        venter = tilgang().then(function (t) {
+          if (t === 'ja') { sistOk = Date.now(); return 'ja'; }
+          return spor(t);
+        }, function () { return 'ja'; }) // fikk ikke spurt (nettet): forespørselen selv sier fra
+          .finally(function () { venter = null; });
+      }
+      return venter;
+    }
+
+    function el(tag, attr, tekst) {
+      var e = document.createElement(tag);
+      Object.keys(attr || {}).forEach(function (k) { e.setAttribute(k, attr[k]); });
+      if (tekst) e.textContent = tekst;
+      return e;
+    }
+    function spor(hvorfor) {
+      return new Promise(function (ferdig) {
+        var gammel = document.getElementById('vakt'); if (gammel) gammel.remove();
+        var d = el('dialog', { id: 'vakt', 'aria-labelledby': 'vakt-tittel', style: 'max-width:380px;border:1px solid #e3e3e3;border-radius:8px;padding:18px 20px;color:#111;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif' });
+        var skjema = el('form', { style: 'display:grid;gap:10px;margin:0' });
+        var ute = hvorfor === 'ute';
+        skjema.append(el('strong', { id: 'vakt-tittel', style: 'font-size:16px' }, ute ? 'Du er logget ut' : 'Skriv koden på nytt'),
+          el('p', { style: 'margin:0' }, ute ? 'Logg inn i en ny fane, kom tilbake hit og trykk «Fortsett». Det du har skrevet på siden, er ikke borte.'
+            : 'Tilgangen varer i 12 timer og er gått ut. Det du har skrevet på siden, er ikke borte. Skriv den samme koden som da du logget inn, så fortsetter siden der du var.'));
+        var felt = null;
+        if (ute) {
+          var a = el('a', { href: valg.innlogging || location.pathname, target: '_blank', rel: 'noopener', style: 'color:inherit' }, 'Åpne innloggingen i en ny fane');
+          skjema.append(a);
+        } else {
+          felt = el('input', { id: 'vakt-kode', type: 'password', autocomplete: 'off', 'aria-label': 'Kode', style: 'width:100%;box-sizing:border-box;border:1px solid #c9c9c9;border-radius:6px;padding:8px;font:inherit' });
+          skjema.append(felt);
+        }
+        var status = el('p', { id: 'vakt-status', role: 'status', style: 'margin:0;min-height:1.4em;color:#b3261e;font-size:13px' });
+        var knapp = 'border:1px solid #111;border-radius:6px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer;';
+        var ja = el('button', { id: 'vakt-ja', type: 'submit', style: knapp + 'background:#111;color:#fff' }, 'Fortsett');
+        var nei = el('button', { id: 'vakt-nei', type: 'button', style: knapp + 'background:#fff;color:#111;border-color:#e3e3e3' }, 'Avbryt');
+        var rad = el('div', { style: 'display:flex;gap:8px' }); rad.append(ja, nei);
+        skjema.append(status, rad); d.append(skjema);
+        function lukk(resultat) { d.close(); d.remove(); ferdig(resultat); }
+        function inne() {
+          sistOk = Date.now();
+          return Promise.resolve(valg.etter ? valg.etter() : null).catch(function () {}).then(function () { lukk('spurt'); });
+        }
+        skjema.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (felt && !felt.value.trim()) return;
+          ja.disabled = true; status.textContent = '';
+          var svaret = ute ? tilgang().then(function (t) {
+            if (t === 'ja') return inne();
+            if (t === 'kode') { lukk(null); return; }
+            status.textContent = 'Du er fortsatt logget ut.';
+          }) : rpc('apne_tilgang', { kode: felt.value }).then(function (r) {
+            if (!r.ok) { status.textContent = (r.data && r.data.message) || 'Fikk ikke sjekket koden.'; return; }
+            if (!r.data || !r.data.billett) { status.textContent = 'Feil kode.'; felt.select(); return; }
+            return rpc(r.data.kode === 'ansatt' ? 'bekreft_ansatt_tilgang' : 'bekreft_tilgang', { billett: r.data.billett }).then(function (b) {
+              if (b.ok && b.data === true) return inne();
+              status.textContent = 'Koden er riktig, men innloggingen gjelder ikke lenger. Åpne siden i en ny fane og logg inn der.';
+            });
+          });
+          svaret.catch(function () { status.textContent = 'Fikk ikke kontakt. Sjekk nettet og prøv igjen.'; }).then(function () { ja.disabled = false; });
+        });
+        nei.addEventListener('click', function () { lukk('nei'); });
+        d.addEventListener('cancel', function (e) { e.preventDefault(); lukk('nei'); });
+        document.body.append(d); d.showModal(); if (felt) felt.focus();
+      }).then(function (r) { return r === null ? spor('kode') : r; });
+    }
+
+    function vaktFetch(inn, opp) {
+      opp = opp || {};
+      var adresse = new URL(typeof inn === 'string' ? inn : inn.url || String(inn), location.href);
+      if (!paa || FRI.test(adresse.pathname)) return ekte(inn, opp);
+      var metode = String(opp.method || 'GET').toUpperCase();
+      // Én bestemt rad (id=eq.… eller epost=eq.…): databasen teller, så null rader oppdages.
+      var enRad = /^(PATCH|DELETE)$/.test(metode) && /^\/rest\/v1\/[a-z_]+$/.test(adresse.pathname) && (/^eq\./.test(adresse.searchParams.get('id') || '') || /^eq\./.test(adresse.searchParams.get('epost') || ''));
+      // Serverfunksjonene svarer alltid 200 med ok/feil; ellers viser supabase-js bare «non-2xx».
+      function nekt(kode, melding) {
+        if (!/^\/functions\/v1\//.test(adresse.pathname)) return svar(kode, melding);
+        return new Response(JSON.stringify({ ok: false, feil: melding }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      function send(ny) {
+        return (ny ? okt() : Promise.resolve(null)).then(function (o) {
+          var h = new Headers(opp.headers || {});
+          if (o) h.set('Authorization', 'Bearer ' + o.access_token);
+          if (enRad && !/count=/.test(h.get('Prefer') || '')) h.set('Prefer', [h.get('Prefer'), 'count=exact'].filter(Boolean).join(','));
+          return ekte(inn, Object.assign({}, opp, { headers: h }));
+        });
+      }
+      var leser = metode === 'GET' || /\/rpc\/(hent_\w+|personale_cr_data|produksjon_oversikt|produksjon_henting|ansattkode_endret|nytt_passord)$/.test(adresse.pathname);
+      var AVBRUTT = leser ? 'Tilgangen er gått ut. Prøv igjen og skriv koden.' : 'Ikke lagret: tilgangen er gått ut. Prøv igjen og skriv koden.';
+      // Kan svaret bety at tilgangen mangler? 'rad': ingen rad truffet. 'nei': avvist. 'tom': en tom liste. 'en': raden som skulle hentes, kom ikke. '': i orden.
+      var liste = metode === 'GET' && /^\/rest\/v1\//.test(adresse.pathname);
+      function grunn(r) {
+        if (r.ok && enRad) return Promise.resolve(/\/0$/.test(r.headers.get('content-range') || '') ? 'rad' : '');
+        if (r.ok && liste) return r.clone().text().then(function (t) { return t.trim() === '[]' ? 'tom' : ''; }, function () { return ''; });
+        if (r.status === 406 && liste) return Promise.resolve('en'); // .single() uten rad: alltid mistenkelig
+        if (r.ok || r.status < 400 || r.status > 403) return Promise.resolve('');
+        return r.clone().text().then(function (t) { return /42501|row-level security|permission denied|Bare personalet/i.test(t) ? 'nei' : ''; }, function () { return ''; });
+      }
+      return sikre(HOLDER).then(function (t) {
+        if (t === 'nei') return nekt(401, AVBRUTT);
+        return send(t === 'spurt').then(function (r) {
+          return grunn(r).then(function (g) {
+            if (!g) return r;
+            return sikre(g === 'tom' ? 5000 : 0).then(function (t2) {
+              if (t2 === 'nei') return nekt(401, AVBRUTT);
+              if (t2 === 'spurt') return send(true).then(function (r2) { return grunn(r2).then(function (g2) { return dom(r2, g2); }); });
+              return dom(r, g);
+            });
+          });
+        });
+      }).catch(function (e) {
+        if (e && e.name === 'AbortError') throw e;
+        return nekt(503, leser ? 'Fikk ikke kontakt med databasen. Sjekk nettet og prøv igjen.'
+          : 'Fikk ikke kontakt med databasen, så det er usikkert om dette ble lagret. Sjekk nettet, last siden på nytt og se etter.');
+      });
+    }
+    // Tilgangen er i orden, men svaret er likevel tomt eller avvist.
+    function dom(r, g) {
+      if (g === 'rad') return svar(409, 'Ikke lagret: dette finnes ikke lenger. Noen andre kan ha slettet det. Last siden på nytt.');
+      if (g === 'en') return r.json().then(function (d) { return new Response(JSON.stringify(Object.assign({}, d, { message: 'Dette finnes ikke lenger. Noen andre kan ha slettet det. Last siden på nytt.' })), { status: r.status, headers: { 'Content-Type': 'application/json' } }); });
+      if (g !== 'nei') return r;
+      return r.clone().text().then(function (t) {
+        return /row-level security|permission denied/i.test(t) ? svar(403, 'Ikke lagret: du har ikke tilgang til dette. Spør admin.') : r;
+      });
+    }
+
+    return {
+      fetch: vaktFetch,
+      // Slås på når innloggingen er i orden.
+      start: function (klient) { sb = klient; paa = true; sistOk = Date.now(); },
+      glem: function () { sistOk = 0; }
+    };
+  };
+
+  // En fane som har stått åpen siden før siden ble oppdatert, kjører gammel kode: si fra øverst.
+  window.FrostlineUtgave = function () {
+    var forste = null, sist = 0;
+    function hent() { return fetch(location.pathname, { method: 'HEAD', cache: 'no-cache' }).then(function (r) { return r.ok ? r.headers.get('etag') : null; }, function () { return null; }); }
+    function sjekk(naa) {
+      if (!naa && Date.now() - sist < 600000) return Promise.resolve();
+      sist = Date.now();
+      return hent().then(function (e) {
+        if (!e) return;
+        if (!forste) { forste = e; return; }
+        if (e === forste || document.getElementById('ny-utgave')) return;
+        var b = document.createElement('div'); b.id = 'ny-utgave'; b.setAttribute('role', 'status');
+        b.style.cssText = 'position:sticky;top:0;z-index:5;background:#fff8e1;border-bottom:1px solid #ecdca4;padding:8px 16px;font-size:14px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap';
+        var t = document.createElement('span'); t.textContent = 'Siden er oppdatert. Lagre det du holder på med, og last den på nytt.';
+        var k = document.createElement('button'); k.type = 'button'; k.textContent = 'Last på nytt';
+        k.style.cssText = 'border:1px solid #111;background:#fff;border-radius:6px;padding:4px 12px;font:inherit;font-weight:600;cursor:pointer';
+        k.addEventListener('click', function () { location.reload(); });
+        b.append(t, k); document.body.prepend(b);
+      });
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) sjekk(false); });
+    var klar = sjekk(true);
+    return { sjekk: function () { return klar.then(function () { return sjekk(true); }); } };
+  };
+})();
+</script>
 <script>
 (() => {
   const SUPABASE = { url: "https://qgkjmbhqcxdppxnzehti.supabase.co", nokkel: "sb_publishable_yuqEq50eErg7tW5tjwWn3A_TcMNDU5M" };
   const BOTTE = 'produktbilder';
-  const sb = window.supabase.createClient(SUPABASE.url, SUPABASE.nokkel, { auth: { flowType: 'implicit', detectSessionInUrl: true, persistSession: true } });
+  // Vakten (tilgangsvakt.js): spør om koden når tilgangen er gått ut, og lar ingenting bli «Lagret» uten å være det.
+  const vakt = window.FrostlineVakt({ url: SUPABASE.url, nokkel: SUPABASE.nokkel, etter: () => settRolle() });
+  const sb = window.supabase.createClient(SUPABASE.url, SUPABASE.nokkel, { auth: { flowType: 'implicit', detectSessionInUrl: true, persistSession: true }, global: { fetch: vakt.fetch } });
+  const utgave = window.FrostlineUtgave();
+  window.__vakt = { glem: vakt.glem, sjekkUtgave: utgave.sjekk }; // for testen
   const $ = id => document.getElementById(id);
   const S = { grupper: [], valgt: null, sideUrl: '', lasting: 0 };
 
@@ -1624,6 +1834,8 @@ const navnelisteRekke_ = (function () {
     return e;
   }
   function status(id, tekst, type) { const s = $(id); s.textContent = tekst || ''; s.className = 'status' + (type ? ' ' + type : ''); }
+  // En knapp som feiler, skal si det ved siden av seg.
+  const medFeil = (id, fn) => async e => { try { await fn(e); } catch (err) { status(id, err.message, 'feil'); } };
   function sjekk(svar) { if (svar.error) throw new Error(svar.error.message || 'Noe gikk galt.'); return svar.data; }
   // Supabase gir høyst 1000 rader per svar, uten å si fra. Lister som vokser over det, hentes i bolker.
   // Spørringen må ha { count: 'exact' } og en fast rekkefølge.
@@ -1668,6 +1880,13 @@ const navnelisteRekke_ = (function () {
     else apneGruppe = sessionStorage.getItem('frostline-apne');
   } catch (e) { /* privat vindu */ }
 
+  // Admin eller ansatt (2026-12-14): ansatte ser ikke det bare admin gjør (kun-admin), og
+  // databasen nekter dem det uansett.
+  async function settRolle() {
+    S.admin = sjekk(await sb.rpc('min_rolle')) === 'admin';
+    document.body.classList.toggle('ansatt', !S.admin);
+    $('meg-rolle').textContent = S.admin ? '' : 'ansatt';
+  }
   async function start() {
     const { data } = await sb.auth.getSession();
     if (!data.session) {
@@ -1687,11 +1906,8 @@ const navnelisteRekke_ = (function () {
       billettIMinne = null; glemBillett();
     }
     if (!tilgang) { vis('kode'); $('kode-felt').focus(); return; }
-    // Admin eller ansatt (2026-12-14): ansatte ser ikke det bare admin gjør (kun-admin), og
-    // databasen nekter dem det uansett.
-    S.admin = sjekk(await sb.rpc('min_rolle')) === 'admin';
-    document.body.classList.toggle('ansatt', !S.admin);
-    $('meg-rolle').textContent = S.admin ? '' : 'ansatt';
+    await settRolle();
+    vakt.start(sb);
     const inn = sjekk(await sb.from('innstillinger').select('verdi').eq('navn', 'Side-URL').maybeSingle());
     S.sideUrl = inn ? inn.verdi : '';
     await visOversikt();
@@ -2012,11 +2228,11 @@ const navnelisteRekke_ = (function () {
     }
     return nye.length;
   }
-  $('g-standardplagg').addEventListener('click', async () => {
+  $('g-standardplagg').addEventListener('click', medFeil('g-plagg-status', async () => {
     const n = await leggInnStandardplagg(S.valgt.id);
     status('g-plagg-status', n ? n + ' standardrader lagt inn. Slå av (Aktiv) det gruppen ikke skal ha.' : 'Gruppen har alle standardplaggene allerede.', 'ok');
     await visPlagg();
-  });
+  }));
 
   // Fast rekkefølge på plaggene (Mathilde, 2026-12-11): zip-hoodie, hoodie, crewneck, longsleeve,
   // bukse, singlet, T-skjorte, pannebånd, bokser, truse og shorts nederst (Mathilde); ukjente plagg etter dem.
@@ -2483,12 +2699,12 @@ const navnelisteRekke_ = (function () {
     try { await navigator.clipboard.writeText($(b.dataset.kopier).textContent); b.textContent = 'Kopiert'; setTimeout(() => { b.textContent = 'Kopier'; }, 1500); }
     catch (e) { prompt('Kopier:', $(b.dataset.kopier).textContent); }
   }));
-  $('g-nytt-passord').addEventListener('click', async () => {
+  $('g-nytt-passord').addEventListener('click', medFeil('g-status-tekst', async () => {
     if (!confirm('Lage nytt passord? Det gamle slutter å virke, og gruppen må få det nye.')) return;
     const pw = sjekk(await sb.rpc('nytt_passord'));
     sjekk(await sb.from('grupper').update({ passord: pw }).eq('id', S.valgt.id));
     await visGruppe(S.valgt.id);
-  });
+  }));
   // Uten logo: ingen Canva, ingen minimum per trykk. g = 'g' (Gruppen) eller 'ny' (Ny gruppe).
   function visDesign(hvor) {
     const uten = $(hvor + '-design').value === 'uten';
@@ -2501,6 +2717,10 @@ const navnelisteRekke_ = (function () {
   }
   $('ny-design').addEventListener('change', () => visDesign('ny'));
   $('g-design').addEventListener('change', () => visDesign('g'));
+  const GRUPPEFELT = { navn: 'Navn', kjonn: 'Jente- eller guttegruppe', prisliste_id: 'Prisliste', cr_navn: 'Klesansvarlig', frist: 'Frist', faktura2_dato: 'Dato for faktura 2',
+    uten_logo: 'Logo', disk_lenke: 'Trykkfiler', min_per_trykk: 'Minimum per trykk' };
+  const gruppeverdi = (k, x) => k === 'uten_logo' ? (x ? 'Uten logo' : 'Med logo') : k === 'prisliste_id' ? listeNavn(x) || 'ingen'
+    : k === 'kjonn' ? ({ dame: 'jenter', herre: 'gutter' })[x] || x : /^(frist|faktura2_dato)$/.test(k) ? (x ? kortDato(x) : 'ingen') : x == null || x === '' ? 'tomt' : String(x);
   $('g-skjema').addEventListener('submit', async e => {
     e.preventDefault();
     const navn = $('g-navn').value.trim();
@@ -2513,17 +2733,37 @@ const navnelisteRekke_ = (function () {
     if (n && $('g-kjonn').value !== v.kjonn) spor.push(n + ' har bestilt. Bytter du mellom jente- og guttegruppe, kan plagg de har bestilt bli borte fra skjemaet.');
     if ((n || v.canva_design_id) && !v.uten_logo && $('g-design').value === 'uten') spor.push('Gruppen har ' + (n ? n + ' bestillinger' : 'et design') + '. Med «Uten logo» kan den ikke godkjennes til produksjon.');
     if (spor.length && !confirm(spor.join('\n\n') + '\n\nVil du lagre?')) { status('g-status-tekst', 'Ingenting er lagret.', 'feil'); return; }
+    const skjema = {
+      navn, kjonn: $('g-kjonn').value, prisliste_id: valgtPrisliste('g-prisliste'), cr_navn: $('g-cr').value.trim(),
+      frist: $('g-frist').value || null, faktura2_dato: $('g-faktura2').value || null, uten_logo: $('g-design').value === 'uten',
+      disk_lenke: $('g-disk-lenke').value.trim(),
+      // Tilbake til med logo: minimum per trykk på igjen (databasen satte det til 0).
+      min_per_trykk: $('g-design').value === 'uten' ? 0 : v.uten_logo && !Number($('g-min-trykk').value) ? 5
+        : Math.max(0, Math.round(Number($('g-min-trykk').value) || 0))
+    };
     try {
-      sjekk(await sb.from('grupper').update({
-        navn, kjonn: $('g-kjonn').value, prisliste_id: valgtPrisliste('g-prisliste'), cr_navn: $('g-cr').value.trim(),
-        frist: $('g-frist').value || null, faktura2_dato: $('g-faktura2').value || null, uten_logo: $('g-design').value === 'uten',
-        disk_lenke: $('g-disk-lenke').value.trim(),
-        // Tilbake til med logo: minimum per trykk på igjen (databasen satte det til 0).
-        min_per_trykk: $('g-design').value === 'uten' ? 0 : S.valgt.uten_logo && !Number($('g-min-trykk').value) ? 5
-          : Math.max(0, Math.round(Number($('g-min-trykk').value) || 0))
-      }).eq('id', S.valgt.id));
-      await visGruppe(S.valgt.id);
-      status('g-status-tekst', 'Lagret.', 'ok');
+      // Bare det som er endret her lagres (2026-12-28). Før ble hele skjemaet skrevet, så en fane som hadde
+      // stått åpen, la tilbake gamle verdier for det andre hadde endret imens.
+      const likt = (a, b) => (a == null ? '' : String(a)) === (b == null ? '' : String(b));
+      const endret = Object.keys(skjema).filter(k => !likt(skjema[k], v[k]));
+      if (endret.length) {
+        const { data: naa, error: lesefeil } = await sb.from('grupper').select('*').eq('id', v.id).single();
+        if (lesefeil) throw new Error('Ikke lagret. ' + lesefeil.message);
+        const kollisjon = endret.filter(k => !likt(naa[k], v[k]) && !likt(naa[k], skjema[k]));
+        if (kollisjon.length && !confirm('Noen andre har endret dette siden du åpnet gruppen:\n\n'
+          + kollisjon.map(k => GRUPPEFELT[k] + ': er nå «' + gruppeverdi(k, naa[k]) + '», du har skrevet «' + gruppeverdi(k, skjema[k]) + '».').join('\n')
+          + '\n\nVil du bruke det du har skrevet?')) {
+          status('g-status-tekst', 'Ingenting er lagret. Last siden på nytt for å se det som gjelder nå.', 'feil'); return;
+        }
+        sjekk(await sb.from('grupper').update(Object.fromEntries(endret.map(k => [k, skjema[k]]))).eq('id', v.id));
+      }
+      const { count } = await sb.from('produkter').select('id', { count: 'exact' }).eq('gruppe_id', v.id).limit(1);
+      let lagtInn = 0;
+      // Som når en gruppe lages uten logo: da ligger standardplaggene inne fra start.
+      if (endret.includes('uten_logo') && skjema.uten_logo && count === 0
+        && confirm('Gruppen har ingen plagg ennå. Legge inn standardplaggene nå? Da kommer de rett i bestillingsskjemaet, og du kan skjule dem gruppen ikke skal ha.')) lagtInn = await leggInnStandardplagg(v.id);
+      await visGruppe(v.id);
+      status('g-status-tekst', 'Lagret.' + (lagtInn ? ' ' + lagtInn + ' standardplagg er lagt inn.' : ''), 'ok');
     } catch (err) {
       status('g-status-tekst', /grupper_canva_design|duplicate/i.test(err.message) ? 'Det Canva-designet hører allerede til en annen gruppe.'
         : /grupper_disk_lenke/i.test(err.message) ? 'Trykkfilene må være en lenke til en mappe i Google Disk (https://drive.google.com/...).'
@@ -3043,7 +3283,7 @@ const navnelisteRekke_ = (function () {
     sjekk(await sb.storage.from(BOTTE).upload(sti, blob, { contentType: 'image/jpeg', upsert: false }));
     return sti;
   }
-  $('g-nytt-plagg').addEventListener('click', async () => {
+  $('g-nytt-plagg').addEventListener('click', medFeil('g-plagg-status', async () => {
     const rader = sjekk(await sb.from('produkter').select('sortering').eq('gruppe_id', S.valgt.id).order('sortering', { ascending: false }).limit(1));
     sjekk(await sb.from('produkter').insert({
       gruppe_id: S.valgt.id, produkt: 'Nytt plagg', storrelser: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
@@ -3052,10 +3292,10 @@ const navnelisteRekke_ = (function () {
     }));
     await visPlagg();
     status('g-plagg-status', 'Ny rad lagt til. Fyll ut plagg, farge og størrelser, og sett hake under Aktiv når den er klar. Da kommer den i bestillingsskjemaet.', 'ok');
-  });
+  }));
   // Nytt trykk (f.eks. Slagord, Motiv): én rad per plagg og farge som i dag er uten trykk, med
   // trykknavnet i Logo-kolonnen. Canva-importen legger bildene på når den bruker samme navn.
-  $('g-nytt-design').addEventListener('click', async () => {
+  $('g-nytt-design').addEventListener('click', medFeil('g-plagg-status', async () => {
     const navn = (prompt('Navn på trykket, f.eks. Slagord eller Motiv:') || '').trim();
     if (!navn) return;
     const rader = sjekk(await sb.from('produkter').select('*').eq('gruppe_id', S.valgt.id).order('sortering').order('id'));
@@ -3070,8 +3310,8 @@ const navnelisteRekke_ = (function () {
     })));
     status('g-plagg-status', nye.length + ' rader med trykket «' + navn + '» lagt til. Last opp bilde per rad, eller bruk samme navn i Canva-importen. Åpne så trykkvalget.', 'ok');
     await visPlagg();
-  });
-  $('g-kopier').addEventListener('click', async () => {
+  }));
+  $('g-kopier').addEventListener('click', medFeil('g-plagg-status', async () => {
     const fra = $('g-kopier-fra').value;
     if (!fra) { status('g-plagg-status', 'Velg en gruppe å kopiere fra.', 'feil'); return; }
     const rader = sjekk(await sb.from('produkter').select('*').eq('gruppe_id', fra).order('sortering').order('id'));
@@ -3088,7 +3328,7 @@ const navnelisteRekke_ = (function () {
     })));
     await visPlagg();
     status('g-plagg-status', nye.length + ' plagg kopiert, uten den andre gruppens design.', 'ok');
-  });
+  }));
 
   /* ---------------- Ordreoversikt til bilag ---------------- */
   // Mathilde, 2026-12-09: lenken står i fakturaoversikten, og regnskapsføreren og de andre skal
