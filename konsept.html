@@ -103,11 +103,6 @@
 <label><input id="ko-terms" type="checkbox" aria-describedby="ko-e-terms"><span>Jeg godtar <a id="ko-vl" href="#vilkar">vilkårene</a> og at Frostline lagrer opplysningene mine</span></label>
 <p class="ko-err" id="ko-e-terms"></p>
 </div>
-<!-- Required too (Alexander, 2026-12-29), never ticked for them: only a yes here lets us send offers (markedsføringsloven § 15). -->
-<div class="ko-c" id="ko-f-contact">
-<label><input id="ko-contact" type="checkbox" aria-describedby="ko-e-contact"><span>Frostline kan kontakte meg med tilbud på SMS og telefon</span></label>
-<p class="ko-err" id="ko-e-contact"></p>
-</div>
 <button class="ko-go" id="ko-go" type="submit">Meld på med <b>Vipps</b></button>
 <p class="ko-msg" id="ko-msg" role="alert"></p>
 <p class="ko-pv">Vi får navnet og nummeret ditt fra Vipps. <a href="personvern#konsept">Personvern</a></p>
@@ -136,7 +131,7 @@
 (function(){
 var API='https://jp7r3b7f7exv33bmcbfmcw2kki0cohto.lambda-url.eu-north-1.on.aws';   // the Function URL of the Lambda frostline-konsept; deploy.sh fills it in
 var $=function(id){return document.getElementById(id)};
-var form=$('ko-form'),go=$('ko-go'),msg=$('ko-msg'),group=$('ko-group'),area=$('ko-area'),terms=$('ko-terms'),contact=$('ko-contact');
+var form=$('ko-form'),go=$('ko-go'),msg=$('ko-msg'),group=$('ko-group'),area=$('ko-area'),terms=$('ko-terms');
 var YEAR=2027;   // the only one the backend takes (YEARS in lambda_function.py)
 var LOST='Fikk ikke kontakt. Sjekk nettet og prøv igjen.',FAILED='Fikk ikke logget inn med Vipps. Prøv igjen.';
 
@@ -148,15 +143,15 @@ function show(id){['ko-form','ko-wait','ko-done','ko-closed'].forEach(function(x
 function fill(d){
   if(!d)return;
   group.value=d.group||'';area.value=d.area||'';
-  terms.checked=d.terms===true;contact.checked=d.contact===true;   // only what they ticked themselves in this tab
+  terms.checked=d.terms===true;   // only what they ticked themselves in this tab
 }
-var MISSING={group:'Skriv gruppenavn eller kallenavn.',area:'Skriv område eller skole.',terms:'Du må godta vilkårene.',contact:'Du må godta at vi kan kontakte deg.'};
+var MISSING={group:'Skriv gruppenavn eller kallenavn.',area:'Skriv område eller skole.',terms:'Du må godta vilkårene.'};
 function wrong(k,on){
   $('ko-e-'+k).textContent=on?MISSING[k]:'';
   $('ko-f-'+k).classList.toggle('ko-bad',on);$('ko-'+k).setAttribute('aria-invalid',on);
 }
 function check(miss){ // mark the fields that are missing and go to the first; true when none are
-  var on=['group','area','terms','contact'].filter(function(k){var m=miss.indexOf(k)>=0;wrong(k,m);return m});
+  var on=['group','area','terms'].filter(function(k){var m=miss.indexOf(k)>=0;wrong(k,m);return m});
   if(on.length)$('ko-'+on[0]).focus();
   return !miss.length;
 }
@@ -172,16 +167,14 @@ function call(path,body){
 group.addEventListener('input',function(){wrong('group',false)});
 area.addEventListener('input',function(){wrong('area',false)});
 terms.addEventListener('change',function(){wrong('terms',false)});
-contact.addEventListener('change',function(){wrong('contact',false)});
 group.addEventListener('keydown',function(e){if(e.key==='Enter'&&!area.value.trim()){e.preventDefault();area.focus()}});   // "next" on the phone keyboard
 form.addEventListener('submit',function(e){
   e.preventDefault();msg.textContent='';
   var tidy=function(x){return x.value.replace(/\s+/g,' ').trim()};
-  var d={group:tidy(group),area:tidy(area),year:YEAR,terms:terms.checked,contact:contact.checked},miss=[];
+  var d={group:tidy(group),area:tidy(area),year:YEAR,terms:terms.checked},miss=[];
   if(d.group.length<2)miss.push('group');
   if(!d.area)miss.push('area');
   if(!d.terms)miss.push('terms');
-  if(!d.contact)miss.push('contact');
   if(!check(miss))return;
   go.disabled=true;keep('draft',d);
   call('/start',d).then(function(j){

@@ -7,17 +7,16 @@ Vipps gives the name and phone (verified), so nobody types those. Group, area an
 An entry is a JSON file in S3: BUCKET, key p/<id>.json, where id is a hash of the person's Vipps id, so
 one person has one entry and entering again changes it. The bucket is versioned.
 
-Two boxes since 2026-12-29 (Alexander): the terms (terms_at: when), and a yes to offers by SMS and phone (contact,
-contact_at: when they said yes). The page requires both (his, same day); this only stores what was ticked, so an entry
-from before has no yes. Contact them about offers only when "contact" is true.
+A box for the terms must be ticked since 2026-12-29 (Alexander); terms_at says when. Nobody is asked about offers, so the
+phone numbers are for reaching the winners only.
 
 Runs as the Lambda "frostline-konsept" (eu-north-1, python3.13, stdlib + boto3) behind a Function URL.
 CORS is set on the URL config, not here. See README.md beside this file.
 
 Routes:
   GET  /status   {open}
-  POST /start    {group, area, year, terms, contact} -> {url, state}: where to send the browser to log in with Vipps
-  POST /login    {code, state} from Vipps' redirect -> saves the entry -> {me: {name, group, area, year, terms, contact}}
+  POST /start    {group, area, year, terms} -> {url, state}: where to send the browser to log in with Vipps
+  POST /login    {code, state} from Vipps' redirect -> saves the entry -> {me: {name, group, area, year, terms}}
   GET  /liste    every entry; header Authorization: Bearer <ADMIN_KEY>
 
 Vipps: the same sales unit and keys as the julefest sign-up (SSM SecureString VIPPS_PARAM, stored with
@@ -131,10 +130,10 @@ def signature(body):
     return b64(hmac.new(key, body.encode(), hashlib.sha256).digest())
 
 
-def make_state(group, area, year, terms, contact):
+def make_state(group, area, year, terms):
     body = b64(json.dumps({"n": secrets.token_urlsafe(9), "exp": int(time.time()) + STATE_SECONDS,
                            "group": group, "area": area, "year": year,
-                           "terms": terms, "contact": contact}, separators=(",", ":"), ensure_ascii=False).encode())
+                           "terms": terms}, separators=(",", ":"), ensure_ascii=False).encode())
     return f"{STATE_PREFIX}{body}.{signature(body)}"
 
 
@@ -231,7 +230,7 @@ def start(event):
                               ("year", year not in YEARS), ("terms", "terms" in data and data["terms"] is not True)) if bad]
     if wrong:
         return reply(400, {"error": "invalid", "fields": wrong})
-    state = make_state(group, area, year, data.get("terms") is True, data.get("contact") is True)
+    state = make_state(group, area, year, data.get("terms") is True)
     q = urllib.parse.urlencode({"client_id": vipps_conf()["client_id"], "response_type": "code",
                                 "scope": VIPPS_SCOPE, "state": state, "redirect_uri": VIPPS_REDIRECT})
     return reply(200, {"ok": True, "state": state,
@@ -271,12 +270,11 @@ def login(event):
     stamp = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
     rec = {"name": name, "phone": phone, "group": state["group"], "group_slug": slugify(state["group"]),
            "area": state.get("area", ""), "year": state["year"], "created": old["created"] if old else stamp, "updated": stamp,
-           "terms_at": stamp if state.get("terms") else None, "contact": state.get("contact") is True}
-    rec["contact_at"] = ((old or {}).get("contact_at") or stamp) if rec["contact"] else None
+           "terms_at": stamp if state.get("terms") else None}
     s3.put_object(Bucket=BUCKET, Key=key, ContentType="application/json; charset=utf-8",
                   Body=json.dumps(rec, ensure_ascii=False, indent=1).encode())
     log(login="changed" if old else "new", group=rec["group_slug"], year=rec["year"])
-    return reply(200, {"ok": True, "me": dict({k: rec[k] for k in ("name", "group", "area", "year", "contact")}, terms=bool(rec["terms_at"]))})
+    return reply(200, {"ok": True, "me": dict({k: rec[k] for k in ("name", "group", "area", "year")}, terms=bool(rec["terms_at"]))})
 
 
 def entries(event):

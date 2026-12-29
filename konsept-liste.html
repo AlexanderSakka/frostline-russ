@@ -50,7 +50,7 @@
 <button class="kl-b" id="kl-reload" type="button">Oppdater</button>
 <button class="kl-b" id="kl-csv" type="button">Last ned CSV</button>
 </div>
-<div class="kl-t"><table><thead><tr><th>Gruppe</th><th>Område/skole</th><th>Slipper</th><th>Navn</th><th>Telefon</th><th>Kan få tilbud</th><th>Påmeldt</th></tr></thead><tbody id="kl-rows"></tbody></table></div>
+<div class="kl-t"><table><thead><tr><th>Gruppe</th><th>Område/skole</th><th>Navn</th><th>Telefon</th><th>Påmeldt</th></tr></thead><tbody id="kl-rows"></tbody></table></div>
 </div>
 </main>
 <script>
@@ -83,21 +83,21 @@ function load(){
 }
 function render(){
   var q=$('kl-q').value.trim().toLowerCase();
-  var rows=people.filter(function(p){return !q||[p.group,p.area,p.year,p.name,p.phone,p.phone.replace(/\s/g,'')].join(' ').toLowerCase().indexOf(q)>=0});
+  var rows=people.filter(function(p){return !q||[p.group,p.area,p.name,p.phone,p.phone.replace(/\s/g,'')].join(' ').toLowerCase().indexOf(q)>=0});
   $('kl-rows').replaceChildren.apply($('kl-rows'),rows.map(function(p){
     var tr=document.createElement('tr');
-    [p.group,p.area||'',p.year,p.name,p.phone,p.contact?'Ja':'Nei',when(p.created)].forEach(function(v,i){
+    [p.group,p.area||'',p.name,p.phone,when(p.created)].forEach(function(v,i){
       var td=tr.insertCell();
-      if(i!==4){td.textContent=v;return}
+      if(i!==3){td.textContent=v;return}
       var a=document.createElement('a');a.href='tel:'+v.replace(/\s/g,'');a.textContent=v;td.appendChild(a);
     });
     return tr;
   }));
 }
 function csv(){
-  var rows=[['Gruppe','Område/skole','Slipper','Navn','Telefon','Påmeldt','Sist endret','Kan få tilbud','Sa ja til tilbud']].concat(people.map(function(p){return [p.group,p.area||'',p.year,p.name,p.phone,p.created,p.updated,p.contact?'Ja':'Nei',p.contact_at||'']}));
+  var rows=[['Gruppe','Område/skole','Navn','Telefon','Påmeldt','Sist endret']].concat(people.map(function(p){return [p.group,p.area||'',p.name,p.phone,p.created,p.updated]}));
   // group and area are free text: a leading = + - or @ would run as a formula in Excel, so it gets a ' in front
-  var cell=function(v,i){v=String(v);if(i!==4&&/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  var cell=function(v,i){v=String(v);if(i!==3&&/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(function(r){return r.map(cell).join(';')}).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download='gratis-klaer-'+new Date().toISOString().slice(0,10)+'.csv';a.click();

@@ -12,12 +12,11 @@ per person, is his too and is in three places in `konsept.html`, change them tog
 the two descriptions at the top (not under the title: he took it off). "Vilkår" says that and, since
 2026-12-29, that the 15 000 kr discount needs an order of at least 70 000 kr. Both are his; add no other terms.
 
-**Two boxes** over the button since 2026-12-29 (his; the texts are mine), both required and never ticked beforehand. The first is the terms, and that
-Frostline stores the details. The second is the consent to offers by SMS and phone (markedsføringsloven § 15); it was optional for
-an hour, until he wanted it required. The page checks it, the backend stores what was ticked. The winners may be contacted without it. For offers use only the people with "Ja" under "Kan få
-tilbud" on the list; the CSV also has the time they said yes. Someone who takes it back in a DM: set `contact` to false in their file. Entries from before the boxes count as "Nei".
+**One box** over the button since 2026-12-29 (his), required and never ticked beforehand: the terms, and that Frostline stores the
+details. A second box, a yes to offers by SMS and phone, was up for under an hour the same day; he took it off. So nobody has
+agreed to offers: use the numbers to reach the winners only (markedsføringsloven § 15).
 
-Frostline sees the entries at /konsept-liste, with search and CSV. It opens with the same key as
+Frostline sees the entries at /konsept-liste, with search and CSV. No column for the year: everyone is 2027 (his, 2026-12-29). It opens with the same key as
 /julebord-liste, so a browser that has opened that one is already in. Otherwise:
 
     open "https://frostlinenorge.no/konsept-liste#$(security find-generic-password -s frostline-pulebord-admin -a admin -w)"
@@ -27,8 +26,7 @@ Frostline sees the entries at /konsept-liste, with search and CSV. It opens with
 - `konsept.html`, `konsept-liste.html` at the repo root, hand-written, noindex, in no menu.
 - `julebord.html`: the only redirect URI registered with Vipps. A login whose state starts with `konsept.` is
   passed on to /konsept, any other to /julefest. Keep it.
-- `personvern.html#konsept`: what is stored and why. It says the entries are deleted when the giveaway is over, except
-  name, number and group of those who said yes to offers, which are kept until they say no.
+- `personvern.html#konsept`: what is stored and why. It says the entries are deleted when the giveaway is over.
 - `lambda_function.py`: the Lambda **frostline-konsept** (eu-north-1), its own role and the private, versioned
   bucket **frostline-konsept** (`p/<id>.json`). It shares the Vipps keys with the julefest sign-up
   (SSM `/frostline/vipps-login`) and nothing else.
@@ -45,4 +43,4 @@ whole environment, so read it first and send `ADMIN_KEY` back with it. The year 
 
 ## When it is over
 
-Close it, pick the winner of the clothes and the 20 groups that get 15 000 kr off, then delete the entries, every version of them (the bucket is versioned). First save name, number, group and the time of the yes for those with "Ja" to offers: they may be kept.
+Close it, pick the winner of the clothes and the 20 groups that get 15 000 kr off, then delete the entries, every version of them (the bucket is versioned).
