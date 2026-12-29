@@ -30,7 +30,7 @@
      passes the person on to this page. The backend is _source/konsept/ (README.md there); the entries are at
      /konsept-liste. -->
 <style>
-.ko-bg{position:absolute;top:0;left:0;width:100%;height:min(620px,86vh);object-fit:cover;opacity:.42;-webkit-mask-image:linear-gradient(#000 25%,transparent);mask-image:linear-gradient(#000 25%,transparent)}
+.ko-bg{position:absolute;top:0;left:0;width:100%;height:min(620px,86vh);object-fit:cover;opacity:.28;-webkit-mask-image:linear-gradient(#000 25%,transparent);mask-image:linear-gradient(#000 25%,transparent)}
 .ko{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:100vh;min-height:100svh;max-width:512px;margin:0 auto;padding:calc(var(--bar) + 28px) 16px 40px}
 .ko h1{margin:0 0 14px;font-family:var(--varsity);font-weight:400;line-height:1.08;letter-spacing:.03em;text-align:center;-webkit-text-stroke:.08em currentColor;paint-order:stroke fill;text-transform:uppercase}
 .ko h1 span{display:block;text-wrap:balance}
@@ -90,7 +90,7 @@
 </div>
 <div class="ko-f" id="ko-f-area">
 <label class="ko-l" for="ko-area">Område/skole</label>
-<input class="ko-in" id="ko-area" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="ko-e-area">
+<input class="ko-in" id="ko-area" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Nesbru" aria-describedby="ko-e-area">
 <p class="ko-err" id="ko-e-area"></p>
 </div>
 <button class="ko-go" id="ko-go" type="submit">Meld på med <b>Vipps</b></button>
