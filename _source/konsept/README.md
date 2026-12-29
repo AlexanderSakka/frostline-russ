@@ -4,13 +4,13 @@ frostlinenorge.no/konsept (`konsept.html`): a person types their group and its a
 Vipps person; entering again ("Endre") changes it. Asked for by Alexander on 2026-12-27.
 
 The title is "Vinn gratis konseptklær" since the same evening, under a large "Giveaway" and with "gratis" in
-italics since 2026-12-29 (his too). The line under it is the second prize, also his: 20 groups win 10 000 kr off
+italics since 2026-12-29 (his too). The line under it is the second prize, also his: 20 groups win 15 000 kr off
 their order. It is for groups with their release party in 2027 only:
 there is no year to pick, the page sends 2027 and the backend takes nothing else. The greyed-out example "Fontana 2026" and the
 area or school (2026-12-29) are his; an entry from before that has no area. The limit, max 5 000 kr
 per person, is his too and is in three places in `konsept.html`, change them together: in "Vilkår" and in
 the two descriptions at the top (not under the title: he took it off). "Vilkår" says that and, since
-2026-12-29, that the 10 000 kr discount needs an order of at least 70 000 kr. Both are his; add no other terms.
+2026-12-29, that the 15 000 kr discount needs an order of at least 70 000 kr. Both are his; add no other terms.
 
 Frostline sees the entries at /konsept-liste, with search and CSV. It opens with the same key as
 /julebord-liste, so a browser that has opened that one is already in. Otherwise:
@@ -39,4 +39,4 @@ whole environment, so read it first and send `ADMIN_KEY` back with it. The year 
 
 ## When it is over
 
-Close it, pick the winner of the clothes and the 20 groups that get 10 000 kr off, then delete the entries, every version of them (the bucket is versioned).
+Close it, pick the winner of the clothes and the 20 groups that get 15 000 kr off, then delete the entries, every version of them (the bucket is versioned).
