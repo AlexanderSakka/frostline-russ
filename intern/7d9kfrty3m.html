@@ -440,7 +440,8 @@ body.ansatt .kun-admin { display: none !important; }
     </div>
     <div class="kort kun-admin">
       <h2>Personvern</h2>
-      <p class="hint">Anbefalt 6 måneder etter fristen. Navn blir «Person 1», «Person 2» …; mobil, kommentarer og klesansvarligs navn fjernes, og bestillingen stenges. Plagg, størrelser, egennavn og beløp blir stående. Kan ikke angres.</p>
+      <p class="hint">Anbefalt 6 måneder etter fristen. Navn blir «Person 1», «Person 2» …; mobil, kommentarer, egennavn, navnelisten og klesansvarligs navn fjernes, og bestillingen stenges. Plagg, størrelser og beløp blir stående. Kan ikke angres.</p>
+      <p class="hint">Bestillinger som er slettet eller erstattet, mister navn, mobil, kommentar og egennavn av seg selv etter 30 dager.</p>
       <p id="g-personvern-status"></p>
       <div class="rad"><button class="knapp" id="g-anonymiser">Anonymiser bestillingene</button></div>
     </div>
@@ -2806,7 +2807,7 @@ const navnelisteRekke_ = (function () {
   }
   $('g-anonymiser').addEventListener('click', async () => {
     const g = S.valgt;
-    const svar = prompt('Anonymisere bestillingene til «' + g.navn + '»? Navn, mobilnummer og kommentarer fjernes for godt. Skriv kortnavnet «' + g.id + '» for å bekrefte:');
+    const svar = prompt('Anonymisere bestillingene til «' + g.navn + '»? Navn, mobilnummer, kommentarer, egennavn og navnelisten fjernes for godt. Skriv kortnavnet «' + g.id + '» for å bekrefte:');
     if (svar !== g.id) return;
     try {
       const r = sjekk(await sb.rpc('anonymiser_gruppe', { gruppe: g.id }));
