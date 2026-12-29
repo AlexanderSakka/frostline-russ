@@ -12,6 +12,12 @@ per person, is his too and is in three places in `konsept.html`, change them tog
 the two descriptions at the top (not under the title: he took it off). "Vilkår" says that and, since
 2026-12-29, that the 15 000 kr discount needs an order of at least 70 000 kr. Both are his; add no other terms.
 
+**Two boxes** over the button since 2026-12-29 (he asked for both; which is required and the texts are mine). The first must be ticked: the terms, and that
+Frostline stores the details. The second is optional, never ticked beforehand, and is the consent to offers by SMS and phone
+(markedsføringsloven § 15). The winners may be contacted without it. For offers use only the people with "Ja" under "Kan få
+tilbud" on the list; the CSV also has the time they said yes. The latest sign-up counts, so entering again with the box empty takes a yes back.
+Someone who takes it back in a DM: set `contact` to false in their file. Entries from before the boxes count as "Nei".
+
 Frostline sees the entries at /konsept-liste, with search and CSV. It opens with the same key as
 /julebord-liste, so a browser that has opened that one is already in. Otherwise:
 
@@ -22,7 +28,8 @@ Frostline sees the entries at /konsept-liste, with search and CSV. It opens with
 - `konsept.html`, `konsept-liste.html` at the repo root, hand-written, noindex, in no menu.
 - `julebord.html`: the only redirect URI registered with Vipps. A login whose state starts with `konsept.` is
   passed on to /konsept, any other to /julefest. Keep it.
-- `personvern.html#konsept`: what is stored and why. It says the entries are deleted when the giveaway is over.
+- `personvern.html#konsept`: what is stored and why. It says the entries are deleted when the giveaway is over, except
+  name, number and group of those who said yes to offers, which are kept until they say no.
 - `lambda_function.py`: the Lambda **frostline-konsept** (eu-north-1), its own role and the private, versioned
   bucket **frostline-konsept** (`p/<id>.json`). It shares the Vipps keys with the julefest sign-up
   (SSM `/frostline/vipps-login`) and nothing else.
@@ -39,4 +46,4 @@ whole environment, so read it first and send `ADMIN_KEY` back with it. The year 
 
 ## When it is over
 
-Close it, pick the winner of the clothes and the 20 groups that get 15 000 kr off, then delete the entries, every version of them (the bucket is versioned).
+Close it, pick the winner of the clothes and the 20 groups that get 15 000 kr off, then delete the entries, every version of them (the bucket is versioned). First save name, number, group and the time of the yes for those with "Ja" to offers: they may be kept.

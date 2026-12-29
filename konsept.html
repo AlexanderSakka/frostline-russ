@@ -49,6 +49,12 @@
 .ko-in::placeholder{color:#7d7d88;opacity:1;font-weight:500}
 .ko-in:focus{outline:0;box-shadow:inset 0 0 0 2px #fff}
 .ko-bad .ko-in{box-shadow:inset 0 0 0 1.5px #ff6b6b}
+.ko-c{margin:0 0 14px}
+.ko-c label{display:flex;gap:12px;align-items:flex-start;font-weight:500;font-size:15px;line-height:1.4;cursor:pointer}
+.ko-c input{flex:none;width:24px;height:24px;margin:-1px 0 0;accent-color:#d93b00;color-scheme:dark;cursor:pointer}
+.ko-c a{color:#fff;text-underline-offset:3px}
+.ko-c.ko-bad input{outline:2px solid #ff6b6b;outline-offset:1px;border-radius:4px}
+.ko-c+.ko-go{margin-top:8px}
 .ko-err{margin:8px 0 0;font-size:14px;font-weight:700;color:#ff8a8a}
 .ko-err:empty{display:none}
 /* #d93b00, not Vipps' lighter #ff5b24: white text on that is hard to read */
@@ -93,9 +99,17 @@
 <input class="ko-in" id="ko-area" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Nesbru" aria-describedby="ko-e-area">
 <p class="ko-err" id="ko-e-area"></p>
 </div>
+<div class="ko-c" id="ko-f-terms">
+<label><input id="ko-terms" type="checkbox" aria-describedby="ko-e-terms"><span>Jeg godtar <a id="ko-vl" href="#vilkar">vilkårene</a> og at Frostline lagrer opplysningene mine</span></label>
+<p class="ko-err" id="ko-e-terms"></p>
+</div>
+<!-- Optional and never ticked for them: only a yes here lets us send offers (markedsføringsloven § 15). The winners may be contacted without it. -->
+<div class="ko-c">
+<label><input id="ko-contact" type="checkbox"><span>Frostline kan kontakte meg med tilbud på SMS og telefon (valgfritt)</span></label>
+</div>
 <button class="ko-go" id="ko-go" type="submit">Meld på med <b>Vipps</b></button>
 <p class="ko-msg" id="ko-msg" role="alert"></p>
-<p class="ko-pv">Når du melder deg på, godtar du <a id="ko-vl" href="#vilkar">vilkårene</a>. Vi får navnet og nummeret ditt fra Vipps. <a href="personvern#konsept">Personvern</a></p>
+<p class="ko-pv">Vi får navnet og nummeret ditt fra Vipps. <a href="personvern#konsept">Personvern</a></p>
 </form>
 
 <section class="ko-card ko-done" id="ko-wait" hidden><p role="status">Melder på…</p></section>
@@ -121,7 +135,7 @@
 (function(){
 var API='https://jp7r3b7f7exv33bmcbfmcw2kki0cohto.lambda-url.eu-north-1.on.aws';   // the Function URL of the Lambda frostline-konsept; deploy.sh fills it in
 var $=function(id){return document.getElementById(id)};
-var form=$('ko-form'),go=$('ko-go'),msg=$('ko-msg'),group=$('ko-group'),area=$('ko-area');
+var form=$('ko-form'),go=$('ko-go'),msg=$('ko-msg'),group=$('ko-group'),area=$('ko-area'),terms=$('ko-terms'),contact=$('ko-contact');
 var YEAR=2027;   // the only one the backend takes (YEARS in lambda_function.py)
 var LOST='Fikk ikke kontakt. Sjekk nettet og prøv igjen.',FAILED='Fikk ikke logget inn med Vipps. Prøv igjen.';
 
@@ -133,15 +147,16 @@ function show(id){['ko-form','ko-wait','ko-done','ko-closed'].forEach(function(x
 function fill(d){
   if(!d)return;
   group.value=d.group||'';area.value=d.area||'';
+  terms.checked=d.terms===true;contact.checked=d.contact===true;   // only what they ticked themselves in this tab
 }
-var MISSING={group:'Skriv gruppenavn eller kallenavn.',area:'Skriv område eller skole.'};
+var MISSING={group:'Skriv gruppenavn eller kallenavn.',area:'Skriv område eller skole.',terms:'Du må godta vilkårene.'};
 function wrong(k,on){
   $('ko-e-'+k).textContent=on?MISSING[k]:'';
   $('ko-f-'+k).classList.toggle('ko-bad',on);$('ko-'+k).setAttribute('aria-invalid',on);
 }
 function check(miss){ // mark the fields that are missing and go to the first; true when none are
-  wrong('group',miss.indexOf('group')>=0);wrong('area',miss.indexOf('area')>=0);
-  if(miss.length)(miss.indexOf('group')>=0?group:area).focus();
+  wrong('group',miss.indexOf('group')>=0);wrong('area',miss.indexOf('area')>=0);wrong('terms',miss.indexOf('terms')>=0);
+  if(miss.length)$('ko-'+['group','area','terms'].filter(function(k){return miss.indexOf(k)>=0})[0]).focus();
   return !miss.length;
 }
 function ready(text){go.disabled=false;msg.textContent=text||'';show('ko-form')}
@@ -155,13 +170,15 @@ function call(path,body){
 
 group.addEventListener('input',function(){wrong('group',false)});
 area.addEventListener('input',function(){wrong('area',false)});
+terms.addEventListener('change',function(){wrong('terms',false)});
 group.addEventListener('keydown',function(e){if(e.key==='Enter'&&!area.value.trim()){e.preventDefault();area.focus()}});   // "next" on the phone keyboard
 form.addEventListener('submit',function(e){
   e.preventDefault();msg.textContent='';
   var tidy=function(x){return x.value.replace(/\s+/g,' ').trim()};
-  var d={group:tidy(group),area:tidy(area),year:YEAR},miss=[];
+  var d={group:tidy(group),area:tidy(area),year:YEAR,terms:terms.checked,contact:contact.checked},miss=[];
   if(d.group.length<2)miss.push('group');
   if(!d.area)miss.push('area');
+  if(!d.terms)miss.push('terms');
   if(!check(miss))return;
   go.disabled=true;keep('draft',d);
   call('/start',d).then(function(j){

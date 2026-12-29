@@ -7,13 +7,17 @@ Vipps gives the name and phone (verified), so nobody types those. Group, area an
 An entry is a JSON file in S3: BUCKET, key p/<id>.json, where id is a hash of the person's Vipps id, so
 one person has one entry and entering again changes it. The bucket is versioned.
 
+Two boxes since 2026-12-29 (Alexander): the terms must be ticked (terms_at: when), and a yes to offers by SMS and
+phone is optional (contact, contact_at: when they said yes). The latest sign-up counts: leaving the second box
+empty takes an earlier yes back. Contact them about offers only when "contact" is true.
+
 Runs as the Lambda "frostline-konsept" (eu-north-1, python3.13, stdlib + boto3) behind a Function URL.
 CORS is set on the URL config, not here. See README.md beside this file.
 
 Routes:
   GET  /status   {open}
-  POST /start    {group, area, year} -> {url, state}: where to send the browser to log in with Vipps
-  POST /login    {code, state} from Vipps' redirect -> saves the entry -> {me: {name, group, area, year}}
+  POST /start    {group, area, year, terms, contact} -> {url, state}: where to send the browser to log in with Vipps
+  POST /login    {code, state} from Vipps' redirect -> saves the entry -> {me: {name, group, area, year, terms, contact}}
   GET  /liste    every entry; header Authorization: Bearer <ADMIN_KEY>
 
 Vipps: the same sales unit and keys as the julefest sign-up (SSM SecureString VIPPS_PARAM, stored with
@@ -127,9 +131,10 @@ def signature(body):
     return b64(hmac.new(key, body.encode(), hashlib.sha256).digest())
 
 
-def make_state(group, area, year):
+def make_state(group, area, year, terms, contact):
     body = b64(json.dumps({"n": secrets.token_urlsafe(9), "exp": int(time.time()) + STATE_SECONDS,
-                           "group": group, "area": area, "year": year}, separators=(",", ":"), ensure_ascii=False).encode())
+                           "group": group, "area": area, "year": year,
+                           "terms": terms, "contact": contact}, separators=(",", ":"), ensure_ascii=False).encode())
     return f"{STATE_PREFIX}{body}.{signature(body)}"
 
 
@@ -221,12 +226,12 @@ def start(event):
         return reply(403, {"error": "closed"})
     data = body_json(event)
     group, area, year = clean(data.get("group"), 60), clean(data.get("area"), 60), data.get("year")
-    # one letter is enough for the area: Å is a place. No "area" at all is a page from before 2026-12-29
+    # one letter is enough for the area: Å is a place. No "area" or "terms" at all is a page from before they were added
     wrong = [k for k, bad in (("group", len(slugify(group)) < 2), ("area", "area" in data and not slugify(area)),
-                              ("year", year not in YEARS)) if bad]
+                              ("year", year not in YEARS), ("terms", "terms" in data and data["terms"] is not True)) if bad]
     if wrong:
         return reply(400, {"error": "invalid", "fields": wrong})
-    state = make_state(group, area, year)
+    state = make_state(group, area, year, data.get("terms") is True, data.get("contact") is True)
     q = urllib.parse.urlencode({"client_id": vipps_conf()["client_id"], "response_type": "code",
                                 "scope": VIPPS_SCOPE, "state": state, "redirect_uri": VIPPS_REDIRECT})
     return reply(200, {"ok": True, "state": state,
@@ -265,11 +270,13 @@ def login(event):
     old = load(key)
     stamp = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
     rec = {"name": name, "phone": phone, "group": state["group"], "group_slug": slugify(state["group"]),
-           "area": state.get("area", ""), "year": state["year"], "created": old["created"] if old else stamp, "updated": stamp}
+           "area": state.get("area", ""), "year": state["year"], "created": old["created"] if old else stamp, "updated": stamp,
+           "terms_at": stamp if state.get("terms") else None, "contact": state.get("contact") is True}
+    rec["contact_at"] = ((old or {}).get("contact_at") or stamp) if rec["contact"] else None
     s3.put_object(Bucket=BUCKET, Key=key, ContentType="application/json; charset=utf-8",
                   Body=json.dumps(rec, ensure_ascii=False, indent=1).encode())
     log(login="changed" if old else "new", group=rec["group_slug"], year=rec["year"])
-    return reply(200, {"ok": True, "me": {k: rec[k] for k in ("name", "group", "area", "year")}})
+    return reply(200, {"ok": True, "me": dict({k: rec[k] for k in ("name", "group", "area", "year", "contact")}, terms=bool(rec["terms_at"]))})
 
 
 def entries(event):
