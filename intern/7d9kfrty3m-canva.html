@@ -593,7 +593,7 @@ function nummerer(bokser) {
 // står: [plagg, visning, bredde/høyde, omriss, farge]. Visning: foran, bak, alle
 // (forside og bakside i ett bilde) eller alle3 (med erme). Omrisset er 12 x 12
 // felt, 0 til z for hvor mye av feltet som er dekket. Tomt plagg = ikke et plagg.
-// Målt på BS og Lættis: samme tegning skiller under 0,01, ulike over 0,05.
+// Målt på ekte design: samme tegning skiller under 0,01, ulike over 0,05.
 var TEGNINGER = [
   ['Zip-hoodie', 'alle3', 2.177, '0hyc005910130mzg00qzd0sy6zzx29zzu1xyizzzcmzzz9xspzzzktzzzgyuuxzxoxyzxlzuvuztsuyztpztsvzqwqyzprzttvzqxqyzpszttwzrtszzrqztrxzspszztozumejclnfjeioe'],
   ['Zip-hoodie', 'alle3', 2.067, '0an6000100000kze00ox61om3xzu19zzn3zrgzzzanzzz7zmozzzivzzzgzntxzxnwzzxmznutzsuszzsqznsuzqwqzzpszmtuzrwrzzrrzmtvztsszzsqznptzrlryzrlyla1329a1256a0'],
@@ -642,7 +642,7 @@ function sammeBilde(a, b) {
   return sammeMotiv(a, b) && !!a.rgb && !!b.rgb && [0, 1, 2].every(function (i) { return Math.abs(a.rgb[i] - b.rgb[i]) <= 6; });
 }
 
-// Hettegenseren fra siden, med ermet mot oss (Freemason, 2026-12-26): designerne legger den ved siden
+// Hettegenseren fra siden, med ermet mot oss (2026-12-26): designerne legger den ved siden
 // av forsiden eller baksiden for å vise merket eller navnelisten på ermet. Den er ikke et eget plagg.
 // Omrisset er målt på den synlige delen av bildet (tett), så tomme kanter i fila ikke betyr noe, og
 // den finnes med hetten til høyre og speilvendt.
@@ -661,7 +661,7 @@ function tettAvstand(b, mal) {
 
 // Pannebåndet på formen alene (2026-12-27): malen har det hvite og det marineblå, men designerne
 // bruker også egne bilder av det sorte og det grå. De ble lest som plagget i nærmeste overskrift
-// («Crewneck Grey» hos Kongsberggutta, Strynsgutta og Freemason).
+// («Crewneck Grey» hos tre grupper).
 var PANNEBAND = { forhold: 2.06, omriss: omrissTall('003i0000g40000gz6004yg0000sy2001xs0006zo0000oz500izd0000czh00vy200002yu09zo000000oz8mzd59cb94ezkwzyzzzzzzxzvrzzzzzzzzzzthzzzzzzzzzzj7yxxxxxxxxxa') };
 function erPanneband(b) { return tettAvstand(b, PANNEBAND) < 0.12; }
 // Ett bilde med to eller flere pannebånd i (sort og grått i samme fil): hvert bånd for seg. flater:
@@ -1264,7 +1264,10 @@ function sammenlign(bokser, rader) {
       b[felt] = navn[id];
     });
   });
-  return grupper.filter(function (g) { return g.aktiv && !g.boks; });
+  return grupper.filter(function (g) {
+    g.iDesignet = bokser.filter(function (b) { return lik(b, g); }); // samme plagg og farge, med andre trykk
+    return g.aktiv && !g.boks;
+  });
 }
 
 // Navnet et valg får i skjemaet. En rad uten navn får et først når plagget faktisk har noe
@@ -1283,16 +1286,40 @@ function tilstand(b, alle) {
 // Endringene som gjennomgås før og etter, i arkets rekkefølge, så det som er borte fra designet.
 // 'navn' er et plagg der bare navnet endres: det følger av et annet valg (et nytt trykk på samme
 // plagg som er godkjent, eller et navn gitt på siden) og velges ikke for seg.
-function endringsliste(bokser, borte) {
+//
+// Et plagg uten trykk som gruppen bestilte før designet kom, er ikke borte (2026-12-29): det finnes
+// nå med trykk, og hver deltaker velger selv i trykkvalget. Det blir stående til trykkvalget åpnes
+// ('trykk', ingenting å velge her). Før foreslo siden å skjule dem, og databasen sa nei fordi de er
+// bestilt. Andre bestilte plagg kan bare admin skjule, så en ansatt får dem som 'bestilt'.
+// ansatt: true når den som er logget inn ikke er admin.
+function finnesMedTrykk(g, borte) {
+  var uten = function (x) {
+    return !x.logo && !x.backprint && !x.avtrykk && (x.iDesignet || []).some(function (b) { return (b.logo || b.backprint) && (b.med || !b.avgjort || (b.rad && b.rad.aktiv)); });
+  };
+  return uten(g) && borte.some(function (x) { return x.bestilt > 0 && uten(x); });
+}
+function borteType(g, borte, ansatt) { return finnesMedTrykk(g, borte) ? 'trykk' : ansatt && g.bestilt > 0 ? 'bestilt' : 'borte'; }
+// Etter lagring: hvor mange plagg som er bestilt uten trykk, men nå finnes med. Samme regel som
+// _finnes_med_trykk i databasen.
+function bestiltUtenTrykk(rader) {
+  return rader.reduce(function (n, r) {
+    var med = r.aktiv && Number(r.bestilt) > 0 && !utenParentes(r.logo) && !utenParentes(r.backprint) && rader.some(function (q) {
+      return q !== r && q.aktiv && q.produkt === r.produkt && q.farge.toLowerCase() === r.farge.toLowerCase() && (utenParentes(q.logo) || (utenParentes(q.backprint) && !r.avtrykk));
+    });
+    return n + (med ? Number(r.bestilt) : 0);
+  }, 0);
+}
+function endringsliste(bokser, borte, ansatt) {
   var ut = [];
   bokser.forEach(function (b, i) {
     var t = tilstand(b, bokser);
     if (t !== 'uendret') ut.push({ o: b, i: i, t: t === 'endret' && !b.nyttBilde ? 'navn' : t });
   });
-  (borte || []).forEach(function (g) { ut.push({ o: g, t: 'borte' }); });
+  (borte || []).forEach(function (g) { ut.push({ o: g, t: borteType(g, borte, ansatt) }); });
   return ut;
 }
-function uavgjort(e) { return e.t !== 'navn' && !e.o.avgjort; }
+function folgerMed(e) { return e.t === 'navn' || e.t === 'trykk' || e.t === 'bestilt'; }
+function uavgjort(e) { return !folgerMed(e) && !e.o.avgjort; }
 
 // Plaggraden(e) en ny boks blir til. Plagg er unisex som standard (2026-12-02, Mathilde). Bukse
 // og shorts bestilles som dame eller herre i alle grupper, så den andre utgaven lages med
@@ -1331,7 +1358,7 @@ function lagEndringer(bokser, borte, bilder) {
       if (noe) ut.endret.push(e);
     });
   });
-  borte.forEach(function (g) { if (g.med) g.rader.forEach(function (r) { if (r.aktiv) ut.skjul.push(r.id); }); });
+  borte.forEach(function (g) { if (g.med && borteType(g, borte) === 'borte') g.rader.forEach(function (r) { if (r.aktiv) ut.skjul.push(r.id); }); });
   return ut;
 }
 
@@ -1363,7 +1390,7 @@ function filnavn(bokser) {
 
 // ── PDF-en som er lastet opp for hånd (2026-12-26) ───────────────────────────────────────────
 // En Canva-PDF bærer design-ID-en (Keywords) og når den ble laget. Fire like PDF-er på rad gikk inn på
-// Freemason uten at noen så at endringene i Canva ikke var med, så siden sier fra selv. En PDF som
+// en gruppe uten at noen så at endringene i Canva ikke var med, så siden sier fra selv. En PDF som
 // hører til en annen gruppes design, kan ikke lagres.
 function pdfOpplysninger(info) {
   var id = /(?:^|[,\s])(DA[A-Za-z0-9_-]{9})(?=$|[,\s])/.exec(String((info && info.Keywords) || ''));
@@ -1385,7 +1412,7 @@ function pdfMerknad(o) {
 
 // Er to bilder av samme plagg forskjellige? rgba av begge i samme størrelse. En piksel er ulik når den
 // ikke ligner noen av naboene i det andre bildet, så en flytting på et par piksler og støy fra JPEG
-// ikke teller. Nok ulike piksler på ett sted (en rute på 16 x 16) er en endring. Målt på Lættis: samme
+// ikke teller. Nok ulike piksler på ett sted (en rute på 16 x 16) er en endring. Målt på et ekte design: samme
 // design gir 0, høyst 17 når arket er flyttet og skalert, og en flekk på 9 piksler i et
 // bilde på 1400 gir 20 eller mer på de fleste plagg.
 function bilderUlike(p, q, w, h) {
@@ -1438,14 +1465,14 @@ function lesMappeTekst(tekst) {
 // Lenken til et design (som gruppens Canva-lenke), og design-ID-en fra en lenke.
 function designLenke(id) { return 'https://www.canva.com/design/' + id + '/edit'; }
 function lenkensDesign(lenke) { var m = /\/design\/([A-Za-z0-9_-]{6,})/.exec(String(lenke || '')); return m ? m[1] : ''; }
-// Navnet i et designs tittel: det i anførselstegn (KOLLEKSJON "Lættis" gir Lættis), ellers tittelen
+// Navnet i et designs tittel: det i anførselstegn (KOLLEKSJON "Fjell" gir Fjell), ellers tittelen
 // uten KOLLEKSJON. Sammenlignes uten mellomrom, tegn og årstall.
 function tittelensNavn(t) {
   var m = /["“”«»„']([^"“”«»„']{2,})["“”«»„']/.exec(String(t || ''));
   return m ? m[1] : String(t || '').replace(/\b(KOLLEKSJON|KOLLESKJON|KOLLEKSJONEN)\b/gi, ' ');
 }
 function navneNokkel(s) { return String(s || '').normalize('NFC').toLowerCase().replace(/\b(19|20)\d\d\b/g, '').replace(/[^a-z0-9æøåäöü]/g, ''); }
-// Designet som bærer gruppens navn (KOLLEKSJON "Lættis" for «DB lættis»), bare når det er ett. Et
+// Designet som bærer gruppens navn (KOLLEKSJON "Fjell" for «DB fjell»), bare når det er ett. Et
 // årstall i gruppenavnet velger mappen med samme år og utelukker en mappe med et annet. Et design
 // en annen gruppe har (brukt[id]), foreslås ikke.
 function designForslag(gruppeNavn, mapper, brukt) {
@@ -1791,6 +1818,8 @@ function lagSbApi(k) {
         return r.data[0].verdi;
       });
     },
+    // 'admin' eller 'ansatt'. Bare admin kan skjule det noen har bestilt (databasen passer på uansett).
+    rolle: function () { return sb.rpc('min_rolle').then(sjekk); },
     // Plaggene gruppen har i bestillingsskjemaet nå, med avtrykk og antall bestilt.
     grunnlag: function (gruppe) { return sb.rpc('hent_canva_grunnlag', { gruppe: gruppe }).then(sjekk); },
     // Serverfunksjonen canva (supabase/functions/canva): status, kobl, fullfor og hent.
@@ -2132,10 +2161,13 @@ function tegnAlt() {
 // den skal sammenlikne før og etter»). Hver endring vises alene: bildet i skjemaet nå ved siden av
 // bildet i det nye designet, og hun sier ja eller nei, én om gangen. Ingenting er godkjent på
 // forhånd, og «Lagre» kommer først når alle er bestemt. Bestillinger blir alltid stående.
-var GJ_TYPE = { ny: 'Nytt plagg', tilbake: 'Tilbake i designet', endret: 'Endret', navn: 'Nytt navn', borte: 'Borte fra designet' };
+var GJ_TYPE = { ny: 'Nytt plagg', tilbake: 'Tilbake i designet', endret: 'Endret', navn: 'Nytt navn', borte: 'Borte fra designet', trykk: 'Finnes nå med trykk', bestilt: 'Blir stående' };
 var GJ_JA = { ny: 'Legg til i skjemaet', tilbake: 'Vis i skjemaet igjen', endret: 'Bytt bilde', borte: 'Skjul i skjemaet' };
-function gjListe() { return motSkjema() ? endringsliste(S.bokser, S.borte) : []; }
-function gjNavn(e) { return (e.t === 'borte' ? e.o.rader[0].produkt : e.o.produkt) + ' · ' + e.o.farge; }
+function erAnsatt() { return S.rolle === 'ansatt'; }
+function gjListe() { return motSkjema() ? endringsliste(S.bokser, S.borte, erAnsatt()) : []; }
+// Et plagg i skjemaet som ikke er i designet (gruppen av rader selv), og ikke en boks på arket.
+function erBorte(e) { return e.t === 'borte' || e.t === 'trykk' || e.t === 'bestilt'; }
+function gjNavn(e) { return (erBorte(e) ? e.o.rader[0].produkt : e.o.produkt) + ' · ' + e.o.farge; }
 function valgTekst(logo, bak) { return [logo ? 'Logo: ' + logo : '', bak ? 'Bak: ' + bak : ''].filter(Boolean).join(' · ') || 'Ingen logo- eller trykkvalg'; }
 function apneGjennomgang() {
   var l = gjListe();
@@ -2157,9 +2189,13 @@ function gjFlytt(d) {
 }
 function gjVelg(ja) {
   var e = gjListe().filter(function (x) { return x.o === S.gj.o; })[0];
-  if (!e || e.t === 'navn') return;
+  if (!e || folgerMed(e)) return;
   e.o.med = ja; e.o.avgjort = true;
-  tegnAlt(); gjFlytt(1);
+  tegnAlt();
+  // Er resten bare plagg som blir stående, er det ingenting mer å svare på: rett til oppsummeringen.
+  var l = gjListe(), pos = l.map(function (x) { return x.o; }).indexOf(e.o);
+  if (pos >= 0 && pos < l.length - 1 && l.slice(pos + 1).every(erBorte) && l.slice(pos + 1).every(folgerMed)) { S.gj = { slutt: true, pos: l.length }; tegnGjennomgang(); return; }
+  gjFlytt(1);
 }
 function gjBilde(fig, src, tom, navn) {
   var b = fig.querySelector('.bilde'); b.innerHTML = '';
@@ -2175,7 +2211,9 @@ function gjEtter(o, navn) {
   if (!o.stor) klippUt(o, 900).then(function (c) { o.stor = c.toDataURL('image/jpeg', 0.88); if (img.isConnected) img.src = o.stor; }).catch(function () {});
 }
 function gjForklaring(e) {
-  var o = e.o, rad = e.t === 'borte' ? o : o.rad, n = rad ? Number(rad.bestilt) || 0 : 0, t;
+  var o = e.o, rad = erBorte(e) ? o : o.rad, n = rad ? Number(rad.bestilt) || 0 : 0, t;
+  if (e.t === 'trykk') return 'Dette er plagget uten trykk, fra før designet kom.' + (n ? ' ' + n + ' er bestilt.' : '') + ' Det blir stående nå. Når du har lagret, åpner du trykkvalget på personalsiden. Da velger hver enkelt trykk på det de har bestilt, og plagget uten trykk skjules.';
+  if (e.t === 'bestilt') return 'Plagget er ikke i designet, men ' + n + ' er bestilt, så det blir stående i skjemaet. Skal det bort, må en admin gjøre det.';
   if (e.t === 'ny') {
     var tv = TVILLING[o.produkt] && !S.bokser.some(function (x) { return x.produkt === TVILLING[o.produkt]; });
     var som = plaggnavn(o, o.produkt).concat(tv ? plaggnavn(o, TVILLING[o.produkt]) : []);
@@ -2196,7 +2234,7 @@ function tegnGjennomgang() {
   var pr = $('gjPrikker'); pr.innerHTML = '';
   l.concat([null]).forEach(function (e, k) {
     var b = document.createElement('button'); b.type = 'button';
-    b.className = 'prikk ' + (!e ? 'slutt' : e.t === 'navn' ? 'folger' : !e.o.avgjort ? 'apen' : e.o.med ? 'ja' : 'nei') + (k === pos ? ' na' : '');
+    b.className = 'prikk ' + (!e ? 'slutt' : folgerMed(e) ? 'folger' : !e.o.avgjort ? 'apen' : e.o.med ? 'ja' : 'nei') + (k === pos ? ' na' : '');
     b.textContent = e ? k + 1 : '✓'; b.title = e ? gjNavn(e) + ': ' + GJ_TYPE[e.t] : 'Oppsummering';
     b.addEventListener('click', function () { S.gj = e ? { o: e.o, pos: k } : { slutt: true, pos: l.length }; tegnGjennomgang(); });
     pr.appendChild(b);
@@ -2205,40 +2243,41 @@ function tegnGjennomgang() {
   ['gjPar', 'gjHva', 'gjAvgjort', 'gjValg', 'gjMerke'].forEach(function (id) { $(id).hidden = slutt; });
   $('gjSlutt').hidden = !slutt;
   if (slutt) { tegnOppsummering(l, igjen); return; }
-  var e = l[pos], o = e.o, rad = e.t === 'borte' ? o : o.rad;
+  var e = l[pos], o = e.o, rad = erBorte(e) ? o : o.rad;
   $('gjTittel').textContent = 'Endring ' + (pos + 1) + ' av ' + l.length + ': ' + gjNavn(e);
-  $('gjMerke').textContent = GJ_TYPE[e.t]; $('gjMerke').className = 'merke ' + (e.t === 'navn' ? 'endret' : e.t);
+  $('gjMerke').textContent = GJ_TYPE[e.t]; $('gjMerke').className = 'merke ' + (folgerMed(e) ? 'endret' : e.t);
   if (e.t === 'ny') gjBilde($('gjFor'), '', 'Finnes ikke i bestillingsskjemaet.', '');
   else gjBilde($('gjFor'), rad.bilde ? SBAPI.bildeUrl(rad.bilde) : '', 'Ingen bilde i skjemaet.', valgTekst(rad.logo, rad.backprint) + (e.t === 'tilbake' ? '. Skjult nå.' : ''));
-  if (e.t === 'borte') gjBilde($('gjEtter'), '', 'Ikke i designet lenger.', '');
+  if (e.t === 'trykk') { var ny = o.iDesignet.filter(function (b) { return b.logo || b.backprint; }); gjEtter(ny[0], ny.length > 1 ? ny.length + ' trykk å velge mellom' : valgTekst(ny[0].logo, ny[0].backprint)); }
+  else if (erBorte(e)) gjBilde($('gjEtter'), '', e.t === 'bestilt' ? 'Ikke i designet.' : 'Ikke i designet lenger.', '');
   else gjEtter(o, e.t === 'ny' ? valgTekst(o.logo, o.backprint) : valgTekst(gjeldendeNavn(o, 'logo', S.bokser), gjeldendeNavn(o, 'backprint', S.bokser)));
   $('gjHva').textContent = gjForklaring(e);
-  var navnBare = e.t === 'navn';
+  var navnBare = folgerMed(e);
   $('gjJa').hidden = $('gjNei').hidden = navnBare;
   $('gjJa').textContent = GJ_JA[e.t] || 'Godkjenn';
   $('gjNei').textContent = e.t === 'borte' ? 'Nei, la det stå' : 'Nei, ikke ta med';
   $('gjJa').classList.toggle('valgt', !!o.avgjort && !!o.med);
   $('gjNei').classList.toggle('valgt', !!o.avgjort && !o.med);
-  $('gjAvgjort').textContent = navnBare ? 'Følger med: her er det ingenting å velge.' : !o.avgjort ? 'Ikke bestemt ennå.' : o.med ? 'Du har godkjent denne.' : 'Du har sagt nei til denne.';
+  $('gjAvgjort').textContent = navnBare ? (e.t === 'navn' ? 'Følger med: her er det ingenting å velge.' : 'Her er det ingenting å velge.') : !o.avgjort ? 'Ikke bestemt ennå.' : o.med ? 'Du har godkjent denne.' : 'Du har sagt nei til denne.';
   $('gjForrige').disabled = pos === 0;
 }
 function tegnOppsummering(l, igjen) {
-  var ja = 0, nei = 0, folger = 0, ul = $('gjListe');
+  var ja = 0, nei = 0, folger = 0, staar = 0, ul = $('gjListe');
   $('gjTittel').textContent = 'Oppsummering';
   ul.innerHTML = '';
   l.forEach(function (e, k) {
-    var li = document.createElement('li'), s = e.t === 'navn' ? 'folger' : !e.o.avgjort ? 'apen' : e.o.med ? 'ja' : 'nei';
-    if (s === 'ja') ja++; else if (s === 'nei') nei++; else if (s === 'folger') folger++;
+    var li = document.createElement('li'), s = folgerMed(e) ? 'folger' : !e.o.avgjort ? 'apen' : e.o.med ? 'ja' : 'nei';
+    if (s === 'ja') ja++; else if (s === 'nei') nei++; else if (erBorte(e)) staar++; else if (s === 'folger') folger++;
     li.className = s;
     li.textContent = (k + 1) + '. ' + gjNavn(e) + ', ' + GJ_TYPE[e.t].toLowerCase() + ': '
-      + { ja: (GJ_JA[e.t] || 'godkjent').toLowerCase(), nei: 'nei', apen: 'ikke bestemt', folger: 'følger med' }[s];
+      + { ja: (GJ_JA[e.t] || 'godkjent').toLowerCase(), nei: 'nei', apen: 'ikke bestemt', folger: e.t === 'navn' ? 'følger med' : e.t === 'trykk' ? 'blir stående til trykkvalget' : 'er bestilt' }[s];
     li.addEventListener('click', function () { S.gj = { o: e.o, pos: k }; tegnGjennomgang(); });
     ul.appendChild(li);
   });
   var n = tellEndringer().godkjent;
   $('gjOppsum').textContent = igjen
     ? 'Du har ikke bestemt deg for ' + igjen + ' av ' + l.length + ' endringer ennå. Lagre kommer når alle er bestemt.'
-    : 'Du har gått gjennom alle ' + l.length + ': ' + ja + ' godkjent, ' + nei + ' nei' + (folger ? ', ' + folger + ' følger med' : '') + '. Det som er bestilt, blir stående uansett.';
+    : 'Du har gått gjennom alle ' + l.length + ': ' + ja + ' godkjent, ' + nei + ' nei' + (folger ? ', ' + folger + ' følger med' : '') + (staar ? ', ' + staar + ' blir stående' : '') + '. Det som er bestilt, blir stående uansett.';
   $('gjForsteApne').hidden = !igjen;
   $('gjLagre').hidden = !!igjen;
   $('gjLagre').textContent = n ? 'Lagre det du godkjente (' + n + ')' : 'Ingenting å lagre';
@@ -2261,7 +2300,11 @@ document.addEventListener('keydown', function (e) {
 function visVeien() {
   var g = $('gruppe').value, url = location.pathname.replace(/-canva(\.html)?$/, '$1') + '?gruppe=' + encodeURIComponent(g);
   $('tilbake').hidden = API !== 'sb' || !g;
-  ['tilbake', 'neste', 'ferdigNeste'].forEach(function (id) { $(id).href = url; });
+  // Er noe bestilt uten trykk som nå finnes med trykk, er trykkvalget det neste som skal skje.
+  var n = S.grunnlag && S.grunnlag.gruppe === g ? bestiltUtenTrykk(S.grunnlag.rader) : 0;
+  $('tilbake').href = url;
+  ['neste', 'ferdigNeste'].forEach(function (id) { $(id).href = url + (n ? '&vis=trykkvalg' : ''); $(id).textContent = n ? 'Neste: åpne trykkvalget' : 'Neste: gå til gruppen'; });
+  return n;
 }
 
 // Utsnittet for en boks: hele plagget med litt luft rundt. En boks som er tegnet
@@ -2431,12 +2474,15 @@ function tegnBorte() {
   var ul = $('borte'); ul.innerHTML = '';
   var liste = motSkjema() ? S.borte : [];
   $('borteTittel').hidden = !liste.length;
+  $('borteTittel').textContent = liste.length && liste.every(function (g) { return borteType(g, liste, erAnsatt()) === 'trykk'; }) ? 'Bestilt uten trykk' : 'Borte fra designet';
   liste.forEach(function (g) {
     var li = document.createElement('li'), img = document.createElement('img'), d = document.createElement('div');
     img.src = SBAPI.bildeUrl(g.bilde) || 'data:,'; img.alt = '';
     d.textContent = g.rader[0].produkt + ' · ' + g.farge;
     var sm = document.createElement('small'); sm.textContent = ([g.logo, g.backprint].filter(Boolean).join(' · ') || 'ingen valg') + (g.avtrykk ? '' : '. Ikke hentet fra et design') + (g.bestilt ? '. ' + g.bestilt + ' bestilt, de blir stående' : ''); d.appendChild(sm);
-    d.appendChild(kryss(g, 'Skjul i skjemaet'));
+    var bt = borteType(g, liste, erAnsatt());
+    if (bt === 'borte') d.appendChild(kryss(g, 'Skjul i skjemaet'));
+    else { var bs = document.createElement('small'); bs.className = 'blir'; bs.textContent = bt === 'trykk' ? 'Finnes nå med trykk. Skjules når trykkvalget åpnes.' : 'Bare admin kan skjule det.'; d.appendChild(bs); }
     li.appendChild(img); li.appendChild(d); ul.appendChild(li);
   });
 }
@@ -2488,9 +2534,13 @@ function hentGrunnlag() {
   S.grunnlag = null; S.borte = [];
   if (API !== 'sb' || !g || !S.bokser.length) { vurder(); tegnAlt(); visSvar(); return Promise.resolve(); }
   tegnAlt(); status('Sammenligner med bestillingsskjemaet …'); $('lagre').disabled = true;
-  return kall('grunnlag', g).then(function (r) {
+  // Rollen hentes én gang. Svarer den ikke, vises valgene som for admin, og databasen passer på.
+  var rolle = S.rolle ? Promise.resolve(S.rolle) : kall('rolle').catch(function () { return ''; });
+  return Promise.all([kall('grunnlag', g), rolle]).then(function (svar) {
+    var r = svar[0]; S.rolle = svar[1];
     if ($('gruppe').value !== g) return;
     S.grunnlag = { gruppe: g, rader: r.rader, utenLogo: r.utenLogo, apen: r.apen };
+    visVeien();
     var ark = S.hoy;
     gjenskapTegnede(g, r.rader);
     vurder();
@@ -2631,9 +2681,9 @@ function utseende(b) {
   return omrissTekst(v);
 }
 function tellEndringer() {
-  var n = { ny: 0, tilbake: 0, endret: 0, uendret: 0, borte: S.borte.length, godkjent: 0 };
+  var n = { ny: 0, tilbake: 0, endret: 0, uendret: 0, borte: 0, trykk: 0, bestilt: 0, godkjent: 0 };
   S.bokser.forEach(function (b) { var t = tilstand(b, S.bokser); n[t]++; if (t === 'endret' ? b.med || nyttNavn(b, S.bokser) : t !== 'uendret' && b.med) n.godkjent++; });
-  S.borte.forEach(function (g) { if (g.med) n.godkjent++; });
+  S.borte.forEach(function (g) { var t = borteType(g, S.borte, erAnsatt()); n[t]++; if (g.med && t === 'borte') n.godkjent++; });
   return n;
 }
 function visSvar() {
@@ -2644,6 +2694,8 @@ function visSvar() {
   if (n.endret) deler.push(n.endret + ' endret');
   if (n.tilbake) deler.push(n.tilbake + ' tilbake');
   if (n.borte) deler.push(n.borte + ' borte fra designet');
+  if (n.bestilt) deler.push(n.bestilt + ' bestilt, men ikke i designet');
+  if (n.trykk) deler.push(n.trykk + ' uten trykk som nå finnes med trykk');
   if (n.uendret) deler.push(n.uendret + (n.uendret === 1 ? ' uendret' : ' uendrede'));
   status((deler.length === 1 && n.uendret ? 'Designet er likt bestillingsskjemaet: ' : 'Mot bestillingsskjemaet: ') + deler.join(', ') + '.'
     + (n.ny + n.endret + n.tilbake + n.borte ? ' Gå gjennom dem én og én, før og etter. Ingenting endres før du lagrer.' + (S.grunnlag.apen ? '' : ' Obs: gruppen er stengt for bestilling.') : '') + (S.merknad || '') + (S.tegnetMerknad || ''));
@@ -3274,6 +3326,8 @@ $('lagre').addEventListener('click', function () {
         + (r.linjer ? ' ' + r.linjer + (r.linjer === 1 ? ' bestilt plagg' : ' bestilte plagg') + ' fulgte med til det nye navnet.' : '')
         + (r.medLogo ? ' Gruppen sto som «Uten logo» og er nå satt til «Med logo», med minimum 5 per trykk.' : ''));
       $('ferdigTekst').textContent = (mot ? 'Lagret. Endringene er i bestillingsskjemaet til ' : 'Lagret. Plaggene er i bestillingsskjemaet til ') + $('gruppe').selectedOptions[0].textContent.replace(/ \([^()]*\)$/, '') + '.';
+      var uten = visVeien();
+      if (uten) $('ferdigTekst').textContent += ' ' + (uten === 1 ? 'Ett plagg er bestilt' : uten + ' plagg er bestilt') + ' uten trykk. Åpne trykkvalget, så velger hver enkelt trykk på sitt.';
       $('ferdig').hidden = false; window.scrollTo(0, 0);
     });
   }).then(function () { window.__ferdig = true; }).catch(function (e) {
