@@ -1043,6 +1043,7 @@ if not os.path.exists(f'{SITE}/CNAME') or open(f'{SITE}/CNAME').read().strip() !
 # (Pictures cannot be forwarded like that: the e-mail signature logos the store served are kept
 # as copies at the same paths, cdn/shop/t/2/assets/.)
 OWN = [''] + list(pages) + [s for s in STYLES if s in published]
+BY_HAND = ['konsept']   # pages not built here that 404.html also takes written differently (/Konsept, /konsept/)
 LINKS = site.get('store_links', []) if site.get('forward') else []
 FORWARD_MARK = '<!-- forwards to the school store (build.py store_links) -->'
 for f in os.listdir(SITE):
@@ -1077,7 +1078,7 @@ if site.get('forward'):
 <meta name="robots" content="noindex">
 <title>Frostline</title>
 <script>(function(){{
-  var l=location,own={json.dumps(OWN)},p=l.pathname.replace(/\\.html$/i,'').replace(/\\/+$/,'').slice(1).toLowerCase();
+  var l=location,own={json.dumps(OWN + BY_HAND)},p=l.pathname.replace(/\\.html$/i,'').replace(/\\/+$/,'').slice(1).toLowerCase();
   if(own.indexOf(p)>=0&&l.pathname!=='/'+p)l.replace('/'+p+l.search+l.hash);
   else l.replace({json.dumps(to)}+l.pathname+l.search);
 }})()</script>
