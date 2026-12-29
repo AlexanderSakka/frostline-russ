@@ -12,11 +12,10 @@ per person, is his too and is in three places in `konsept.html`, change them tog
 the two descriptions at the top (not under the title: he took it off). "Vilkår" says that and, since
 2026-12-29, that the 15 000 kr discount needs an order of at least 70 000 kr. Both are his; add no other terms.
 
-**Two boxes** over the button since 2026-12-29 (he asked for both; which is required and the texts are mine). The first must be ticked: the terms, and that
-Frostline stores the details. The second is optional, never ticked beforehand, and is the consent to offers by SMS and phone
-(markedsføringsloven § 15). The winners may be contacted without it. For offers use only the people with "Ja" under "Kan få
-tilbud" on the list; the CSV also has the time they said yes. The latest sign-up counts, so entering again with the box empty takes a yes back.
-Someone who takes it back in a DM: set `contact` to false in their file. Entries from before the boxes count as "Nei".
+**Two boxes** over the button since 2026-12-29 (his; the texts are mine), both required and never ticked beforehand. The first is the terms, and that
+Frostline stores the details. The second is the consent to offers by SMS and phone (markedsføringsloven § 15); it was optional for
+an hour, until he wanted it required. The page checks it, the backend stores what was ticked. The winners may be contacted without it. For offers use only the people with "Ja" under "Kan få
+tilbud" on the list; the CSV also has the time they said yes. Someone who takes it back in a DM: set `contact` to false in their file. Entries from before the boxes count as "Nei".
 
 Frostline sees the entries at /konsept-liste, with search and CSV. It opens with the same key as
 /julebord-liste, so a browser that has opened that one is already in. Otherwise:

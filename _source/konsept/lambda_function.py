@@ -7,9 +7,9 @@ Vipps gives the name and phone (verified), so nobody types those. Group, area an
 An entry is a JSON file in S3: BUCKET, key p/<id>.json, where id is a hash of the person's Vipps id, so
 one person has one entry and entering again changes it. The bucket is versioned.
 
-Two boxes since 2026-12-29 (Alexander): the terms must be ticked (terms_at: when), and a yes to offers by SMS and
-phone is optional (contact, contact_at: when they said yes). The latest sign-up counts: leaving the second box
-empty takes an earlier yes back. Contact them about offers only when "contact" is true.
+Two boxes since 2026-12-29 (Alexander): the terms (terms_at: when), and a yes to offers by SMS and phone (contact,
+contact_at: when they said yes). The page requires both (his, same day); this only stores what was ticked, so an entry
+from before has no yes. Contact them about offers only when "contact" is true.
 
 Runs as the Lambda "frostline-konsept" (eu-north-1, python3.13, stdlib + boto3) behind a Function URL.
 CORS is set on the URL config, not here. See README.md beside this file.
