@@ -148,8 +148,12 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .trykkvalg-linje { border: 1px solid var(--linje); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
 .trykkvalg-linje.mangler { border-color: var(--varsel-fg); }
 .trykkvalg-linje h3 { font-size: 16px; font-weight: 700; margin: 0; text-align: left; }
+.trykkvalg-topp { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.trykkvalg-topp .lenkeknapp { flex: none; }
+.trykkvalg-linje.fjernet h3 { text-decoration: line-through; color: var(--dempet); }
 .trykkvalg-linje .fliser-bilde { padding: 0; }
 .med-trykkvalg .steg { display: none; }
+.linje-forhand { font-size: 13px; color: var(--dempet); }
 .bilde-flis[disabled] { opacity: .45; cursor: not-allowed; }
 .endre-del .knapp { justify-self: start; }
 .bare-hent .endre-del .knapp { justify-self: stretch; }
@@ -494,7 +498,7 @@ body.zoom-apen { overflow: hidden; }
   </div>
   <section aria-labelledby="t-runde" id="runde-start" class="runde-start" hidden>
     <h2 id="t-runde">Nå er logo klar!</h2>
-    <p>Fortsett for å velge trykk og bestille mer.</p>
+    <p>Fortsett for å velge trykk på det du har forhåndsbestilt, og bestille mer.</p>
     <button type="button" class="knapp hoved stor" id="runde-fortsett">Fortsett</button>
     <button type="button" class="lenkeknapp" id="runde-ny">Har ikke bestilt noe tidligere</button>
   </section>
@@ -1624,12 +1628,73 @@ body.zoom-apen { overflow: hidden; }
     );
   }
 
+  // Det som var bestilt da trykkvalget åpnet, blir med hvis ikke deltakeren selv tar det bort
+  // (2026-12-29). S.forhand kommer fra serveren ([{ produkt, farge, storrelse, antall }]), som spør
+  // før noe av det faller ut. S.hentet er bestillingen slik den var da den ble hentet.
+  const plaggAv = l => produktFor(l.key) || kjentPlagg(l.key);
+  const erPlagget = (l, f) => { const p = plaggAv(l); return p.produkt === f.produkt && String(p.farge || '').toLowerCase() === String(f.farge || '').toLowerCase() && l.storrelse === f.storrelse; };
+  const stk = (liste, som) => liste.filter(som).reduce((n, l) => n + l.antall, 0);
+  /** Hvor mange av denne linjen som er forhåndsbestilt, når resten av kurven er som den er. */
+  function forhandAv(l) {
+    if (S.crEndrer || S.tv) return 0;
+    const f = (S.forhand || []).find(x => erPlagget(l, x)); if (!f) return 0;
+    return Math.min(l.antall, Math.max(0, f.antall - stk(S.kurv, k => k !== l && erPlagget(k, f))));
+  }
+  /** Legger det som mangler fra den hentede bestillingen tilbake i kurven: bare det forhåndsbestilte, eller alt. */
+  function leggTilbake(alt) {
+    let lagt = 0;
+    (S.hentet || []).forEach(h => {
+      const p = plaggAv(h), f = alt ? { produkt: p.produkt, farge: p.farge, storrelse: h.storrelse } : (S.forhand || []).find(x => erPlagget(h, x));
+      if (!f) return;
+      const lik = k => erPlagget(k, f) && (!alt || k.egennavn === h.egennavn), helt = k => k.key === h.key && k.storrelse === h.storrelse && k.egennavn === h.egennavn;
+      const n = Math.min((alt ? stk(S.hentet, lik) : f.antall) - stk(S.kurv, lik), h.antall - stk(S.kurv, helt));
+      if (n <= 0) return;
+      const samme = S.kurv.find(helt);
+      if (samme) samme.antall += n; else S.kurv.push(Object.assign({}, h, { antall: n }));
+      lagt += n;
+    });
+    return lagt;
+  }
+  /** Henter den gamle bestillingen, og beholder det som alt er valgt: det kommer i tillegg. */
+  async function hentOgBehold() {
+    const nye = S.kurv.slice(); S.hentet = null;
+    await hentMin();
+    if (S.tv) {
+      // Er det samme plagget valgt på nytt, er det trykkvalget på det gamle, ikke ett plagg til.
+      const tatt = new Set();
+      nye.forEach(k => {
+        let igjen = k.antall;
+        S.tv.linjer.forEach(l => {
+          if (tatt.has(l) || l.antall > igjen || l.storrelse !== k.storrelse || (l.egennavn || '') !== k.egennavn || !l.valg.some(v => v.key === k.key)) return;
+          tatt.add(l); igjen -= l.antall; if (l.mangler) l.valgt = k.key;
+        });
+        if (igjen > 0) S.kurv.push(Object.assign({}, k, { antall: igjen }));
+      });
+      tegnTrykkvalg(); tegnKurv();
+    } else if (S.hentet) { S.kurv = nye; leggTilbake(true); tegnKurv(); lagreUtkast(); }
+  }
+  /** Serveren sier at noe forhåndsbestilt ikke er med. Utgangspunktet er at det blir med. */
+  function sporForhand(svar, behold, taBort) {
+    dialog({
+      tittel: 'Skal dette bli med?',
+      tekst: (svar.mangler ? 'Du har forhåndsbestilt ' + svar.mangler + ', som ikke er med nå.' : 'Det er forhåndsbestilt plagg på dette nummeret som ikke er med nå.'),
+      knapper: [{ tekst: 'Ta det bort', handling: taBort }, { tekst: 'Behold det', hoved: true, handling: behold }]
+    });
+  }
+  const FORHAND_TEKST = 'Det du har forhåndsbestilt, er med. Du kan legge til, bytte eller fjerne plagg.';
+
   function tegnKurv() {
     const ul = $('kurv'); ul.textContent = '';
     if (!S.kurv.length) ul.append(el('li', null, el('span', { class: 'tom' }, 'Ingen plagg ennå.')));
     S.kurv.forEach((l, i) => {
       const p = produktFor(l.key) || kjentPlagg(l.key), borte = linjeFeil(l);
-      const li = linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall, () => { S.kurv.splice(i, 1); utvalgVarsel(null); tegnKurv(); lagreUtkast(); }, borte ? 0 : prisPa(l.key));
+      const forhand = borte ? 0 : forhandAv(l);
+      const li = linjeElement(p.produkt, p.variant, l.storrelse, l.egennavn, l.antall, () => {
+        // Er noen av dem forhåndsbestilt, tas de andre bort først.
+        if (forhand && forhand < l.antall) l.antall = forhand; else S.kurv.splice(i, 1);
+        utvalgVarsel(null); tegnKurv(); lagreUtkast();
+      }, borte ? 0 : prisPa(l.key));
+      if (forhand) li.firstChild.append(el('div', { class: 'linje-forhand', text: forhand < l.antall ? forhand + ' er forhåndsbestilt' : 'Forhåndsbestilt' }));
       if (borte) { li.classList.add('borte'); li.firstChild.append(el('div', { class: 'linje-feil', text: borte })); }
       ul.append(li);
     });
@@ -1679,7 +1744,7 @@ body.zoom-apen { overflow: hidden; }
   $('send-knapp').addEventListener('click', () => sendInn(S.erstatt));
   $('trykkvalg-lagre').addEventListener('click', () => lagreTrykkvalg());
 
-  async function sendInn(erstatt) {
+  async function sendInn(erstatt, utenForhand) {
     if (S.crEndrer) return lagreCrEndring();
     if (S.tv) return lagreTrykkvalg();
     const feil = $('skjema-feil'); feil.textContent = '';
@@ -1692,12 +1757,27 @@ body.zoom-apen { overflow: hidden; }
     if (S.kurv.some(linjeFeil)) { feil.textContent = 'Noe i bestillingen finnes ikke lenger. Ta det bort, og velg på nytt.'; return; }
     const knapp = $('send-knapp'); knapp.disabled = true; knapp.textContent = 'Sender …';
     let svar;
-    try { svar = await api.send({ gruppe: S.gruppeId, passord: S.passord, navn, mobil, kommentar: $('kommentar').value, linjer: S.kurv, erstatt: !!erstatt }); }
+    try { svar = await api.send({ gruppe: S.gruppeId, passord: S.passord, navn, mobil, kommentar: $('kommentar').value, linjer: S.kurv, erstatt: !!erstatt, utenForhand: !!utenForhand }); }
     catch (err) { svar = { ok: false, feil: 'Noe gikk galt: ' + err.message + '. Prøv igjen.' }; }
     knapp.disabled = false; tegnKurv();
     if (svar.krevPassord) {
       lagreUtkast(); lager.slett(PW_NOKKEL()); S.passord = '';
       visPassord(svar.feil || 'Passordet er endret. Skriv inn det nye passordet.');
+      return;
+    }
+    if (svar.sporForhand) {
+      sporForhand(svar, () => {
+        if ((svar.forhand || []).length) S.forhand = svar.forhand;
+        if (S.erstatt && leggTilbake()) { tegnKurv(); lagreUtkast(); sendInn(true); } else hentOgBehold();
+      }, () => sendInn(true, true));
+      return;
+    }
+    if (svar.finnes && svar.forhand) {
+      dialog({
+        tittel: 'Du har allerede bestilt',
+        tekst: 'Det finnes en bestilling på ' + mobilTekst(mobil) + '. Vil du beholde den og legge til det du har valgt nå, eller erstatte den?',
+        knapper: [{ tekst: 'Avbryt' }, { tekst: 'Erstatt med denne', handling: () => sendInn(true) }, { tekst: 'Behold den og legg til', hoved: true, handling: hentOgBehold }]
+      });
       return;
     }
     if (svar.finnes) {
@@ -1762,10 +1842,10 @@ body.zoom-apen { overflow: hidden; }
     const kjente = svar.linjer.filter(l => produktFor(l.key));
     const borte = svar.linjer.length - kjente.length;
     S.kurv = kjente.map(l => ({ key: l.key, storrelse: l.storrelse, egennavn: l.egennavn || '', antall: l.antall }));
-    S.erstatt = true;
+    S.erstatt = true; S.forhand = svar.forhand || []; S.hentet = S.kurv.map(l => Object.assign({}, l));
     $('navn').value = svar.navn; $('mobil').value = mobilTekst(svar.mobil); $('kommentar').value = svar.kommentar || '';
     const e = $('endrer'); e.hidden = false;
-    e.textContent = 'Du endrer bestilling nr. ' + svar.ordreId + '. Legg til, fjern eller bytt plagg, og trykk «Send endret bestilling». Da erstattes den gamle.' +
+    e.textContent = 'Du endrer bestilling nr. ' + svar.ordreId + (S.forhand.length ? '. ' + FORHAND_TEKST + ' Trykk «Send endret bestilling» når du er ferdig.' : '. Legg til, fjern eller bytt plagg, og trykk «Send endret bestilling». Da erstattes den gamle.') +
       (borte ? ' ' + borte + ' plagg finnes ikke lenger og er tatt ut. Velg dem på nytt.' : '');
     tilSteg('plagg'); tegnKurv(); lagreUtkast();
     visBestillingen({ behavior: 'smooth', block: 'start' });
@@ -1785,13 +1865,13 @@ body.zoom-apen { overflow: hidden; }
       $('navn').value = b.navn; $('mobil').value = mobilTekst(b.mobil); S.kurv = []; tegnKurv(); visKun('bestill');
       hentTrykkvalg(); return;
     }
-    S.kurv = b.kurv.slice(); S.erstatt = true; S.steg = 'plagg'; settRundeVisning(true);
+    S.kurv = b.kurv.slice(); S.hentet = b.kurv.map(l => Object.assign({}, l)); S.erstatt = true; S.steg = 'plagg'; settRundeVisning(true);
     $('navn').value = b.navn; $('mobil').value = mobilTekst(b.mobil); $('kommentar').value = b.kommentar || '';
     tegnKurv(); lagreUtkast(); visKun('bestill');
     visBestillingen({ block: 'start' });
   });
   $('ny-knapp').addEventListener('click', () => {
-    S.kurv = []; S.erstatt = false; S.steg = 'navn'; $('endrer').hidden = true; $('hent-min-feil').textContent = '';
+    S.kurv = []; S.erstatt = false; S.forhand = []; S.hentet = null; S.steg = 'navn'; $('endrer').hidden = true; $('hent-min-feil').textContent = '';
     avsluttTrykkvalg();
     settRundeVisning(false);
     $('navn').value = ''; $('mobil').value = ''; $('kommentar').value = '';
@@ -1843,23 +1923,31 @@ body.zoom-apen { overflow: hidden; }
         const key = l.mangler && l.valg.length === 1 ? l.valg[0].key : l.key;
         return { key, storrelse: l.storrelse, egennavn: l.egennavn || '', antall: l.antall };
       }).filter(l => produktFor(l.key));
-      S.kurv = kjente; S.erstatt = true;
-      $('navn').value = svar.navn; $('mobil').value = mobilTekst(svar.mobil);
+      const utgatt = svar.linjer.length - kjente.length;
+      S.kurv = kjente; S.erstatt = true; S.forhand = svar.forhand || []; S.hentet = kjente.map(l => Object.assign({}, l));
+      $('navn').value = svar.navn; $('mobil').value = mobilTekst(svar.mobil); if (svar.kommentar != null) $('kommentar').value = svar.kommentar;
       const e = $('endrer'); e.hidden = false;
-      e.textContent = 'Du endrer bestilling nr. ' + svar.ordreId + '. Plaggene har nå logo. Legg til, fjern eller bytt plagg, og trykk «Send endret bestilling». Da erstattes den gamle.';
+      e.textContent = 'Du endrer bestilling nr. ' + svar.ordreId + '. Plaggene har nå logo. ' + (S.forhand.length ? FORHAND_TEKST + ' Trykk «Send endret bestilling» når du er ferdig.' : 'Legg til, fjern eller bytt plagg, og trykk «Send endret bestilling». Da erstattes den gamle.') +
+        (utgatt ? ' ' + utgatt + ' plagg finnes ikke lenger og er tatt ut. Velg dem på nytt.' : '');
       tilSteg('plagg'); tegnVarer(); tegnKurv(); lagreUtkast(); hentBilder();
       visBestillingen({ behavior: 'smooth', block: 'start' });
       return;
     }
-    S.tv = { ordreId: svar.ordreId, navn: svar.navn, mobil: svar.mobil, betalt: svar.betalt,
-      linjer: svar.linjer.map(l => Object.assign({}, l, { valgt: l.mangler ? (l.valg.length === 1 && (l.valg[0].storrelser || []).includes(l.storrelse) ? l.valg[0].key : '') : l.key })) };
-    S.kurv = []; S.erstatt = false;
+    S.tv = { ordreId: svar.ordreId, navn: svar.navn, mobil: svar.mobil, betalt: svar.betalt, kommentar: svar.kommentar || '',
+      // Ta bort et plagg her: som å endre bestillingen, så bare når den ikke er betalt og bestillingen er åpen.
+      kanFjerne: !svar.betalt && S.gruppe.apen && svar.linjer.every(l => l.valg.length),
+      // To like plagg på én linje: hvert sitt valg, så den ene kan ha V1 og den andre V2.
+      linjer: svar.linjer.flatMap(l => {
+        const valgt = l.mangler ? (l.valg.length === 1 && (l.valg[0].storrelser || []).includes(l.storrelse) ? l.valg[0].key : '') : l.key, n = l.valg.length > 1 ? l.antall : 1;
+        return Array.from({ length: n }, (_, i) => Object.assign({}, l, { valgt, antall: n > 1 ? 1 : l.antall, nr: n > 1 ? (i + 1) + ' av ' + n : '' }));
+      }) };
+    S.kurv = []; S.erstatt = false; S.forhand = []; S.hentet = null;
     $('navn').value = svar.navn; $('mobil').value = mobilTekst(svar.mobil);
     $('navn').readOnly = true; $('mobil').readOnly = true; $('hent-min').hidden = true; $('trykkvalg-banner').hidden = true;
     $('t-plagg-tekst').textContent = 'Vil du bestille mer?';
     const mangler = S.tv.linjer.filter(l => l.mangler).length;
     $('trykkvalg-hint').textContent = 'Bestilling nr. ' + svar.ordreId + (svar.betalt ? ' (betalt)' : '') + '. ' +
-      (mangler ? 'Velg trykk på plaggene under. ' : 'Alle plaggene har trykk; du kan bytte så lenge trykkvalget er åpent. ') +
+      (mangler ? 'Velg trykk på plaggene du har forhåndsbestilt. ' : 'Alle plaggene har trykk; du kan bytte så lenge trykkvalget er åpent. ') +
       'Vil du bestille mer, legg det til lenger ned, så kommer det med når du lagrer.';
     tegnTrykkvalg(); tegnKurv();
     $('trykkvalg-seksjon').hidden = false; $('bestill').classList.add('med-trykkvalg');
@@ -1870,9 +1958,12 @@ body.zoom-apen { overflow: hidden; }
     const rot = $('trykkvalg-liste'); rot.textContent = '';
     S.tv.linjer.forEach(l => {
       const farge = l.variant.split(' · ')[0];
-      const tittel = l.produkt + ' · ' + farge + ' · ' + l.storrelse + (l.antall > 1 ? ' × ' + l.antall : '') + (l.egennavn ? ' · «' + l.egennavn + '»' : '');
-      const boks = el('div', { class: 'trykkvalg-linje' + (l.mangler && !l.valgt ? ' mangler' : '') }, el('h3', { text: tittel }));
-      if (!l.valg.length) {
+      const tittel = l.produkt + ' · ' + farge + ' · ' + l.storrelse + (l.antall > 1 ? ' × ' + l.antall : '') + (l.egennavn ? ' · «' + l.egennavn + '»' : '') + (l.nr ? ' (' + l.nr + ')' : '');
+      const boks = el('div', { class: 'trykkvalg-linje' + (l.fjernet ? ' fjernet' : l.mangler && !l.valgt ? ' mangler' : '') },
+        el('div', { class: 'trykkvalg-topp' }, el('h3', { text: tittel }), S.tv.kanFjerne ? el('button', { type: 'button', class: 'lenkeknapp', 'aria-label': (l.fjernet ? 'Angre, behold ' : 'Fjern ') + tittel, onclick: () => { l.fjernet = !l.fjernet; $('trykkvalg-feil').textContent = ''; tegnTrykkvalg(); } }, l.fjernet ? 'Angre' : 'Fjern') : null));
+      if (l.fjernet) {
+        boks.append(el('p', { class: 'hint', style: 'margin:0;text-align:left' }, 'Tas bort når du lagrer.'));
+      } else if (!l.valg.length) {
         boks.append(el('p', { class: 'hint', style: 'margin:0;text-align:left' }, 'Dette plagget finnes ikke lenger. Ta kontakt med klesansvarlig.'));
       } else if (l.valg.length === 1) {
         const v = l.valg[0];
@@ -1907,22 +1998,40 @@ body.zoom-apen { overflow: hidden; }
   }
   const trykkNavn = v => [v.logo, v.backprint].filter(Boolean).join(' · ');
 
-  async function lagreTrykkvalg() {
+  async function lagreTrykkvalg(utenForhand) {
     // Feilen vises både i bestillingen og under trykkene (PC, der bestillingen ligger bak handlekurven).
     const visFeilen = t => { $('skjema-feil').textContent = t; $('trykkvalg-feil').textContent = t; };
     visFeilen('');
-    const mangler = S.tv.linjer.filter(l => l.mangler && l.valg.length > 1 && !l.valgt);
+    const staar = S.tv.linjer.filter(l => !l.fjernet), fjernes = staar.length < S.tv.linjer.length;
+    if (!staar.length && !S.kurv.length) { visFeilen('Vil du avbestille alt, ta kontakt med klesansvarlig.'); return; }
+    const mangler = staar.filter(l => l.mangler && l.valg.length > 1 && !l.valgt);
     if (mangler.length) {
       visFeilen('Velg trykk på ' + (mangler.length === 1 ? mangler[0].produkt : mangler.length + ' plagg') + ' først.'); lukkKurv();
       ($('trykkvalg-liste').querySelector('.trykkvalg-linje.mangler') || $('trykkvalg-seksjon')).scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
     }
+    // Et plagg uten gyldig valg må ikke falle ut stille når bestillingen sendes på nytt.
+    const uten = fjernes && staar.find(l => !l.valgt);
+    if (uten) { visFeilen(uten.produkt + ' finnes ikke i ' + uten.storrelse + ' med trykk. Ta kontakt med klesansvarlig, eller fjern det.'); return; }
     const knapper = [$('send-knapp'), $('trykkvalg-lagre')]; knapper.forEach(k => { k.disabled = true; k.textContent = 'Lagrer …'; });
-    const valg = S.tv.linjer.filter(l => l.valgt).map(l => ({ id: l.id, key: l.valgt }));
+    // Like valg på samme linje slås sammen, så to med samme trykk fortsatt er én linje med to.
+    const valg = [];
+    staar.filter(l => l.valgt).forEach(l => { const v = valg.find(x => x.id === l.id && x.key === l.valgt); if (v) v.antall += l.antall; else valg.push({ id: l.id, key: l.valgt, antall: l.antall }); });
     let svar;
-    try { svar = await api.velgTrykk(S.gruppeId, S.passord, S.tv.mobil, S.tv.navn, valg, S.kurv); }
+    try {
+      if (fjernes) {
+        // Noe tas bort: bestillingen sendes på nytt uten det, og den gamle blir liggende som erstattet.
+        const linjer = valg.map(v => { const l = S.tv.linjer.find(x => x.id === v.id); return { key: v.key, storrelse: l.storrelse, egennavn: l.egennavn || '', antall: v.antall }; }).concat(S.kurv);
+        svar = await api.send({ gruppe: S.gruppeId, passord: S.passord, navn: S.tv.navn, mobil: S.tv.mobil, kommentar: S.tv.kommentar, linjer, erstatt: true, utenForhand: utenForhand === true });
+        if (svar.ok) svar.linjer = linjer.map(l => Object.assign({}, l, { produkt: plaggAv(l).produkt, variant: plaggAv(l).variant }));
+      } else svar = await api.velgTrykk(S.gruppeId, S.passord, S.tv.mobil, S.tv.navn, valg, S.kurv);
+    }
     catch (err) { svar = { ok: false, feil: 'Noe gikk galt: ' + err.message + '. Prøv igjen.' }; }
     knapper.forEach(k => { k.disabled = false; }); tegnKurv();
     if (svar.krevPassord) { visPassord(svar.feil || 'Skriv inn passordet på nytt.'); return; }
+    if (svar.sporForhand) {
+      sporForhand(svar, () => { S.tv.linjer.forEach(l => { l.fjernet = false; }); tegnTrykkvalg(); $('trykkvalg-seksjon').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, () => lagreTrykkvalg(true));
+      return;
+    }
     if (!svar.ok) { visFeilen(svar.feil || 'Noe gikk galt. Prøv igjen.'); return; }
     const tv = S.tv;
     avsluttTrykkvalg();
