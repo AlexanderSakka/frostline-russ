@@ -149,6 +149,7 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .trykkvalg-linje.mangler { border-color: var(--varsel-fg); }
 .trykkvalg-linje h3 { font-size: 16px; font-weight: 700; margin: 0; text-align: left; }
 .trykkvalg-linje .fliser-bilde { padding: 0; }
+.med-trykkvalg .steg { display: none; }
 .bilde-flis[disabled] { opacity: .45; cursor: not-allowed; }
 .endre-del .knapp { justify-self: start; }
 .bare-hent .endre-del .knapp { justify-self: stretch; }
@@ -326,12 +327,13 @@ input[type="text"], input[type="tel"], textarea { text-align: center; }
 /* PC/Mac (2026-12-27, Mathilde: «navn og nr kommer til sist og det kun er et handlekurv ikon
    øverst til høyre», og grå og navy i bredden): bestillingen ligger bak handlekurven. Mobil og
    nettbrett er som før. */
-.kurvikon-rad, .kurv-lukk, .hent-lenke, .kurv-slor, .trykkvalg-lagre { display: none; }
+.kurvikon-rad, .kurv-lukk, .hent-lenke, .kurv-slor { display: none; }
+/* Rett under trykkene på alle skjermer: på mobil sto den bare nederst, etter hele utvalget (2026-12-29). */
+.trykkvalg-lagre { display: grid; gap: 10px; max-width: 460px; width: 100%; margin: 18px auto 0; }
 @media (min-width: 1000px) {
   .steg { display: none; }
   #bestill { max-width: min(1040px, calc(100vw - 176px)); padding-inline: 0; }
   #seksjon-plagg > h2 { font-size: 22px; margin-bottom: 2px; }
-  .trykkvalg-lagre { display: grid; gap: 10px; max-width: 460px; width: 100%; margin: 18px auto 0; }
   #trykkvalg-seksjon .trykkvalg-liste { max-width: 760px; margin-inline: auto; }
   .hent-lenke { display: block; text-align: center; margin: 0 0 18px; }
   .fliser-bilde { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
@@ -537,7 +539,7 @@ body.zoom-apen { overflow: hidden; }
   </section>
 
   <section aria-labelledby="t-plagg" id="seksjon-plagg">
-    <h2 id="t-plagg"><span class="steg">2. </span>Velg plagg</h2>
+    <h2 id="t-plagg"><span class="steg">2. </span><span id="t-plagg-tekst">Velg plagg</span></h2>
     <p class="hent-lenke"><button type="button" class="lenkeknapp" id="hent-lenke">Har du bestilt før? Hent bestillingen din</button></p>
     <div class="varsel utvalg-varsel" role="status" hidden></div>
     <div class="varer" id="varer"></div>
@@ -1853,7 +1855,8 @@ body.zoom-apen { overflow: hidden; }
       linjer: svar.linjer.map(l => Object.assign({}, l, { valgt: l.mangler ? (l.valg.length === 1 && (l.valg[0].storrelser || []).includes(l.storrelse) ? l.valg[0].key : '') : l.key })) };
     S.kurv = []; S.erstatt = false;
     $('navn').value = svar.navn; $('mobil').value = mobilTekst(svar.mobil);
-    $('navn').readOnly = true; $('mobil').readOnly = true; $('hent-min').hidden = true;
+    $('navn').readOnly = true; $('mobil').readOnly = true; $('hent-min').hidden = true; $('trykkvalg-banner').hidden = true;
+    $('t-plagg-tekst').textContent = 'Vil du bestille mer?';
     const mangler = S.tv.linjer.filter(l => l.mangler).length;
     $('trykkvalg-hint').textContent = 'Bestilling nr. ' + svar.ordreId + (svar.betalt ? ' (betalt)' : '') + '. ' +
       (mangler ? 'Velg trykk på plaggene under. ' : 'Alle plaggene har trykk; du kan bytte så lenge trykkvalget er åpent. ') +
@@ -1911,7 +1914,7 @@ body.zoom-apen { overflow: hidden; }
     const mangler = S.tv.linjer.filter(l => l.mangler && l.valg.length > 1 && !l.valgt);
     if (mangler.length) {
       visFeilen('Velg trykk på ' + (mangler.length === 1 ? mangler[0].produkt : mangler.length + ' plagg') + ' først.'); lukkKurv();
-      $('trykkvalg-seksjon').scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
+      ($('trykkvalg-liste').querySelector('.trykkvalg-linje.mangler') || $('trykkvalg-seksjon')).scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
     }
     const knapper = [$('send-knapp'), $('trykkvalg-lagre')]; knapper.forEach(k => { k.disabled = true; k.textContent = 'Lagrer …'; });
     const valg = S.tv.linjer.filter(l => l.valgt).map(l => ({ id: l.id, key: l.valgt }));
@@ -1941,6 +1944,7 @@ body.zoom-apen { overflow: hidden; }
     S.tv = null; S.kurv = [];
     $('trykkvalg-seksjon').hidden = true; $('trykkvalg-liste').textContent = ''; $('bestill').classList.remove('med-trykkvalg');
     $('navn').readOnly = false; $('mobil').readOnly = false; $('hent-min').hidden = false;
+    $('t-plagg-tekst').textContent = 'Velg plagg'; visTrykkvalgBanner();
     tegnKurv();
   }
 
