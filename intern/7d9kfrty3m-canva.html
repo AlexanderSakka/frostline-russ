@@ -1178,17 +1178,22 @@ var DAMEBUKSER = ['Bukse dame (short/regular)', 'Bukse dame (long)'];
 function utenLengde(p) { return DAMEBUKSER.indexOf(p) >= 0 ? 'Bukse dame' : p; }
 function plaggnavn(b, p) { return p !== 'Bukse dame' ? [p] : b.damebukser && b.damebukser.length ? b.damebukser : DAMEBUKSER; }
 var TVILLING = { 'Bukse dame': 'Bukse herre', 'Bukse herre': 'Bukse dame', 'Shorts dame': 'Shorts herre', 'Shorts herre': 'Shorts dame' };
+// Longsleeve i damesnitt er også tegnet som den vanlige. Den følger med bare når gruppen har den i bruk
+// (bestilt, eller med trykk fra før): ellers ble de som hadde bestilt den stående uten logo (2026-12-29).
+var SNITT = { 'Longsleeve': 'Longsleeve dame', 'Longsleeve dame': 'Longsleeve' };
+function tvillingAv(b) { var t = TVILLING[b.produkt], s = SNITT[b.produkt]; return t || (s && (b.snitt || []).indexOf(s) >= 0 ? s : ''); }
 
 // bokser: fra lesDesign, med avtrykk, forslag { logo, backprint } og last (felt skrevet for
 // hånd). rader: fra hent_canva_grunnlag. Setter på hver boks: rad (plaggraden den hører til,
 // med dame- og herreutgaven samlet), nyttBilde, nyttTrykk og navnet. Gir radene som ikke
 // finnes i designet lenger.
 function sammenlign(bokser, rader) {
-  var tegnet = {}, damebukser = [];
+  var tegnet = {}, damebukser = [], snitt = [];
   rader.forEach(function (r) { if (r.aktiv && utenLengde(r.produkt) === 'Bukse dame' && damebukser.indexOf(r.produkt) < 0) damebukser.push(r.produkt); });
-  bokser.forEach(function (b) { tegnet[b.produkt] = 1; b.rad = null; b.nyttBilde = true; b.nyttTrykk = false; b.damebukser = damebukser; });
-  // Bukse og shorts er tegnet én gang, men står som dame og herre i skjemaet.
-  var sort = function (p) { p = utenLengde(p); var t = TVILLING[p]; return t && !(tegnet[p] && tegnet[t]) ? [p, t].sort()[0] : p; };
+  rader.forEach(function (r) { if (r.aktiv && SNITT[r.produkt] && (Number(r.bestilt) > 0 || r.avtrykk) && snitt.indexOf(r.produkt) < 0) snitt.push(r.produkt); });
+  bokser.forEach(function (b) { tegnet[b.produkt] = 1; b.rad = null; b.nyttBilde = true; b.nyttTrykk = false; b.damebukser = damebukser; b.snitt = snitt; });
+  // Bukse og shorts er tegnet én gang, men står som dame og herre i skjemaet. Longsleeve i to snitt likeså.
+  var sort = function (p) { p = utenLengde(p); var t = TVILLING[p] || (SNITT[p] && snitt.indexOf(tegnet[p] ? SNITT[p] : p) >= 0 ? SNITT[p] : ''); return t && !(tegnet[p] && tegnet[t]) ? [p, t].sort()[0] : p; };
   var grupper = [];
   rader.forEach(function (r) {
     var n = [sort(r.produkt), r.farge, utenParentes(r.logo), utenParentes(r.backprint)].join('|').toLowerCase();
@@ -1293,11 +1298,19 @@ function tilstand(b, alle) {
 // bestilt. Andre bestilte plagg kan bare admin skjule, så en ansatt får dem som 'bestilt'.
 // ansatt: true når den som er logget inn ikke er admin.
 function finnesMedTrykk(g, borte) {
-  var uten = function (x) {
-    return !x.logo && !x.backprint && !x.avtrykk && (x.iDesignet || []).some(function (b) { return (b.logo || b.backprint) && (b.med || !b.avgjort || (b.rad && b.rad.aktiv)); });
-  };
+  var uten = function (x) { return !x.logo && !x.backprint && !x.avtrykk && trykkTil(x).length > 0; };
   return uten(g) && borte.some(function (x) { return x.bestilt > 0 && uten(x); });
 }
+// Trykkene plagget uten trykk får å velge mellom (en rad som finnes, må være samme plagg: buksa for dame
+// får ikke trykk av at bare herrebuksa har det). Er det bare ett, får de som har bestilt det trykket når
+// det lagres (_gi_ett_trykk i databasen), og ingen trenger å velge.
+function trykkTil(g) {
+  return (g.iDesignet || []).filter(function (b) {
+    return (b.logo || b.backprint) && (b.med || !b.avgjort || (b.rad && b.rad.aktiv))
+      && (!b.rad || b.rad.rader.some(function (r) { return g.rader.some(function (x) { return x.produkt === r.produkt; }); }));
+  });
+}
+function ettTrykk(g) { return trykkTil(g).length === 1 && g.rader.every(utenTrykk); }
 function borteType(g, borte, ansatt) { return finnesMedTrykk(g, borte) ? 'trykk' : ansatt && g.bestilt > 0 ? 'bestilt' : 'borte'; }
 // Etter lagring: hvor mange plagg som er bestilt uten trykk, men nå finnes med. Samme regel som
 // _finnes_med_trykk i databasen.
@@ -1308,6 +1321,17 @@ function bestiltUtenTrykk(rader) {
     });
     return n + (med ? Number(r.bestilt) : 0);
   }, 0);
+}
+// Et standardplagg uten trykk: ikke fra designet, uten navn på trykk, og med standardbildet eller uten
+// bilde. Samme regel som _uten_trykk i databasen.
+function utenTrykk(r) { return !r.avtrykk && !utenParentes(r.logo) && !utenParentes(r.backprint) && (!r.bilde || /\/plagg\//.test(r.bilde)); }
+// Etter lagring: det som er bestilt uten trykk og ikke er i designet i det hele tatt, som tekst.
+function utenDesign(rader) {
+  return rader.filter(function (r) {
+    return r.aktiv && Number(r.bestilt) > 0 && utenTrykk(r) && !rader.some(function (q) {
+      return q !== r && q.aktiv && q.produkt === r.produkt && q.farge.toLowerCase() === r.farge.toLowerCase() && (utenParentes(q.logo) || utenParentes(q.backprint));
+    });
+  }).map(function (r) { return r.produkt + (r.farge ? ' ' + r.farge.toLowerCase() : '') + ' (' + r.bestilt + ')'; }).join(', ');
 }
 function endringsliste(bokser, borte, ansatt) {
   var ut = [];
@@ -1335,9 +1359,9 @@ function plaggrad(b, p) {
 // bilder: stien per boks.
 function trengerBilde(b, alle) { var t = tilstand(b, alle); return !!b.med && (t === 'ny' || t === 'tilbake' || b.nyttBilde); }
 function lagEndringer(bokser, borte, bilder) {
-  var ut = { nye: [], endret: [], skjul: [] };
+  var ut = { nye: [], endret: [], skjul: [], behold: [] };
   bokser.forEach(function (b, i) {
-    var t = tilstand(b, bokser), tvilling = TVILLING[b.produkt];
+    var t = tilstand(b, bokser), tvilling = tvillingAv(b);
     if (!b.rad) {
       if (!b.med) return;
       var tegnet = bokser.some(function (o) { return o.produkt === tvilling; });
@@ -1358,7 +1382,10 @@ function lagEndringer(bokser, borte, bilder) {
       if (noe) ut.endret.push(e);
     });
   });
-  borte.forEach(function (g) { if (g.med && borteType(g, borte) === 'borte') g.rader.forEach(function (r) { if (r.aktiv) ut.skjul.push(r.id); }); });
+  // «Nei, la det stå» gjelder også plagget uten trykk som databasen ellers skjuler når det finnes med ett.
+  borte.forEach(function (g) {
+    if (borteType(g, borte) === 'borte' && (g.med || g.avgjort)) g.rader.forEach(function (r) { if (r.aktiv) (g.med ? ut.skjul : ut.behold).push(r.id); });
+  });
   return ut;
 }
 
@@ -2212,16 +2239,21 @@ function gjEtter(o, navn) {
 }
 function gjForklaring(e) {
   var o = e.o, rad = erBorte(e) ? o : o.rad, n = rad ? Number(rad.bestilt) || 0 : 0, t;
+  if (e.t === 'trykk' && ettTrykk(o)) return 'Dette er plagget uten trykk, fra før designet kom.' + (n ? ' ' + n + ' er bestilt. Det finnes bare ett trykk til det, så de får trykket av seg selv når du lagrer.' : ' Det skjules når du lagrer.');
   if (e.t === 'trykk') return 'Dette er plagget uten trykk, fra før designet kom.' + (n ? ' ' + n + ' er bestilt.' : '') + ' Det blir stående nå. Når du har lagret, åpner du trykkvalget på personalsiden. Da velger hver enkelt trykk på det de har bestilt, og plagget uten trykk skjules.';
   if (e.t === 'bestilt') return 'Plagget er ikke i designet, men ' + n + ' er bestilt, så det blir stående i skjemaet. Skal det bort, må en admin gjøre det.';
   if (e.t === 'ny') {
-    var tv = TVILLING[o.produkt] && !S.bokser.some(function (x) { return x.produkt === TVILLING[o.produkt]; });
-    var som = plaggnavn(o, o.produkt).concat(tv ? plaggnavn(o, TVILLING[o.produkt]) : []);
+    var tvil = tvillingAv(o), tv = tvil && !S.bokser.some(function (x) { return x.produkt === tvil; });
+    var som = plaggnavn(o, o.produkt).concat(tv ? plaggnavn(o, tvil) : []);
     t = 'Godkjenner du, kommer plagget i bestillingsskjemaet' + (som.length > 1 ? ' (som ' + som.slice(0, -1).join(', ') + ' og ' + som[som.length - 1] + ')' : '') + '. Sjekk prisen under «Plagg og priser» etterpå.';
   } else if (e.t === 'tilbake') t = 'Plagget er skjult i skjemaet nå. Godkjenner du, vises det igjen med bildet fra designet.';
   else if (e.t === 'borte') t = 'Plagget er ikke i designet lenger. Godkjenner du, skjules det i skjemaet, så ingen nye kan bestille det. Det slettes ikke.';
   else if (e.t === 'navn') t = (o.last && (o.last.logo || o.last.backprint) ? 'Du har gitt trykket et nytt navn.' : 'Plagget har nå flere trykk å velge mellom, så dette trykket får et navn.') + ' Navnet følger med når du lagrer.';
   else t = (o.nyttTrykk ? 'Trykket er endret.' : o.rad.avtrykk ? 'Bildet er endret.' : 'Plagget får bilde fra designet.') + ' Godkjenner du, byttes bildet i skjemaet.' + (nyttNavn(o, S.bokser) ? ' Navnet endres også.' : '');
+  // Tegnet én gang, men flere plagg i skjemaet (dame og herre): si hvilke det gjelder.
+  var plagg = rad && !erBorte(e) ? rad.rader.filter(function (r) { return r.aktiv; }).map(function (r) { return r.produkt; }) : [];
+  if (plagg.length > 1) t += ' Gjelder ' + plagg.slice(0, -1).join(', ') + ' og ' + plagg[plagg.length - 1] + '.';
+  if (n && !erBorte(e) && rad.aktiv && rad.rader.every(utenTrykk)) return t + ' ' + n + (n === 1 ? ' er bestilt uten trykk, og får trykket av seg selv når du lagrer.' : ' er bestilt uten trykk, og de får trykket av seg selv når du lagrer.');
   return t + (n ? ' ' + n + ' plagg er bestilt med dette, og ' + (n === 1 ? 'bestillingen blir stående' : 'bestillingene blir stående') + (e.t === 'navn' ? ' og får det nye navnet.' : '.') : '');
 }
 function tegnGjennomgang() {
@@ -2270,7 +2302,7 @@ function tegnOppsummering(l, igjen) {
     if (s === 'ja') ja++; else if (s === 'nei') nei++; else if (erBorte(e)) staar++; else if (s === 'folger') folger++;
     li.className = s;
     li.textContent = (k + 1) + '. ' + gjNavn(e) + ', ' + GJ_TYPE[e.t].toLowerCase() + ': '
-      + { ja: (GJ_JA[e.t] || 'godkjent').toLowerCase(), nei: 'nei', apen: 'ikke bestemt', folger: e.t === 'navn' ? 'følger med' : e.t === 'trykk' ? 'blir stående til trykkvalget' : 'er bestilt' }[s];
+      + { ja: (GJ_JA[e.t] || 'godkjent').toLowerCase(), nei: 'nei', apen: 'ikke bestemt', folger: e.t === 'navn' ? 'følger med' : e.t === 'trykk' ? (ettTrykk(e.o) ? 'får trykket' : 'blir stående til trykkvalget') : 'er bestilt' }[s];
     li.addEventListener('click', function () { S.gj = { o: e.o, pos: k }; tegnGjennomgang(); });
     ul.appendChild(li);
   });
@@ -2482,7 +2514,7 @@ function tegnBorte() {
     var sm = document.createElement('small'); sm.textContent = ([g.logo, g.backprint].filter(Boolean).join(' · ') || 'ingen valg') + (g.avtrykk ? '' : '. Ikke hentet fra et design') + (g.bestilt ? '. ' + g.bestilt + ' bestilt, de blir stående' : ''); d.appendChild(sm);
     var bt = borteType(g, liste, erAnsatt());
     if (bt === 'borte') d.appendChild(kryss(g, 'Skjul i skjemaet'));
-    else { var bs = document.createElement('small'); bs.className = 'blir'; bs.textContent = bt === 'trykk' ? 'Finnes nå med trykk. Skjules når trykkvalget åpnes.' : 'Bare admin kan skjule det.'; d.appendChild(bs); }
+    else { var bs = document.createElement('small'); bs.className = 'blir'; bs.textContent = bt === 'trykk' ? (ettTrykk(g) ? 'Finnes nå med ett trykk. De som har bestilt, får det når du lagrer.' : 'Finnes nå med trykk. Skjules når trykkvalget åpnes.') : 'Bare admin kan skjule det.'; d.appendChild(bs); }
     li.appendChild(img); li.appendChild(d); ul.appendChild(li);
   });
 }
@@ -3327,7 +3359,10 @@ $('lagre').addEventListener('click', function () {
         + (r.medLogo ? ' Gruppen sto som «Uten logo» og er nå satt til «Med logo», med minimum 5 per trykk.' : ''));
       $('ferdigTekst').textContent = (mot ? 'Lagret. Endringene er i bestillingsskjemaet til ' : 'Lagret. Plaggene er i bestillingsskjemaet til ') + $('gruppe').selectedOptions[0].textContent.replace(/ \([^()]*\)$/, '') + '.';
       var uten = visVeien();
-      if (uten) $('ferdigTekst').textContent += ' ' + (uten === 1 ? 'Ett plagg er bestilt' : uten + ' plagg er bestilt') + ' uten trykk. Åpne trykkvalget, så velger hver enkelt trykk på sitt.';
+      var fikk = Number(r.fikkTrykk) || 0, ikke = utenDesign(S.grunnlag ? S.grunnlag.rader : []);
+      if (fikk) $('ferdigTekst').textContent += ' ' + (fikk === 1 ? 'Ett plagg som var bestilt uten logo, har fått den.' : fikk + ' plagg som var bestilt uten logo, har fått den.');
+      if (uten) $('ferdigTekst').textContent += ' ' + (uten === 1 ? 'Ett bestilt plagg' : uten + ' bestilte plagg') + ' har flere trykk å velge mellom. Åpne trykkvalget, så velger hver enkelt trykk på sitt.';
+      if (ikke) $('ferdigTekst').textContent += ' Ikke i designet, så de er fortsatt uten logo: ' + ikke + '.';
       $('ferdig').hidden = false; window.scrollTo(0, 0);
     });
   }).then(function () { window.__ferdig = true; }).catch(function (e) {
