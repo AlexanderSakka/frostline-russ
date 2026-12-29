@@ -1,8 +1,8 @@
 """Gratis klær på konsept: the backend behind frostlinenorge.no/konsept (built 2026-12-27).
 
-One form, one button: a person types their group and presses the Vipps button. Only groups with their
-release party in 2027 (YEARS; Alexander, 2026-12-27), so the page sends that year itself. Vipps gives the name and phone (verified), so nobody types those. Group and
-year ride through the login in the signed state, and the entry is saved when Vipps sends the person back.
+One form, one button: a person types their group and its area or school and presses the Vipps button. Only
+groups with their release party in 2027 (YEARS; Alexander, 2026-12-27), so the page sends that year itself.
+Vipps gives the name and phone (verified), so nobody types those. Group, area and year ride through the login in the signed state, and the entry is saved when Vipps sends the person back.
 
 An entry is a JSON file in S3: BUCKET, key p/<id>.json, where id is a hash of the person's Vipps id, so
 one person has one entry and entering again changes it. The bucket is versioned.
@@ -12,8 +12,8 @@ CORS is set on the URL config, not here. See README.md beside this file.
 
 Routes:
   GET  /status   {open}
-  POST /start    {group, year} -> {url, state}: where to send the browser to log in with Vipps
-  POST /login    {code, state} from Vipps' redirect -> saves the entry -> {me: {name, group, year}}
+  POST /start    {group, area, year} -> {url, state}: where to send the browser to log in with Vipps
+  POST /login    {code, state} from Vipps' redirect -> saves the entry -> {me: {name, group, area, year}}
   GET  /liste    every entry; header Authorization: Bearer <ADMIN_KEY>
 
 Vipps: the same sales unit and keys as the julefest sign-up (SSM SecureString VIPPS_PARAM, stored with
@@ -127,9 +127,9 @@ def signature(body):
     return b64(hmac.new(key, body.encode(), hashlib.sha256).digest())
 
 
-def make_state(group, year):
+def make_state(group, area, year):
     body = b64(json.dumps({"n": secrets.token_urlsafe(9), "exp": int(time.time()) + STATE_SECONDS,
-                           "group": group, "year": year}, separators=(",", ":"), ensure_ascii=False).encode())
+                           "group": group, "area": area, "year": year}, separators=(",", ":"), ensure_ascii=False).encode())
     return f"{STATE_PREFIX}{body}.{signature(body)}"
 
 
@@ -220,11 +220,13 @@ def start(event):
     if not is_open():
         return reply(403, {"error": "closed"})
     data = body_json(event)
-    group, year = clean(data.get("group"), 60), data.get("year")
-    wrong = [k for k, bad in (("group", len(slugify(group)) < 2), ("year", year not in YEARS)) if bad]
+    group, area, year = clean(data.get("group"), 60), clean(data.get("area"), 60), data.get("year")
+    # one letter is enough for the area: Å is a place. No "area" at all is a page from before 2026-12-29
+    wrong = [k for k, bad in (("group", len(slugify(group)) < 2), ("area", "area" in data and not slugify(area)),
+                              ("year", year not in YEARS)) if bad]
     if wrong:
         return reply(400, {"error": "invalid", "fields": wrong})
-    state = make_state(group, year)
+    state = make_state(group, area, year)
     q = urllib.parse.urlencode({"client_id": vipps_conf()["client_id"], "response_type": "code",
                                 "scope": VIPPS_SCOPE, "state": state, "redirect_uri": VIPPS_REDIRECT})
     return reply(200, {"ok": True, "state": state,
@@ -263,11 +265,11 @@ def login(event):
     old = load(key)
     stamp = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
     rec = {"name": name, "phone": phone, "group": state["group"], "group_slug": slugify(state["group"]),
-           "year": state["year"], "created": old["created"] if old else stamp, "updated": stamp}
+           "area": state.get("area", ""), "year": state["year"], "created": old["created"] if old else stamp, "updated": stamp}
     s3.put_object(Bucket=BUCKET, Key=key, ContentType="application/json; charset=utf-8",
                   Body=json.dumps(rec, ensure_ascii=False, indent=1).encode())
     log(login="changed" if old else "new", group=rec["group_slug"], year=rec["year"])
-    return reply(200, {"ok": True, "me": {k: rec[k] for k in ("name", "group", "year")}})
+    return reply(200, {"ok": True, "me": {k: rec[k] for k in ("name", "group", "area", "year")}})
 
 
 def entries(event):
