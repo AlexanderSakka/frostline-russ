@@ -9,8 +9,8 @@ their order. It is for groups with their release party in 2027 only:
 there is no year to pick, the page sends 2027 and the backend takes nothing else. The greyed-out example "Fontana 2026" and the
 area or school (2026-12-29) are his; an entry from before that has no area. The limit, max 5 000 kr
 per person, is his too and is in three places in `konsept.html`, change them together: in "Vilkår" and in
-the two descriptions at the top (not under the title: he took it off). It is all "Vilkår" says, on his word (2026-12-27):
-no other terms on the page.
+the two descriptions at the top (not under the title: he took it off). "Vilkår" says that and, since
+2026-12-29, that the 10 000 kr discount needs an order of at least 70 000 kr. Both are his; add no other terms.
 
 Frostline sees the entries at /konsept-liste, with search and CSV. It opens with the same key as
 /julebord-liste, so a browser that has opened that one is already in. Otherwise:
