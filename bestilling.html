@@ -62,6 +62,8 @@ a { color: inherit; }
 main { padding-block: 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; } /* minmax: en bred tabell skal rulle i boksen sin, ikke gjøre siden bredere enn mobilen (2026-12-16) */
 section > h2 { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
 .hint { color: var(--dempet); font-size: 14px; margin: -4px 0 12px; }
+.hint.personvern { margin: 6px 0 0; }
+.hint.personvern .lenkeknapp { font-size: 13px; min-height: 32px; }
 
 .felt { display: grid; gap: 4px; }
 .felter { display: grid; gap: 12px; }
@@ -172,7 +174,7 @@ select.mangler { border-color: var(--tekst); border-style: dashed; }
 .deg-linje > span { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
 .deg-linje b { display: block; }
 .deg-linje .lenkeknapp { min-height: 44px; padding-inline: 12px; flex: none; color: var(--tekst); }
-h2[tabindex="-1"]:focus { outline: none; }
+h2[tabindex="-1"]:focus, h3[tabindex="-1"]:focus { outline: none; }
 .lenkeknapp { background: none; border: 0; padding: 4px; font: inherit; font-size: 14px; color: var(--dempet); text-decoration: underline; cursor: pointer; }
 .kjonn-merke {
   justify-self: center; align-self: start; margin-top: -8px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
@@ -293,6 +295,9 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .dialog h3 { font-size: 18px; }
 .dialog p { margin: 0; color: var(--dempet); }
 .dialog textarea { min-height: 90px; font-size: 14px; }
+.personvern-tekst h4 { margin: 4px 0 -8px; font-size: 15px; font-weight: 700; }
+.personvern-tekst p { font-size: 14px; }
+.personvern-tekst a { color: inherit; }
 .dialog.bred { max-width: 560px; max-height: calc(100vh - 32px); overflow: auto; }
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 30;
@@ -515,6 +520,7 @@ body.zoom-apen { overflow: hidden; }
         <input type="tel" id="mobil" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="912 34 567">
       </div>
     </div>
+    <p class="hint personvern"><button type="button" class="lenkeknapp" id="personvern-knapp" aria-haspopup="dialog">Slik behandler vi opplysningene dine</button></p>
     <div class="deg-videre" id="deg-videre" hidden>
       <p class="feil" id="deg-feil" role="alert"></p>
       <button type="button" class="knapp hoved stor" id="deg-knapp">Videre til bestilling</button>
@@ -657,6 +663,23 @@ body.zoom-apen { overflow: hidden; }
     <p id="dialog-tekst"></p>
     <textarea id="dialog-felt" readonly hidden></textarea>
     <div class="knapperad" id="dialog-knapper"></div>
+  </div>
+</div>
+<!-- Personvern for bestillingene (2026-12-29, Mathilde: «gjelder kun bestillingsskjema»). Bare det dette skjemaet
+     lagrer; Instagram og giveaway har sin egen side. Endres noe som lagres, endres teksten her. -->
+<div class="slor" id="personvern" hidden>
+  <div class="dialog bred personvern-tekst" role="dialog" aria-modal="true" aria-labelledby="personvern-tittel">
+    <h3 id="personvern-tittel" tabindex="-1">Slik behandler vi opplysningene dine</h3>
+    <p>Frostline Norge AS (org.nr. 938&nbsp;437&nbsp;637) er ansvarlig for opplysningene i bestillingsskjemaet.</p>
+    <h4>Hva vi lagrer, og hvorfor</h4>
+    <p>Vi lagrer navn, mobilnummer, det du bestiller, egennavn, kommentar og om det er betalt. Vi trenger det for å lage, levere og fakturere klærne (GDPR art. 6 nr. 1 b) og føre regnskap (art. 6 nr. 1 c). Uten navn og mobilnummer kan vi ikke ta imot bestillingen. For klesansvarlig lagrer vi navn og mobilnummer. IP-adressen kan lagres en kort tid for å hindre misbruk (art. 6 nr. 1 f).</p>
+    <h4>Hvem som ser det</h4>
+    <p>Klesansvarlig og de som jobber med bestillingene hos oss. Trykkeriet får bare plagg, størrelser og egennavn. Opplysningene lagres i EU, hos en leverandør vi har databehandleravtale med. Overføring ut av EØS skjer bare etter GDPR kapittel V.</p>
+    <h4>Hvor lenge</h4>
+    <p>Navn, mobilnummer, kommentar og egennavn slettes seks måneder etter bestillingsfristen. Endrer eller sletter du bestillingen, slettes de fra den gamle etter 30 dager. Beløpene oppbevares i fem år, uten navn (bokføringsloven § 13). Trykkfilene med egennavn kan beholdes lenger, i tilfelle noe må trykkes på nytt.</p>
+    <h4>Rettighetene dine</h4>
+    <p>Du kan be om innsyn, retting, sletting, begrensning eller utlevering, og protestere mot bruken (GDPR art. 15 til 21). Skriv til oss: Postboks 4043 Gulskogen, 3005 Drammen. Du kan klage til <a href="https://www.datatilsynet.no/" target="_blank" rel="noopener">Datatilsynet</a>.</p>
+    <div class="knapperad"><button type="button" class="knapp hoved" id="personvern-lukk">Lukk</button></div>
   </div>
 </div>
 <div class="slor" id="navnesjekk" hidden>
@@ -1061,7 +1084,7 @@ body.zoom-apen { overflow: hidden; }
   $('kurv-slor').addEventListener('click', lukkKurv);
   $('hent-lenke').addEventListener('click', () => apneKurv($('navn')));
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && document.body.classList.contains('kurv-apen') && $('dialog').hidden && $('zoom').hidden) lukkKurv();
+    if (e.key === 'Escape' && document.body.classList.contains('kurv-apen') && $('dialog').hidden && $('zoom').hidden && $('personvern').hidden) lukkKurv();
   }, true);
 
   /* Mobil og nettbrett (2026-12-27): navn og mobil på en egen side først, så plaggene og bestillingen.
@@ -1783,7 +1806,7 @@ body.zoom-apen { overflow: hidden; }
     if (svar.finnes) {
       dialog({
         tittel: 'Du har allerede bestilt',
-        tekst: 'Det finnes en bestilling på ' + mobilTekst(mobil) + '. Vil du hente den gamle og endre den, eller erstatte den med det du har valgt nå? Erstatter du, slettes den gamle.',
+        tekst: 'Det finnes en bestilling på ' + mobilTekst(mobil) + '. Vil du hente den gamle og endre den, eller erstatte den med det du har valgt nå? Erstatter du, gjelder bare den nye.',
         knapper: [{ tekst: 'Avbryt' }, { tekst: 'Hent den gamle og endre', handling: () => hentMin() }, { tekst: 'Erstatt med denne', hoved: true, handling: () => sendInn(true) }]
       });
       return;
@@ -2262,7 +2285,7 @@ body.zoom-apen { overflow: hidden; }
   function slett(x) {
     dialog({
       tittel: 'Slette bestillingen til ' + x.navn + '?',
-      tekst: 'Bestillingen fjernes fra oversikten og fra produksjonslisten. Den blir liggende i regnearket merket som slettet.',
+      tekst: 'Bestillingen fjernes fra oversikten og fra produksjonslisten. Ble det feil, ta kontakt med Frostline så fort du kan.',
       knapper: [{ tekst: 'Avbryt' }, {
         tekst: 'Slett', fare: true, handling: async () => {
           try { await api.slett(S.gruppeId, S.kode, x.ordreId); S.cr.bestillinger = S.cr.bestillinger.filter(y => y !== x); toast('Bestillingen er slettet.'); tegnCr(); }
@@ -2738,6 +2761,15 @@ const navnelisteRekke_ = (function () {
   $('demo-dame').addEventListener('click', () => settHash(demoHash(erCr(), true)));
   window.addEventListener('hashchange', () => { if (api.demo) { S.bilder = {}; start(); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dialog').hidden) $('dialog').hidden = true; });
+
+  // Personvern: en boks i skjemaet, så det som er fylt ut står.
+  const lukkPersonvern = () => { if ($('personvern').hidden) return; $('personvern').hidden = true; $('personvern-knapp').focus({ preventScroll: true }); };
+  $('personvern-knapp').addEventListener('click', () => {
+    $('personvern').hidden = false; $('personvern').firstElementChild.scrollTop = 0; $('personvern-tittel').focus({ preventScroll: true });
+  });
+  $('personvern-lukk').addEventListener('click', lukkPersonvern);
+  $('personvern').addEventListener('click', e => { if (e.target === $('personvern')) lukkPersonvern(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') lukkPersonvern(); });
 
   start();
 })();
