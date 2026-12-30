@@ -42,7 +42,7 @@ class SSM:
 sys.modules["boto3"] = types.SimpleNamespace(client=lambda name: {"s3": S3(), "ssm": SSM()}[name])
 sys.modules["botocore"] = types.ModuleType("botocore")
 sys.modules["botocore.exceptions"] = types.SimpleNamespace(ClientError=ClientError)
-os.environ.update(ADMIN_KEY="dev", SITE=ORIGIN, VIPPS_BASE=ORIGIN + "/vipps")
+os.environ.update(ADMIN_KEY="dev-sign", LIST_KEY="dev", SITE=ORIGIN, VIPPS_BASE=ORIGIN + "/vipps")
 sys.path.insert(0, HERE)
 import lambda_function as fn  # noqa: E402
 

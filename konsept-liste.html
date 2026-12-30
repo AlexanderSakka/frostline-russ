@@ -12,9 +12,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,700;9..40,800&family=Graduate&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=649c0059">
-<!-- The entries from konsept.html, for Frostline only. Hand-written; in no menu, noindex. Opens with the same
-     key as /julebord-liste (Keychain item "frostline-pulebord-admin"), kept in this browser's localStorage, so
-     a browser that has opened that list opens this one. The data comes from the Lambda in _source/konsept/. -->
+<!-- The entries from konsept.html, for Frostline only. Hand-written; in no menu, noindex. Opens with its own
+     key (Keychain item "frostline-konsept-admin"), not the one for /julebord-liste, kept in this browser's
+     localStorage. The data comes from the Lambda in _source/konsept/. -->
 <style>
 .kl{max-width:1000px;margin:0 auto;padding:40px 16px 72px}
 .kl h1{margin:0 0 6px;font-family:var(--varsity);font-weight:400;font-size:clamp(26px,6vw,42px);line-height:1.05;text-transform:uppercase}
@@ -58,7 +58,7 @@
 <script>
 (function(){
 var API='https://jp7r3b7f7exv33bmcbfmcw2kki0cohto.lambda-url.eu-north-1.on.aws';   // the Function URL of the Lambda frostline-konsept; deploy.sh fills it in
-var KEY='pulebord-admin';   // shared with julebord-liste.html
+var KEY='konsept-admin';   // its own: 'pulebord-admin' is the key for julebord-liste.html and billett.html
 var $=function(id){return document.getElementById(id)};
 var people=[],size={};
 

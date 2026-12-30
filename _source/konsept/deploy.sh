@@ -1,7 +1,7 @@
 #!/bin/sh
 # Ship lambda_function.py and teams.py to the Lambda "frostline-konsept" (eu-north-1). The first run also makes what it needs:
 # the private bucket, the role, the function and its Function URL, and writes that URL into the two pages.
-# Later runs change the code only; the environment (CLOSES_AT, CLOSED) is left as it is.
+# Later runs change the code only; the environment (LIST_KEY, CLOSES_AT, CLOSED) is left as it is.
 set -eu
 cd "$(dirname "$0")"
 export AWS_REGION=eu-north-1 AWS_PAGER=""
@@ -36,9 +36,9 @@ JSON
   aws iam put-role-policy --role-name $NAME-role --policy-name konsept-data --policy-document "file://$TMP/policy.json"
   sleep 12   # a new role takes a moment before Lambda may use it
 
-  # the list opens with the same key as /julebord-liste; it goes from the Keychain through a private temp file
-  (umask 077; printf '{"Variables":{"ADMIN_KEY":"%s"}}' \
-    "$(security find-generic-password -s frostline-pulebord-admin -a admin -w)" > "$TMP/env.json")
+  # ADMIN_KEY signs the Vipps state; LIST_KEY opens the list and goes from the Keychain through a private temp file
+  (umask 077; printf '{"Variables":{"ADMIN_KEY":"%s","LIST_KEY":"%s"}}' "$(openssl rand -hex 32)" \
+    "$(security find-generic-password -s frostline-konsept-admin -a admin -w)" > "$TMP/env.json")
   aws lambda create-function --function-name $NAME --runtime python3.13 --architectures arm64 \
     --handler lambda_function.lambda_handler --role "arn:aws:iam::$ACCOUNT:role/$NAME-role" \
     --memory-size 1769 --timeout 30 --environment "file://$TMP/env.json" --zip-file "fileb://$TMP/fn.zip" >/dev/null

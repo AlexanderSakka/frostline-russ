@@ -16,10 +16,10 @@ the two descriptions at the top (not under the title: he took it off). "Vilkår"
 details. A second box, a yes to offers by SMS and phone, was up for under an hour the same day; he took it off. So nobody has
 agreed to offers: use the numbers to reach the winners only (markedsføringsloven § 15).
 
-Frostline sees the entries at /konsept-liste, with search and CSV. No column for the year: everyone is 2027 (his, 2026-12-29). It opens with the same key as
-/julebord-liste, so a browser that has opened that one is already in. Otherwise:
+Frostline sees the entries at /konsept-liste, with search and CSV. No column for the year: everyone is 2027 (his, 2026-12-29). It has had its own key since
+2026-12-30 (his), no longer the one for /julebord-liste. A browser keeps it after the first time:
 
-    open "https://frostlinenorge.no/konsept-liste#$(security find-generic-password -s frostline-pulebord-admin -a admin -w)"
+    open "https://frostlinenorge.no/konsept-liste#$(security find-generic-password -s frostline-konsept-admin -a admin -w)"
 
 **Groups that are almost the same name are one group on the list** since 2026-12-30 (his). `teams.py` decides it each time the list
 opens; nothing stored is changed. Year, capitals, spaces, signs and a leading "The" do not count, nor does one typo when the
@@ -46,7 +46,9 @@ The list shows each group once with how many have signed up, and in grey what a 
 ## Settings (Lambda environment)
 
 `CLOSES_AT` (ISO time, `2027-01-31T23:59:00+01:00`) or `CLOSED=1` closes the sign-up. The call replaces the
-whole environment, so read it first and send `ADMIN_KEY` back with it. The year is `YEARS` in
+whole environment, so read it first and send `ADMIN_KEY` and `LIST_KEY` back with it. `LIST_KEY` is the key for the list: to change it,
+set a new one there and in the Keychain item `frostline-konsept-admin`. `ADMIN_KEY` only signs the Vipps state; changing it breaks
+the logins under way. The year is `YEARS` in
 `lambda_function.py` and `YEAR` in `konsept.html`; change both.
 
 ## When it is over
