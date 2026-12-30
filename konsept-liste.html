@@ -29,7 +29,9 @@
 .kl table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 .kl th{padding:0 14px 8px 0;text-align:left;font-size:13px;color:#a5a5ae}
 .kl td{padding:11px 14px 11px 0;border-top:1px solid var(--line);white-space:nowrap}
-.kl td:first-child{font-weight:800;white-space:normal;min-width:8em}
+.kl td:first-child{white-space:normal;min-width:8em;color:#a5a5ae}
+.kl td b{display:block;font-weight:800;color:#fff}
+.kl .kl-more td:first-child{border-top-color:transparent}
 .kl-err{color:#ff8a8a;font-weight:700}
 </style>
 </head>
@@ -58,7 +60,7 @@
 var API='https://jp7r3b7f7exv33bmcbfmcw2kki0cohto.lambda-url.eu-north-1.on.aws';   // the Function URL of the Lambda frostline-konsept; deploy.sh fills it in
 var KEY='pulebord-admin';   // shared with julebord-liste.html
 var $=function(id){return document.getElementById(id)};
-var people=[];
+var people=[],size={};
 
 var h=location.hash.slice(1);
 if(h){localStorage.setItem(KEY,decodeURIComponent(h));history.replaceState(null,'',location.pathname)}
@@ -74,8 +76,10 @@ function load(){
     if(r.status===401){ask('Feil nøkkel.');return}
     if(!r.ok)throw 0;
     return r.json().then(function(j){
-      people=j.people.sort(function(a,b){return a.group_slug.localeCompare(b.group_slug)||a.created.localeCompare(b.created)});
-      var groups=new Set(people.map(function(p){return p.group_slug})).size;
+      // p.group is what the person typed, p.team the group the backend puts them in (teams.py): "Fontana" and "FONTANA 2027" are one
+      people=j.people.sort(function(a,b){return a.team.localeCompare(b.team,'nb')||a.created.localeCompare(b.created)});
+      size={};people.forEach(function(p){size[p.team]=(size[p.team]||0)+1});
+      var groups=Object.keys(size).length;
       $('kl-sum').textContent=count(groups,'gruppe','grupper')+' · '+count(people.length,'person','personer')+(j.open?'':' · stengt');
       $('kl-key').hidden=true;$('kl-main').hidden=false;render();
     });
@@ -83,11 +87,17 @@ function load(){
 }
 function render(){
   var q=$('kl-q').value.trim().toLowerCase();
-  var rows=people.filter(function(p){return !q||[p.group,p.area,p.name,p.phone,p.phone.replace(/\s/g,'')].join(' ').toLowerCase().indexOf(q)>=0});
-  $('kl-rows').replaceChildren.apply($('kl-rows'),rows.map(function(p){
-    var tr=document.createElement('tr');
+  var rows=people.filter(function(p){return !q||[p.team,p.group,p.area,p.name,p.phone,p.phone.replace(/\s/g,'')].join(' ').toLowerCase().indexOf(q)>=0});
+  $('kl-rows').replaceChildren.apply($('kl-rows'),rows.map(function(p,n){
+    var tr=document.createElement('tr'),first=!n||rows[n-1].team!==p.team;
+    if(!first)tr.className='kl-more';
     [p.group,p.area||'',p.name,p.phone,when(p.created)].forEach(function(v,i){
       var td=tr.insertCell();
+      if(i===0){   // the group once, with how many have signed up; under it what each person typed, where that differs
+        if(first){var b=document.createElement('b');b.textContent=p.team+(size[p.team]>1?' · '+size[p.team]:'');td.appendChild(b)}
+        if(v!==p.team)td.appendChild(document.createTextNode(v));
+        return;
+      }
       if(i!==3){td.textContent=v;return}
       var a=document.createElement('a');a.href='tel:'+v.replace(/\s/g,'');a.textContent=v;td.appendChild(a);
     });
@@ -95,9 +105,9 @@ function render(){
   }));
 }
 function csv(){
-  var rows=[['Gruppe','Område/skole','Navn','Telefon','Påmeldt','Sist endret']].concat(people.map(function(p){return [p.group,p.area||'',p.name,p.phone,p.created,p.updated]}));
+  var rows=[['Gruppe','Skrevet som','Område/skole','Navn','Telefon','Påmeldt','Sist endret']].concat(people.map(function(p){return [p.team,p.group,p.area||'',p.name,p.phone,p.created,p.updated]}));
   // group and area are free text: a leading = + - or @ would run as a formula in Excel, so it gets a ' in front
-  var cell=function(v,i){v=String(v);if(i!==3&&/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  var cell=function(v,i){v=String(v);if(i!==4&&/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(function(r){return r.map(cell).join(';')}).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download='gratis-klaer-'+new Date().toISOString().slice(0,10)+'.csv';a.click();

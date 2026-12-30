@@ -17,7 +17,7 @@ Routes:
   GET  /status   {open}
   POST /start    {group, area, year, terms} -> {url, state}: where to send the browser to log in with Vipps
   POST /login    {code, state} from Vipps' redirect -> saves the entry -> {me: {name, group, area, year, terms}}
-  GET  /liste    every entry; header Authorization: Bearer <ADMIN_KEY>
+  GET  /liste    every entry, with the "team" it belongs to (teams.py); header Authorization: Bearer <ADMIN_KEY>
 
 Vipps: the same sales unit and keys as the julefest sign-up (SSM SecureString VIPPS_PARAM, stored with
 _source/pulebord/vipps-keys.sh) and the same registered redirect URI, SITE/julebord. The state starts with
@@ -40,6 +40,8 @@ import urllib.request
 
 import boto3
 from botocore.exceptions import ClientError
+
+import teams
 
 BUCKET = os.environ.get("BUCKET", "frostline-konsept")
 PEOPLE = "p/"
@@ -94,7 +96,7 @@ FOLD = str.maketrans({"æ": "ae", "ø": "o", "å": "a", "ä": "a", "ö": "o", "�
 
 
 def slugify(name):
-    """So "Bomba", "bomba " and "BOMBA" are one group on the list."""
+    """A plain form of a name, for the log and the entry. The list puts look-alike names together with teams.py."""
     s = name.lower().translate(FOLD)
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:60]
@@ -282,7 +284,7 @@ def entries(event):
     given = auth[7:] if auth.lower().startswith("bearer ") else ""
     if not ADMIN_KEY or not hmac.compare_digest(given.encode(), ADMIN_KEY.encode()):
         return reply(401, {"error": "unauthorised"})
-    return reply(200, {"ok": True, "open": is_open(), "people": load_all()})
+    return reply(200, {"ok": True, "open": is_open(), "people": teams.add_teams(load_all())})
 
 
 ROUTES = {

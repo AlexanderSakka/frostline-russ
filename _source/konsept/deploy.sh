@@ -1,5 +1,5 @@
 #!/bin/sh
-# Ship lambda_function.py to the Lambda "frostline-konsept" (eu-north-1). The first run also makes what it needs:
+# Ship lambda_function.py and teams.py to the Lambda "frostline-konsept" (eu-north-1). The first run also makes what it needs:
 # the private bucket, the role, the function and its Function URL, and writes that URL into the two pages.
 # Later runs change the code only; the environment (CLOSES_AT, CLOSED) is left as it is.
 set -eu
@@ -8,7 +8,7 @@ export AWS_REGION=eu-north-1 AWS_PAGER=""
 NAME=frostline-konsept
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-zip -q "$TMP/fn.zip" lambda_function.py
+zip -q "$TMP/fn.zip" lambda_function.py teams.py
 
 if aws lambda get-function --function-name $NAME >/dev/null 2>&1; then
   aws lambda update-function-code --function-name $NAME --zip-file "fileb://$TMP/fn.zip" >/dev/null

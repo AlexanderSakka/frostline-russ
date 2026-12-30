@@ -21,6 +21,13 @@ Frostline sees the entries at /konsept-liste, with search and CSV. No column for
 
     open "https://frostlinenorge.no/konsept-liste#$(security find-generic-password -s frostline-pulebord-admin -a admin -w)"
 
+**Groups that are almost the same name are one group on the list** since 2026-12-30 (his). `teams.py` decides it each time the list
+opens; nothing stored is changed. Year, capitals, spaces, signs and a leading "The" do not count, nor does one typo when the
+name is long and the place the same. The same name in two regions stays two groups, with the place in the name: "Fontana (Bodø)".
+The list shows each group once with how many have signed up, and in grey what a person typed when it differs. The CSV has both,
+"Gruppe" and "Skrevet som": count and draw by "Gruppe". Two groups wrongly together because a place is unknown: add the word to
+`REGIONS` in `teams.py` and run `deploy.sh`.
+
 ## Pieces
 
 - `konsept.html`, `konsept-liste.html` at the repo root, hand-written, noindex, in no menu.
@@ -30,6 +37,7 @@ Frostline sees the entries at /konsept-liste, with search and CSV. No column for
 - `lambda_function.py`: the Lambda **frostline-konsept** (eu-north-1), its own role and the private, versioned
   bucket **frostline-konsept** (`p/<id>.json`). It shares the Vipps keys with the julefest sign-up
   (SSM `/frostline/vipps-login`) and nothing else.
+- `teams.py`: which sign-ups are the same group, shipped with the Lambda.
 - `deploy.sh`: makes all of that on the first run and writes the Function URL into the two pages, then ships
   code only. The pages go live with a push to main.
 - `dev.py`: the whole flow on this Mac with a stand-in for Vipps, nothing saved:
