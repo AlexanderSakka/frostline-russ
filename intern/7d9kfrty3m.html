@@ -81,6 +81,11 @@ th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: v
 .plagg-tabell td input[type="text"], .plagg-tabell td input[type="number"], .plagg-tabell td select { padding-inline: 5px; font-size: 13px; min-width: 66px; }
 .plagg-tabell td input.bred { min-width: 142px; }
 .plagg-tabell td input.nr { min-width: 46px; width: 46px; }
+/* Listen kan være 60 rader lang: beskjeden («Lagret», «Ikke lagret») følger bunnen av skjermen. */
+#g-plagg-kort { display: block; }
+#g-plagg-kort > * + * { margin-top: 8px; }
+#g-plagg-status { position: sticky; bottom: 0; z-index: 2; background: var(--bg); padding: 7px 0; }
+.plagg-tabell tr.flyttet td { background: #fff6d6; }
 .klikkbar { cursor: pointer; }
 .klikkbar:hover td { background: var(--flate); }
 .pill { display: inline-block; border-radius: 99px; padding: 1px 9px; font-size: 12px; font-weight: 600; border: 1px solid var(--linje); }
@@ -314,8 +319,9 @@ body.ansatt .kun-admin { display: none !important; }
   </section>
 
   <section class="fane" data-fane="plagg" role="tabpanel" hidden>
-    <div class="kort">
+    <div class="kort" id="g-plagg-kort">
       <h2>Plagg</h2>
+      <div class="rad" id="g-plagg-trykk" hidden><p class="status feil" id="g-plagg-trykk-tekst"></p><button class="knapp hoved" id="g-plagg-trykk-knapp" type="button">Gå til trykkvalget</button></div>
       <p class="hint">Én rad per variant, i fast rekkefølge (zip-hoodie, hoodie, crewneck, longsleeve, bukse, singlet, T-skjorte, pannebånd, bokser, truse, shorts). Tallet under Nr. ordner variantene av samme plagg. Farge, backprint og logo blir valgknapper på bestillingssiden; «(Med finger)» i parentes legger til et valg uten nytt variantnavn. Størrelser med komma. Endringer lagres med en gang.</p>
       <div class="tabell"><table class="plagg-tabell">
         <thead><tr><th>Bilde</th><th>Plagg</th><th>Kjønn</th><th>Vis for</th><th>Farge</th><th>Backprint</th><th>Logo</th><th>Pris</th><th>Størrelser</th><th>Egennavn</th><th>Aktiv</th><th title="Rekkefølge">Nr.</th><th></th></tr></thead>
@@ -2410,7 +2416,12 @@ const navnelisteRekke_ = (function () {
     const bareAdmin = !g.apen && laast(g);
     $('g-steng').hidden = !!g.anonymisert || ute || bareAdmin;
     $('g-steng').textContent = g.apen ? 'Steng bestillingen' : 'Åpne bestillingen';
-    status('g-steng-status', ute && !g.anonymisert ? 'Fristen gikk ut ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') + ', så ingen kan bestille. ' + (laast(g) ? 'Gruppen er godkjent til produksjon, så bare admin kan sette en ny frist.' : 'Sett en ny frist under Gruppen for å åpne igjen.')
+    // Trykkvalget går sin egen vei: det åpnes og brukes etter at bestillingsfristen er ute.
+    status('g-steng-status', ute && !g.anonymisert ? 'Fristen gikk ut ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') +
+        (laast(g) ? ', så ingen kan bestille. Gruppen er godkjent til produksjon, så bare admin kan sette en ny frist.'
+          : g.trykkvalg_apen ? ', men trykkvalget er åpent: gruppen henter bestillingen sin, velger trykk og kan bestille mer.'
+          : S.utenTrykk ? '. Neste steg er å åpne trykkvalget, så kan gruppen velge trykk og bestille mer. Du trenger ikke sette en ny bestillingsfrist.'
+          : ', så ingen kan bestille. Sett en ny frist under Innstillinger for å åpne igjen.')
       : bareAdmin && !g.anonymisert ? 'Gruppen er godkjent til produksjon. Bare admin kan åpne bestillingen igjen.' : '');
   }
   $('g-steng').addEventListener('click', async e => {
@@ -2456,6 +2467,7 @@ const navnelisteRekke_ = (function () {
     }
     if (denne !== S.lasting) return;
     S.valgt = g;
+    if (bytte) { S.utenTrykk = 0; $('g-tv-frist').value = ''; $('g-plagg-trykk').hidden = true; }
     $('g-tittel').textContent = g.navn;
     visSteng(g);
     visPersonvern(g);
@@ -2512,10 +2524,11 @@ const navnelisteRekke_ = (function () {
     const cr = await crData(g.id);
     if (S.valgt !== g) return;
     visNavnsjekk(g, cr);
-    visKlar(g, cr);
     const rader = g.anonymisert ? [] : sjekk(await sb.from('produkter').select('id, produkt, farge, logo, backprint, aktiv, canva_avtrykk').eq('gruppe_id', g.id));
     if (S.valgt !== g) return;
     visTrykkvalg(g, cr, rader);
+    visKlar(g, cr);
+    if (fristUte(g)) visSteng(g);
     await visMeldinger(g, cr);
     if (S.valgt !== g) return;
     const min = Number(cr.minimumPerTrykk) || 0;
@@ -2543,11 +2556,11 @@ const navnelisteRekke_ = (function () {
       { ok: plagg.length > 0, krav: true, mal: 'g-plagg-status', tekst: plagg.length ? plagg.length + ' varianter på bestillingssiden' : (g.uten_logo ? 'Ingen aktive plagg ennå (Legg til rad under Plagg)' : 'Ingen aktive plagg ennå (Importer fra Canva eller Legg til plagg)') },
       g.uten_logo ? { ok: true, krav: false, tekst: 'Uten logo: plaggene trenger ikke bilde' }
         : { ok: plagg.length > 0 && !utenBilde.length, krav: true, mal: 'g-plagg', tekst: utenBilde.length ? utenBilde.length + ' varianter mangler bilde: ' + navn(utenBilde) : 'Alle plagg har bilde' },
-      { ok: !!g.prisliste_id, krav: true, mal: 'g-prisliste', tekst: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt (Prisliste under Gruppen)' },
+      { ok: !!g.prisliste_id, krav: true, mal: 'g-prisliste', tekst: g.prisliste_id ? 'Prisliste: ' + listeNavn(g.prisliste_id) : 'Ingen prisliste valgt (Prisliste under Innstillinger)' },
       { ok: plagg.length > 0 && !utenPris.length, krav: true, mal: 'g-priser', tekst: utenPris.length ? utenPris.length + ' varianter mangler pris: ' + navn(utenPris) : 'Alle plagg har pris' },
       // Klesansvarlig er valgfritt, og mobil brukes ikke (2026-12-02).
       { ok: !!g.cr_navn, krav: false, tekst: g.cr_navn ? 'Klesansvarlig: ' + g.cr_navn : 'Uten klesansvarligs navn står det «Klesansvarlig» på siden' },
-      { ok: !!g.frist && new Date(g.frist + 'T12:00') >= idag, krav: true, mal: 'g-frist', tekst: !g.frist ? 'Frist mangler' : new Date(g.frist + 'T12:00') < idag ? 'Fristen er passert' : 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') },
+      { ok: !!g.frist && new Date(g.frist + 'T12:00') >= idag, krav: !g.frist || !(g.trykkvalg_apen || S.utenTrykk), mal: 'g-frist', tekst: !g.frist ? 'Frist mangler' : new Date(g.frist + 'T12:00') < idag ? 'Fristen er passert' + (g.trykkvalg_apen || S.utenTrykk ? ' (trykkvalget har sin egen frist)' : '') : 'Frist ' + new Date(g.frist + 'T12:00').toLocaleDateString('nb-NO') },
       { ok: !!g.apen, krav: true, mal: 'g-steng', tekst: g.apen ? 'Bestillingen er åpen' : 'Bestillingen er stengt (Åpne bestillingen øverst)' },
       { ok: !!g.passord, krav: false, tekst: g.passord ? 'Passord satt' : 'Uten passord kan alle med lenken bestille' },
       g.uten_logo ? null : { ok: !!g.canva_lenke, krav: false, tekst: g.canva_lenke ? 'Canva-designet er koblet til gruppen' : 'Canva-designet er ikke koblet til gruppen' }
@@ -2584,6 +2597,8 @@ const navnelisteRekke_ = (function () {
       st.className = 'status feil';
       st.textContent = (uten === 1 ? 'Ett plagg er bestilt' : uten + ' plagg er bestilt') + ' uten trykk, og trykkene er klare. Sett en frist og åpne trykkvalget, så velger hver enkelt trykk på sitt.';
     }
+    $('g-plagg-trykk').hidden = !S.utenTrykk;
+    $('g-plagg-trykk-tekst').textContent = S.utenTrykk ? (uten === 1 ? 'Ett plagg er bestilt' : uten + ' plagg er bestilt') + ' uten trykk. Åpne trykkvalget, så velger hver enkelt trykk på sitt, og plaggene uten trykk tas bort fra skjemaet av seg selv. Ingen bestillinger blir borte.' : '';
     $('g-tv-apne').hidden = laast(g) || (ingenValg && !S.admin);
     if (ingenValg) st.textContent = ord.size ? 'Ikke åpent, og det trengs ikke: alle bestilte plagg har trykket sitt.' : 'Ikke åpent. Ingen har bestilt ennå.';
     const m = $('g-tv-mangler'); m.textContent = '';
@@ -2602,9 +2617,11 @@ const navnelisteRekke_ = (function () {
     if (tv.apen || ventes.length || S.utenTrykk) $('g-trykkvalg-kort').open = true;
     S.trykkMangler = ventes.length;
   }
+  function tilTrykkvalget() { gaaTil($('g-trykkvalg-kort')); $('g-tv-frist').focus({ preventScroll: true }); }
+  $('g-plagg-trykk-knapp').addEventListener('click', tilTrykkvalget);
   $('g-tv-apne').addEventListener('click', async () => {
     const g = S.valgt;
-    if (!confirm('Åpne trykkvalget for ' + g.navn + '? Plagg uten logo som nå har varianter med logo, skjules for nye bestillinger, og deltakerne kan velge trykk på det de har bestilt.')) return;
+    if (!confirm('Åpne trykkvalget for ' + g.navn + '? Ingen bestillinger blir borte. Hver enkelt velger trykk på det de har bestilt, og plagg som nå finnes med trykk, kan ikke lenger bestilles uten.')) return;
     status('g-tv-status-tekst', 'Åpner …');
     try {
       const r = sjekk(await sb.rpc('apne_trykkvalg', { gruppe: g.id, frist: $('g-tv-frist').value || null }));
@@ -2631,7 +2648,7 @@ const navnelisteRekke_ = (function () {
     const punkter = klarSjekk(g, cr);
     const mangler = punkter.filter(p => p.krav && !p.ok).length;
     const ul = $('g-klar'); ul.textContent = '';
-    ul.append(el('li', { class: 'status ' + (mangler ? 'feil' : 'ok'), text: mangler ? mangler + ' ting må fikses før lenken sendes.' : 'Klar: deltakerlenken kan sendes til gruppen.' }));
+    ul.append(el('li', { class: 'status ' + (mangler || S.utenTrykk ? 'feil' : 'ok'), text: mangler ? mangler + ' ting må fikses før lenken sendes.' : S.utenTrykk ? 'Åpne trykkvalget først. Så sender du lenken til gruppen.' : 'Klar: deltakerlenken kan sendes til gruppen.' }));
     punkter.forEach(p => ul.append(el('li', { class: p.ok ? 'ok' : p.krav ? 'feil' : 'hint' }, (p.ok ? '✓ ' : p.krav ? '✗ ' : '○ ') + p.tekst)));
     S.forsteMangel = punkter.find(p => p.krav && !p.ok) || null;
   }
@@ -2642,7 +2659,7 @@ const navnelisteRekke_ = (function () {
     if (k.hidden) return;
     if (S.utenTrykk) {
       k.textContent = 'Neste: åpne trykkvalget (' + S.utenTrykk + ' plagg uten trykk)';
-      k.onclick = () => { gaaTil($('g-trykkvalg-kort')); $('g-tv-frist').focus({ preventScroll: true }); };
+      k.onclick = tilTrykkvalget;
       return;
     }
     k.textContent = m ? 'Neste: fiks det som mangler' : 'Neste: send meldingen «' + neste.steg.tittel + '»';
@@ -3185,7 +3202,7 @@ const navnelisteRekke_ = (function () {
       if (spor && !confirm(spor)) { tilbake(k); status('g-plagg-status', 'Ingenting er endret.', 'feil'); return; }
       const r = await sb.from('produkter').update({ [k]: verdi(k) }).eq('id', p.id);
       if (r.error) { tilbake(k); status('g-plagg-status', 'Ikke lagret: ' + r.error.message, 'feil'); }
-      else { p[k] = verdi(k); if (k === 'aktiv') tegnSiste(); status('g-plagg-status', 'Lagret.', 'ok'); }
+      else { p[k] = verdi(k); if (k === 'aktiv') tegnSiste(); status('g-plagg-status', 'Lagret.' + (k === 'sortering' ? flyttRad(rad) : ''), 'ok'); }
     }));
     const bilde = el('td', {});
     const tegnBilde = () => {
@@ -3223,7 +3240,23 @@ const navnelisteRekke_ = (function () {
       } }));
     }
     tegnSiste();
-    return el('tr', {}, bilde, ...PLAGGFELT.map(k => el('td', {}, f[k])), siste);
+    const rad = el('tr', {}, bilde, ...PLAGGFELT.map(k => el('td', {}, f[k])), siste);
+    rad.plagg = p;
+    return rad;
+  }
+  // Et nytt Nr. flytter raden dit den hører til med en gang, og sier hvor den havnet. De andre radene
+  // flyttes rundt den, så feltet man står i, beholder markøren.
+  function flyttRad(rad) {
+    const rot = rad.parentNode; if (!rot) return '';
+    const p = rad.plagg, rader = [...rot.children].filter(r => r.plagg).sort((a, b) => plaggRang(a.plagg.produkt) - plaggRang(b.plagg.produkt) || a.plagg.sortering - b.plagg.sortering || a.plagg.id - b.plagg.id);
+    const i = rader.indexOf(rad), like = rader.filter(r => plaggRang(r.plagg.produkt) === plaggRang(p.produkt)), n = like.indexOf(rad);
+    rader.slice(0, i).forEach(r => rot.insertBefore(r, rad));
+    rader.slice(i + 1).forEach(r => rot.append(r));
+    rot.querySelectorAll('.flyttet').forEach(r => r.classList.remove('flyttet'));
+    rad.classList.add('flyttet');
+    rad.scrollIntoView({ block: 'nearest' });
+    return ' ' + p.produkt + (variantTekst(p) === 'Standard' ? '' : ' (' + variantTekst(p) + ')') + ' er nå nummer ' + (n + 1) + ' av ' + like.length + ' i listen for dette plagget.' +
+      (n && like[n - 1].plagg.sortering === p.sortering ? ' Raden foran har også Nr. ' + p.sortering + '; velg et lavere tall for å få denne først.' : '');
   }
   // Bildet skaleres ned i nettleseren (maks 900 px bredt, JPEG) og får et tilfeldig navn,
   // så adressen ikke kan gjettes.
