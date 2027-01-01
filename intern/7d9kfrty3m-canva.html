@@ -2072,17 +2072,28 @@ function malBilde(b, k, y0, z) {
   };
   var plasser = function (o, fx, fy, tw, th) { o.x = r[0] + fx / sk; o.y = r[1] + y0 + fy / sk; o.w = tw / sk; o.h = th / sk; o.tett = tettI(fx, fy, tw, th); return o; };
   var deler = kjentTegning(k) ? [] : pannebandDeler(flater(maske, c.width, c.height).map(function (f) { if (f.n > 100) f.tett = tettI(f.x, f.y, f.w, f.h); return f; }));
-  if (!deler.length) return [plasser(ut, x0, yy0, x1 - x0 + 1, yy1 - yy0 + 1)];
-  return deler.map(function (f, nr) {
-    // Fargen og formen til dette båndet alene, og en ramme som bare viser det.
+  // Fargen til det som synes i en del av bildet, og hvor mye av delen det dekker.
+  var fargeI = function (f) {
     var s = [0, 0, 0], n = 0;
     for (var ty = f.y; ty < f.y + f.h; ty++) for (var tx = f.x; tx < f.x + f.w; tx++) {
       var q = (ty * c.width + tx) * 4;
       if (!maske[q / 4] || d[q + 3] <= 128) continue;
       s[0] += d[q]; s[1] += d[q + 1]; s[2] += d[q + 2]; n++;
     }
-    var del = plasser({ id: b.id + '/' + nr, z: z, kilde: k, m: ut.m, forhold: f.w / f.h, rgb: n ? s.map(function (v) { return v / n; }) : [255, 255, 255],
-      dekning: n / (f.w * f.h), fargenavn: '', varfarge: '', utsnitt: [0, 1] }, f.x, f.y, f.w, f.h);
+    return { rgb: n ? s.map(function (v) { return v / n; }) : [255, 255, 255], dekning: n / (f.w * f.h) };
+  };
+  if (!deler.length) {
+    var hel = { x: x0, y: yy0, w: x1 - x0 + 1, h: yy1 - yy0 + 1 };
+    plasser(ut, hel.x, hel.y, hel.w, hel.h);
+    // Et pannebånd klippet ut av et bilde med flere (sort og grått i samme fil, ett om gangen på arket):
+    // fargen er den som synes, ikke snittet av hele fila. Ellers ble det sorte «Grey» (2027-01-01).
+    if (!kjentTegning(k) && erPanneband(ut)) { var synlig = fargeI(hel); ut.rgb = synlig.rgb; ut.dekning = synlig.dekning; }
+    return [ut];
+  }
+  return deler.map(function (f, nr) {
+    // Fargen og formen til dette båndet alene, og en ramme som bare viser det.
+    var farge = fargeI(f), del = plasser({ id: b.id + '/' + nr, z: z, kilde: k, m: ut.m, forhold: f.w / f.h, rgb: farge.rgb,
+      dekning: farge.dekning, fargenavn: '', varfarge: '', utsnitt: [0, 1] }, f.x, f.y, f.w, f.h);
     del.omriss = del.tett;
     del.ramme = snitt(ut.ramme, [del.x - 1 / sk, del.y - 1 / sk, del.x + del.w + 1 / sk, del.y + del.h + 1 / sk]);
     return del;
